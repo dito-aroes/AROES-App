@@ -292,7 +292,12 @@
       if (A.prefs.homeCard === 'aset') {
         const assetSide = A.assets.homeSections();
         if (A.profile.todayIsBirthday()) assetSide.unshift(A.section(t('home.insights'), null, A.profile.wish()));
-        root.replaceChildren(...top.concat(A.columns([A.assets.homeHero(cardTabs('aset')), reminderSection()], assetSide)));
+        /* Di HP urutannya kartu, daftar aset dan pantauan, baru pengingat. Di
+           layar lebar pengingat tetap di bawah kartu, di kolom kiri. */
+        const card = A.assets.homeHero(cardTabs('aset'));
+        const reminders = reminderSection();
+        const wide = A.isWide();
+        root.replaceChildren(...top.concat(A.columns(wide ? [card, reminders] : [card, assetSide, reminders], wide ? assetSide : [])));
         restoreSourceScroll(root);
         return;
       }
