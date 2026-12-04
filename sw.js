@@ -8,12 +8,12 @@
 'use strict';
 importScripts('pengingat-core.js');
 
-const VERSI = '1.0.0';
+const VERSI = '1.1.0';
 const SHELL = 'arus-shell-' + VERSI;
 const DATA = 'arus-data';
 const FILES = [
-  './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'util.js', 'i18n.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'store.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
+  './', 'index.html', 'styles.css', 'tema.js', 'manifest.webmanifest',
+  'util.js', 'i18n.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'kurs.js', 'store.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
   'lampiran.js', 'kunci.js', 'foto.js', 'form-transaksi.js', 'form-pengingat.js', 'halaman-beranda.js', 'halaman-dana.js', 'halaman-grafik.js', 'halaman-riwayat.js', 'halaman-pengingat.js', 'halaman-atur.js', 'app.js',
   'logo-tanda.svg', 'logo-tulisan.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'
 ];
@@ -76,7 +76,8 @@ async function showReminders() {
   const messages = self.ArusReminder.pushMessages(snapshot, today, Date.now());
   for (const message of messages) {
     await self.registration.showNotification(message.title, {
-      body: message.body, tag: message.tag, icon: 'icon-192.png', data: { url: message.url }
+      body: message.body, tag: message.tag, icon: 'icon-192.png', data: { url: message.url },
+      requireInteraction: !!message.sticky
     });
   }
   if (snapshot && self.navigator.setAppBadge) {

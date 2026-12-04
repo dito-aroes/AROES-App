@@ -1,13 +1,17 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : util.js
- * Fungsi : Alat bantu dasar: tanggal, format Rupiah, sensor nominal,
+ * Fungsi : Alat bantu dasar: tanggal, mata uang, format dan sensor nominal,
  *          dan pembuat elemen tampilan.
  * ===================================================================== */
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.0.0';
+  A.VERSION = '1.1.0';
+  /* Server Apps Script di bawah versi ini belum mengenal sen dan nomor rekening. */
+  A.SERVER_NEEDS = '1.1.0';
+  const versionNumber = (v) => String(v || '').split('.').reduce((n, part) => n * 1000 + (Number(part) || 0), 0);
+  A.serverTooOld = (v) => !!v && versionNumber(v) < versionNumber(A.SERVER_NEEDS);
   A.lang = 'id';
 
   A.uid = function () {
@@ -25,6 +29,19 @@
   A.today = function (now) {
     const d = now || new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  };
+  /* Zona waktu HP, supaya server mengirim pengingat menurut jam di HP. */
+  A.timeZone = function () {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+  };
+  /* Nama singkat zona waktu: WIB, WITA, atau GMT+9. */
+  A.zoneName = function () {
+    try {
+      const part = new Intl.DateTimeFormat(A.locale(), { timeZoneName: 'short' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName');
+      return part ? part.value : A.timeZone();
+    } catch (e) {
+      return '';
+    }
   };
   A.timeNow = function () {
     const d = new Date();
@@ -62,10 +79,96 @@
     return new Intl.DateTimeFormat(A.locale(), opts).format(toUTC(iso));
   };
 
-  /* ---------- Rupiah ---------- */
-  const group = (n) => String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  /* "14:30" ditulis 14.30 dalam bahasa Indonesia. */
+  A.fmtTime = (time) => (A.lang === 'en' ? String(time) : String(time).replace(':', '.'));
+
+  /* ---------- Uang ----------
+     Mata uang selalu ditulis dengan kode internasional 3 huruf: IDR 45.000,
+     USD 12,50. Catatan lama yang tidak punya kode dibaca sebagai IDR. */
+  A.BASE = 'IDR';
+  /* [kode, kelompok, nama Indonesia, nama Inggris] */
+  A.CURRENCIES = [
+    ['IDR', 'sea', 'Rupiah Indonesia', 'Indonesian rupiah'],
+    ['SGD', 'sea', 'Dolar Singapura', 'Singapore dollar'],
+    ['MYR', 'sea', 'Ringgit Malaysia', 'Malaysian ringgit'],
+    ['THB', 'sea', 'Baht Thailand', 'Thai baht'],
+    ['PHP', 'sea', 'Peso Filipina', 'Philippine peso'],
+    ['VND', 'sea', 'Dong Vietnam', 'Vietnamese dong'],
+    ['BND', 'sea', 'Dolar Brunei', 'Brunei dollar'],
+    ['KHR', 'sea', 'Riel Kamboja', 'Cambodian riel'],
+    ['LAK', 'sea', 'Kip Laos', 'Lao kip'],
+    ['MMK', 'sea', 'Kyat Myanmar', 'Myanmar kyat'],
+    ['USD', 'top', 'Dolar Amerika Serikat', 'US dollar'],
+    ['EUR', 'top', 'Euro', 'Euro'],
+    ['GBP', 'top', 'Pound sterling Inggris', 'British pound'],
+    ['CHF', 'top', 'Franc Swiss', 'Swiss franc'],
+    ['AUD', 'top', 'Dolar Australia', 'Australian dollar'],
+    ['NZD', 'top', 'Dolar Selandia Baru', 'New Zealand dollar'],
+    ['CAD', 'top', 'Dolar Kanada', 'Canadian dollar'],
+    ['JPY', 'asia', 'Yen Jepang', 'Japanese yen'],
+    ['CNY', 'asia', 'Yuan Tiongkok', 'Chinese yuan'],
+    ['HKD', 'asia', 'Dolar Hong Kong', 'Hong Kong dollar'],
+    ['TWD', 'asia', 'Dolar Taiwan', 'New Taiwan dollar'],
+    ['KRW', 'asia', 'Won Korea Selatan', 'South Korean won'],
+    ['MOP', 'asia', 'Pataca Makau', 'Macanese pataca'],
+    ['INR', 'asia', 'Rupee India', 'Indian rupee'],
+    ['PKR', 'asia', 'Rupee Pakistan', 'Pakistani rupee'],
+    ['BDT', 'asia', 'Taka Bangladesh', 'Bangladeshi taka'],
+    ['LKR', 'asia', 'Rupee Sri Lanka', 'Sri Lankan rupee'],
+    ['NPR', 'asia', 'Rupee Nepal', 'Nepalese rupee'],
+    ['SAR', 'me', 'Riyal Arab Saudi', 'Saudi riyal'],
+    ['AED', 'me', 'Dirham Uni Emirat Arab', 'UAE dirham'],
+    ['QAR', 'me', 'Riyal Qatar', 'Qatari riyal'],
+    ['KWD', 'me', 'Dinar Kuwait', 'Kuwaiti dinar'],
+    ['TRY', 'me', 'Lira Turki', 'Turkish lira']
+  ];
+  A.CODES = A.CURRENCIES.map((c) => c[0]);
+  A.isCurrency = (code) => A.CODES.includes(code);
+  /* Mata uang yang sehari-hari tidak memakai sen. */
+  A.wholeCurrency = (code) => ['IDR', 'JPY', 'KRW', 'VND', 'KHR', 'LAK', 'MMK'].includes(code);
+  A.currencyOf = (record) => (record && record.currency) || A.BASE;
+
+  /* Nominal boleh sampai 2 desimal (sen). Hasil hitungan dibulatkan ke sen
+     supaya tidak muncul angka seperti 0,30000000004. */
+  A.cents = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  A.hasCents = (n) => Math.round((Number(n) || 0) * 100) % 100 !== 0;
+  const thousands = (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  /* 7000000.87 menjadi "7.000.000,87". Angka bulat tampil tanpa ",00". */
+  const group = (n) => {
+    const total = Math.round(Math.abs(n) * 100);
+    const sen = total % 100;
+    return thousands(String((total - sen) / 100)) + (sen ? ',' + pad(sen) : '');
+  };
   A.groupDigits = group;
-  A.fmtRp = (n) => (n < 0 ? '−' : '') + 'Rp ' + group(n);
+  A.fmtMoney = (n, code) => (Math.round(n * 100) < 0 ? '−' : '') + (code || A.BASE) + ' ' + group(n);
+
+  /* Isian nominal disimpan sebagai teks tanpa pemisah ribuan, koma = desimal. */
+  A.typedValue = (text) => Number(String(text || '').replace(',', '.')) || 0;
+  A.toTyped = (n) => (n ? group(n).replace(/\./g, '') : '');
+  A.groupTyped = (text) => {
+    const parts = String(text || '').split(',');
+    return thousands(parts[0] || '0') + (parts.length > 1 ? ',' + parts[1] : '');
+  };
+  /* Satu ketukan keypad: maksimal 12 angka bulat dan 2 desimal. */
+  A.typeKey = function (value, key) {
+    if (key === 'back') return value.slice(0, -1);
+    if (key === ',') return value.includes(',') ? value : (value || '0') + ',';
+    const parts = (value + key).split(',');
+    if (parts.length > 1) return parts[0] + ',' + parts[1].slice(0, 2);
+    return parts[0].replace(/^0+/, '').slice(0, 12);
+  };
+  /* Teks tempelan: "7.000.000,87", "7,000,000.87", atau "IDR 45.000". */
+  A.looseTyped = function (text) {
+    const s = String(text || '').replace(/[^\d.,]/g, '').replace(/[.,]+$/, '');
+    const m = /^(.*)[.,](\d{1,2})$/.exec(s);
+    const whole = (m ? m[1] : s).replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+    if (!m) return whole;
+    return (whole || '0') + ',' + m[2];
+  };
+
+  /* Nomor rekening disalin tanpa spasi, titik, atau strip, supaya bisa langsung ditempel. */
+  A.copyValue = (number) => (/^\+?[\d .-]+$/.test(number) ? number.replace(/[ .-]/g, '') : number);
+  A.validAccountNumber = (number) => number.length <= 40 && /^[A-Za-z0-9 .+_$@-]*$/.test(number);
   A.fmtShort = function (n) {
     const abs = Math.abs(n);
     const units = A.lang === 'en' ? ['B', 'M', 'K'] : [' M', ' jt', ' rb'];
@@ -79,19 +182,46 @@
 
   /* ---------- Sensor nominal ---------- */
   A.privacy = { hidden: true };
-  A.MASK = 'Rp ••••••';
-  A.money = (n) => (A.privacy.hidden ? A.MASK : A.fmtRp(n));
+  A.mask = (code) => (code || A.BASE) + ' ••••••';
+  A.money = (n, code) => (A.privacy.hidden ? A.mask(code) : A.fmtMoney(n, code));
   A.moneyShort = (n) => (A.privacy.hidden ? '•••' : A.fmtShort(n));
+  const CODE = '(?:' + A.CODES.join('|') + ')';
+  /* Teks asli dari bank memakai "Rp"; yang tampil di layar tetap kode 3 huruf. */
+  const IN_TEXT = new RegExp('(rp|\\b' + CODE + ')\\s*\\.?\\s*\\d[\\d.,]*', 'gi');
   A.maskText = (text) => (A.privacy.hidden
-    ? String(text || '').replace(/(rp|idr)\s*\.?\s*[\d][\d.,]*/gi, 'Rp ••••')
+    ? String(text || '').replace(IN_TEXT, (found, code) => (code.length === 2 ? A.BASE : code.toUpperCase()) + ' ••••')
     : String(text || ''));
 
+  /* ---------- Sen tampil lebih kecil ----------
+     Dua angka di belakang koma dibungkus elemen sendiri supaya hurufnya bisa
+     dikecilkan. Isi teksnya tetap sama. Nama elemen khusus (x-uang, x-sen)
+     dipakai agar tidak terkena gaya milik <span>. */
+  const CENTS = new RegExp('(?<=' + CODE + ' [\\d.]*\\d)(,\\d{2})(?!\\d)');
+  function withSmallCents(text, pattern) {
+    const parts = String(text).split(pattern);
+    if (parts.length === 1) return document.createTextNode(parts[0]);
+    const box = document.createElement('x-uang');
+    parts.forEach((part, i) => {
+      if (i % 2 === 0) return box.append(part);
+      const sen = document.createElement('x-sen');
+      sen.textContent = part;
+      box.append(sen);
+    });
+    return box;
+  }
+  A.moneyNode = (text) => withSmallCents(text, CENTS);
+  /* Angka tanpa kode (isian di keypad): koma dan sen yang sedang diketik. */
+  A.setTyped = (node, text) => node.replaceChildren(withSmallCents(text, /(?<=\d)(,\d{0,2})$/));
+  /* Pengganti textContent untuk teks yang bisa berisi nominal. */
+  A.setText = (node, text) => node.replaceChildren(A.moneyNode(text));
+
   /* ---------- Pembuat elemen (aman: teks selalu textContent) ---------- */
-  function appendAll(node, kids) {
+  function appendAll(node, kids, plain) {
     for (const k of kids) {
       if (k === null || k === undefined || k === false) continue;
-      if (Array.isArray(k)) appendAll(node, k);
-      else node.append(k instanceof Node ? k : document.createTextNode(String(k)));
+      if (Array.isArray(k)) appendAll(node, k, plain);
+      else if (k instanceof Node) node.append(k);
+      else node.append(plain ? document.createTextNode(String(k)) : A.moneyNode(k));
     }
   }
   A.el = function (tag, props, ...kids) {
@@ -106,7 +236,7 @@
       else if (key === 'dataset') Object.assign(node.dataset, v);
       else node.setAttribute(key, v === true ? '' : v);
     }
-    appendAll(node, kids);
+    appendAll(node, kids, tag === 'option' || tag === 'textarea');
     if (value !== undefined) node.value = value;
     return node;
   };
@@ -115,7 +245,7 @@
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v !== undefined && v !== null) node.setAttribute(k, v);
     }
-    appendAll(node, kids);
+    appendAll(node, kids, true);
     return node;
   };
   A.sum = (list, pick) => list.reduce((total, item) => total + (pick ? pick(item) : item), 0);

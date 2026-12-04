@@ -1,9 +1,9 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : app.js
- * Fungsi : Kerangka aplikasi: layar sambungan, bilah atas dengan tombol
- *          sensor nominal, navigasi bawah, tombol Tambah Transaksi,
- *          dan pemasangan service worker.
+ * Fungsi : Kerangka aplikasi: layar sambungan, bilah atas (riwayat dan
+ *          pengaturan), navigasi bawah dengan tombol Tambah Transaksi di
+ *          tengah, dan pemasangan service worker.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -11,12 +11,13 @@
   const S = A.store;
   const R = window.ArusReminder;
   const el = A.el;
+  /* Dua menu di kiri dan dua di kanan tombol Tambah. */
   const NAV = [
-    ['beranda', 'navHome', 'nav.home'], ['dana', 'wallet', 'nav.funds'], ['grafik', 'navChart', 'nav.charts'],
-    ['riwayat', 'navList', 'nav.history'], ['pengingat', 'navBell', 'nav.reminders']
+    ['beranda', 'navHome', 'nav.home'], ['dana', 'wallet', 'nav.funds'],
+    ['grafik', 'navChart', 'nav.charts'], ['pengingat', 'navBell', 'nav.reminders']
   ];
-  /* Pengaturan dibuka lewat tombol gerigi di bilah atas. */
-  const ROUTES = NAV.map((n) => n[0]).concat('atur');
+  /* Riwayat dan Pengaturan dibuka lewat tombol di bilah atas. */
+  const ROUTES = NAV.map((n) => n[0]).concat('riwayat', 'atur');
   const host = document.getElementById('app');
   const draft = { url: '', token: '' };
   let route = 'beranda';
@@ -82,6 +83,19 @@
     else A.openReminderForm({ reminder: found });
   }
 
+  /* Yang lewat jatuh tempo ditagih setiap kali aplikasi dibuka lagi. */
+  const asked = new Set();
+  function promptOverdue() {
+    if (!shell || connecting || pending || A.ui.hasLayer() || A.lock.sealed()) return;
+    /* Tunggu jawaban server dulu: mungkin sudah diselesaikan di tempat lain. */
+    if (!S.lastSync && S.status !== 'offline') return;
+    const items = A.overdueReminders();
+    const key = (r) => r.id + '|' + r.dueDate;
+    if (!items.some((r) => !asked.has(key(r)))) return;
+    items.forEach((r) => asked.add(key(r)));
+    A.openActionSheet();
+  }
+
   /* ---------- Layar sambungan ---------- */
   function connectScreen() {
     shell = null;
@@ -106,6 +120,8 @@
         connecting = false;
         draft.url = '';
         draft.token = '';
+        /* Passcode wajib dibuat sebelum masuk. */
+        A.lock.onStart();
         start();
         A.ui.toast(A.t('connect.done'), 'success');
         if (S.status === 'ok' && S.data.settings.lang !== A.lang) S.enqueue({ type: 'settings', patch: { lang: A.lang } });
@@ -130,7 +146,7 @@
   function buildShell() {
     const t = A.t;
     const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else S.sync(); } });
-    const eye = el('button', { type: 'button', class: 'eye', onclick: () => A.togglePrivacy() });
+    const history = el('button', { type: 'button', class: 'gear history', 'aria-label': t('nav.history'), onclick: () => A.go('riwayat') }, A.icon('history'));
     const gear = el('button', { type: 'button', class: 'gear', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
     const banner = el('div', { class: 'banner', role: 'status', hidden: true });
     const view = el('main', { class: 'view' });
@@ -140,13 +156,15 @@
         el('span', { class: 'nav-icon' }, A.icon(icon), badge), el('span', null, t(key)));
       return { name: name, link: link, badge: badge };
     });
-    const fab = el('button', { type: 'button', class: 'fab', 'aria-label': t('fab.add'), onclick: () => A.openTxForm({}) },
-      A.icon('plus'), el('span', null, t('fab.add')));
+    const add = el('button', { type: 'button', class: 'nav-add', 'aria-label': t('fab.add'), onclick: () => A.openTxForm({}) },
+      el('span', { class: 'nav-add-disc' }, A.icon('plus')), el('span', null, t('nav.add')));
+    const items = links.map((l) => l.link);
+    items.splice(2, 0, add);
     host.replaceChildren(
-      el('header', { class: 'top' }, A.brand(), sync, gear, eye),
-      banner, view, fab,
-      el('nav', { class: 'nav' }, links.map((l) => l.link)));
-    shell = { sync: sync, eye: eye, gear: gear, banner: banner, view: view, links: links, fab: fab };
+      el('header', { class: 'top' }, A.brand(), sync, history, gear),
+      banner, view,
+      el('nav', { class: 'nav' }, items));
+    shell = { sync: sync, history: history, gear: gear, banner: banner, view: view, links: links };
     signature = '';
   }
 
@@ -166,19 +184,13 @@
     shell.sync.replaceChildren(el('span', { class: 'sync-dot' }), el('span', null, text));
     shell.sync.hidden = !text;
 
-    const hidden = A.privacy.hidden;
-    shell.eye.className = 'eye' + (hidden ? '' : ' open');
-    shell.eye.setAttribute('aria-pressed', hidden ? 'false' : 'true');
-    shell.eye.setAttribute('aria-label', t(hidden ? 'privacy.show' : 'privacy.hide'));
-    shell.eye.replaceChildren(A.icon(hidden ? 'eyeOff' : 'eye'));
-
-    if (route === 'atur') shell.gear.setAttribute('aria-current', 'page');
-    else shell.gear.removeAttribute('aria-current');
+    const current = (node, on) => (on ? node.setAttribute('aria-current', 'page') : node.removeAttribute('aria-current'));
+    current(shell.gear, route === 'atur');
+    current(shell.history, route === 'riwayat');
 
     const count = R.attentionCount(S.data.reminders, A.today());
     shell.links.forEach((l) => {
-      if (l.name === route) l.link.setAttribute('aria-current', 'page');
-      else l.link.removeAttribute('aria-current');
+      current(l.link, l.name === route);
       if (l.badge) {
         l.badge.hidden = !count;
         l.badge.textContent = count > 9 ? '9+' : String(count);
@@ -188,6 +200,7 @@
     let message = '';
     if (S.status === 'auth') message = t('banner.auth');
     else if (S.status === 'error') message = A.errorText(S.errorCode);
+    else if (A.serverTooOld(S.data.version)) message = t('banner.oldServer');
     shell.banner.textContent = message;
     shell.banner.hidden = !message;
   }
@@ -259,6 +272,7 @@
       A.push.refresh();
     }
     openPending();
+    promptOverdue();
   }
 
   function start() {
@@ -292,12 +306,15 @@
     window.scrollTo(0, 0);
     openPending();
   });
-  window.addEventListener('scroll', () => { if (shell) shell.fab.classList.toggle('compact', window.scrollY > 90); }, { passive: true });
   window.addEventListener('online', () => S.sync());
+  let hiddenAt = 0;
+  A.lock.afterUnlock = () => { openPending(); promptOverdue(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
       if (A.prefs.hideOnOpen && !A.privacy.hidden) setHidden(true);
     } else if (shell) {
+      if (hiddenAt && Date.now() - hiddenAt > 30 * 60000) asked.clear();
       S.roll();
       if (sign() !== signature) { scheduleView(); updateDevice(); }
       S.sync();

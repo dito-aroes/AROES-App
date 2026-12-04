@@ -1,8 +1,8 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : form-transaksi.js
- * Fungsi : Panel tambah dan edit transaksi, dengan keypad besar,
- *          sumber dana, biaya admin/lain, lampiran bukti, validasi,
+ * Fungsi : Panel tambah dan edit transaksi, dengan keypad besar, mata
+ *          uang, sumber dana, biaya admin/lain, lampiran bukti, validasi,
  *          dan konfirmasi hapus.
  * ===================================================================== */
 (function () {
@@ -10,6 +10,10 @@
   const A = window.Arus;
   const el = A.el;
   const FEE_PRESETS = [1000, 2500, 6500];
+  /* Tombol biaya cepat adalah tarif bank dalam rupiah. */
+  const presetsFor = (currency) => (currency === 'IDR' ? FEE_PRESETS : []);
+  /* "Talangan teman" tidak punya mata uang sendiri: mengikuti catatannya. */
+  const holdsMoney = (id) => !!id && id !== 'talangan';
 
   /* Kategori yang paling sering dipakai ditaruh paling depan. */
   function orderedCategories(type, settings) {
@@ -47,14 +51,21 @@
     const editing = !!tx;
     const today = A.today();
     const preset = (!editing && options && options.preset) || {};
-    const usable = A.accountList(S.data.settings).filter((a) => a.active && A.isMoneyAccount(a.id));
+    const owned = A.accountList(S.data.settings).filter((a) => a.active && A.isMoneyAccount(a.id));
+    const inCurrency = (code) => owned.filter((a) => a.currency === code);
+    /* Bawaannya mata uang utama, atau mata uang sumber dana yang diminta. */
+    let currency = tx ? A.currencyOf(tx) : preset.currency || (holdsMoney(preset.account) ? A.accountCurrency(preset.account) : A.mainCurrency());
+    if (!tx && !preset.currency && !preset.account && owned.length && !inCurrency(currency).length) currency = owned[0].currency;
+    const usable = inCurrency(currency);
     const fromPhoto = preset.source === 'foto';
     const state = {
+      currency: currency,
       type: tx ? tx.type : preset.type || 'pengeluaran',
       account: tx ? tx.account || '' : preset.account || (usable.length === 1 ? usable[0].id : ''),
       toAccount: tx ? tx.toAccount || '' : preset.toAccount || '',
-      amount: tx ? String(tx.amount) : preset.amount ? String(preset.amount) : '',
-      fee: tx ? (tx.fee ? String(tx.fee) : '') : (preset.fee ? String(preset.fee) : ''),
+      amount: A.toTyped(tx ? tx.amount : preset.amount),
+      fee: A.toTyped(tx ? tx.fee : preset.fee),
+      toAmount: A.toTyped(tx ? tx.toAmount : preset.toAmount),
       category: tx ? tx.category : preset.category || '',
       date: tx ? tx.date : preset.date || today,
       note: tx ? tx.note || '' : preset.note || '',
@@ -69,6 +80,14 @@
     const feeSummary = el('span', { class: 'fee-summary' });
     const amountButton = el('button', { type: 'button', class: 'amount', onclick: () => setTarget('amount') },
       el('span', { class: 'sr-only' }, t('tx.amount')), amountValue, feeSummary);
+    const currencyButton = A.currencyButton(state.currency, setCurrency);
+    const toLabel = el('span', null);
+    const toValue = el('strong', null);
+    const toButton = el('button', { type: 'button', class: 'fee-value to-value', onclick: () => setTarget('toAmount') }, toLabel, toValue);
+    const estimateChip = el('button', { type: 'button', class: 'chip estimate' });
+    const toBox = el('div', { class: 'to-row' }, toButton, estimateChip);
+    let estimate = null;
+    estimateChip.addEventListener('click', () => { state.toAmount = A.toTyped(estimate); state.target = 'amount'; error.textContent = ''; showAmount(); });
     const feeValue = el('strong');
     const feeButton = el('button', { type: 'button', class: 'fee-value', onclick: () => setTarget('fee') }, el('span', null, t('tx.fee')), feeValue);
     const feeChips = el('div', { class: 'fee-chips' });
@@ -87,22 +106,50 @@
     noteInput.addEventListener('input', () => { state.note = noteInput.value; });
     noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') noteInput.blur(); });
 
+    const destCurrency = () => (holdsMoney(state.toAccount) ? A.accountCurrency(state.toAccount) : state.currency);
+    /* "Diterima" ditanyakan bila mata uang tujuan berbeda. */
+    function needsReceived() {
+      if (state.type !== 'pindah' || !holdsMoney(state.toAccount)) return false;
+      if (destCurrency() !== state.currency) return true;
+      return editing && tx.toAmount > 0 && tx.account === state.account && tx.toAccount === state.toAccount && A.currencyOf(tx) === state.currency;
+    }
+
+    function showReceived(amount) {
+      const needed = needsReceived();
+      toBox.hidden = !needed;
+      if (!needed) {
+        if (state.target === 'toAmount') state.target = 'amount';
+        return;
+      }
+      const code = destCurrency();
+      toLabel.textContent = t('tx.received', { name: A.accountInfo(state.toAccount, S.data.settings).short });
+      A.setTyped(toValue, code + ' ' + A.groupTyped(state.toAmount));
+      estimate = amount > 0 && code !== state.currency ? A.convert(amount, state.currency, code) : null;
+      estimateChip.hidden = !estimate || estimate === A.typedValue(state.toAmount);
+      if (estimate) A.setText(estimateChip, t('tx.useEstimate', { amount: A.fmtMoney(estimate, code) }));
+    }
+
     function showAmount() {
-      amountValue.textContent = A.fmtRp(Number(state.amount || 0));
+      const code = state.currency;
+      const fee = A.typedValue(state.fee);
+      const amount = A.typedValue(state.amount);
+      currencyButton.set(code);
+      showReceived(amount);
+      A.setTyped(amountValue, A.groupTyped(state.amount));
       amountValue.classList.toggle('zero', !state.amount);
-      feeValue.textContent = A.fmtRp(Number(state.fee || 0));
+      amountValue.classList.toggle('long', amountValue.textContent.length > 11);
+      A.setTyped(feeValue, code + ' ' + A.groupTyped(state.fee));
       amountButton.classList.toggle('target', state.target === 'amount');
       feeButton.classList.toggle('target', state.target === 'fee');
-      const fee = Number(state.fee || 0);
-      const amount = Number(state.amount || 0);
+      toButton.classList.toggle('target', state.target === 'toAmount');
       feeSummary.hidden = !fee;
       if (fee) {
-        feeSummary.textContent = state.type === 'pemasukan'
-          ? t('tx.netIn', { amount: A.fmtRp(Math.max(0, amount - fee)) })
-          : t('tx.totalOut', { amount: A.fmtRp(state.type === 'pindah' ? fee : amount + fee) });
+        A.setText(feeSummary, state.type === 'pemasukan'
+          ? t('tx.netIn', { amount: A.fmtMoney(Math.max(0, amount - fee), code) })
+          : t('tx.totalOut', { amount: A.fmtMoney(state.type === 'pindah' ? fee : amount + fee, code) }));
       }
       feeChips.replaceChildren(
-        ...FEE_PRESETS.map((v) => el('button', {
+        ...presetsFor(code).map((v) => el('button', {
           type: 'button', class: 'chip' + (fee === v ? ' on' : ''), 'aria-pressed': fee === v ? 'true' : 'false',
           onclick: () => { state.fee = fee === v ? '' : String(v); state.feeTouched = true; state.target = 'amount'; error.textContent = ''; showAmount(); }
         }, A.groupDigits(v))),
@@ -115,11 +162,20 @@
       showAmount();
     }
 
+    function setCurrency(code) {
+      state.currency = code;
+      state.toAmount = '';
+      if (holdsMoney(state.account) && A.accountCurrency(state.account) !== code) state.account = '';
+      const list = inCurrency(code).filter((a) => a.id !== state.toAccount);
+      if (!state.account && list.length === 1) state.account = list[0].id;
+      error.textContent = '';
+      showAccounts();
+      showAmount();
+      revealAccounts();
+    }
+
     function press(key) {
-      let value = state[state.target];
-      if (key === 'back') value = value.slice(0, -1);
-      else value = (value + key).replace(/^0+/, '').slice(0, 12);
-      state[state.target] = value;
+      state[state.target] = A.typeKey(state[state.target], key);
       if (state.target === 'fee') state.feeTouched = true;
       error.textContent = '';
       showAmount();
@@ -129,11 +185,13 @@
       row.label.textContent = t(labelKey);
       row.chips.setAttribute('aria-label', t(labelKey));
       const left = row.chips.scrollLeft;
+      const foreign = (a) => holdsMoney(a.id) && a.currency !== state.currency;
       row.chips.replaceChildren(...list.map((a) => el('button', {
         type: 'button', role: 'radio', class: 'chip' + (selected === a.id ? ' on' : ''), 'aria-checked': selected === a.id ? 'true' : 'false',
-        'aria-label': a.name, dataset: { account: a.id },
-        onclick: () => { onPick(a.id); error.textContent = ''; showAccounts(); }
-      }, a.short)));
+        'aria-label': a.name + (foreign(a) ? ', ' + a.currency : ''), dataset: { account: a.id },
+        onclick: () => { onPick(a.id); error.textContent = ''; showAccounts(); showAmount(); }
+      }, a.short, foreign(a) ? el('small', null, a.currency) : null)));
+      if (!list.some((a) => holdsMoney(a.id))) row.chips.append(el('span', { class: 'acc-none' }, t('cur.noAccount', { code: state.currency })));
       row.chips.scrollLeft = left;
     }
 
@@ -142,12 +200,18 @@
       const keep = tx ? [tx.account, tx.toAccount] : [state.account, state.toAccount];
       const list = orderedAccounts(S.data.settings, keep, moving).filter((a) => moving || A.isMoneyAccount(a.id));
       const labelKey = moving ? 'acc.from' : state.type === 'pemasukan' ? 'acc.into' : 'acc.source';
-      fillAccounts(fromRow, labelKey, list, state.account, (id) => {
+      /* Asal selalu sesuai mata uang yang dipilih; tujuan boleh berbeda. */
+      const from = list.filter((a) => !holdsMoney(a.id) || a.currency === state.currency);
+      fillAccounts(fromRow, labelKey, from, state.account, (id) => {
         state.account = id;
-        if (state.toAccount === id) state.toAccount = '';
+        if (state.toAccount === id) { state.toAccount = ''; state.toAmount = ''; }
       });
       toRow.node.hidden = !moving;
-      if (moving) fillAccounts(toRow, 'acc.to', list.filter((a) => a.id !== state.account), state.toAccount, (id) => { state.toAccount = id; });
+      if (moving) fillAccounts(toRow, 'acc.to', list.filter((a) => a.id !== state.account), state.toAccount, (id) => {
+        const before = destCurrency();
+        state.toAccount = id;
+        if (destCurrency() !== before) state.toAmount = '';
+      });
     }
 
     /* Geser baris sumber dana supaya pilihan yang aktif terlihat. */
@@ -194,12 +258,14 @@
 
     async function save() {
       if (asking) return;
-      const amount = Number(state.amount || 0);
-      const fee = Number(state.fee || 0);
+      const amount = A.typedValue(state.amount);
+      const fee = A.typedValue(state.fee);
       const fail = (message, node) => { error.textContent = message; A.ui.shake(node); };
       if (!(amount > 0)) { setTarget('amount'); return fail(t('tx.errAmount'), amountButton); }
       if (!state.account) return fail(t(state.type === 'pemasukan' ? 'acc.errInto' : 'acc.errFrom'), fromRow.node);
       if (state.type === 'pindah' && !state.toAccount) return fail(t('acc.errTo'), toRow.node);
+      const received = needsReceived() ? A.typedValue(state.toAmount) : 0;
+      if (needsReceived() && !(received > 0)) { setTarget('toAmount'); return fail(t('tx.errReceived', { code: destCurrency() }), toBox); }
       if (state.type !== 'pindah' && !state.category) return fail(t('tx.errCategory'), categoryGrid);
       if (state.type === 'pemasukan' && fee > amount) { setTarget('fee'); return fail(t('tx.errFee'), feeButton); }
       if (!A.isDate(state.date)) return fail(t('tx.errDate'), dateRow);
@@ -209,7 +275,7 @@
         const choice = await A.ui.dialog({
           title: t('tx.askFeeTitle'), grid: true,
           actions: [{ label: t('tx.feeNone'), value: 0, style: 'btn-primary' }]
-            .concat(FEE_PRESETS.map((v) => ({ label: A.fmtRp(v), value: v })))
+            .concat(presetsFor(state.currency).map((v) => ({ label: A.fmtMoney(v, state.currency), value: v })))
             .concat([{ label: t('tx.askFeeOther'), value: 'other' }])
         });
         asking = false;
@@ -232,6 +298,9 @@
         category: pickedCategory(),
         account: state.account,
         toAccount: state.type === 'pindah' ? state.toAccount : '',
+        currency: state.currency,
+        toAmount: received,
+        toCurrency: received ? destCurrency() : '',
         note: state.note.trim(),
         source: editing ? tx.source : preset.source || 'manual',
         merchant: editing ? tx.merchant || '' : preset.merchant || '',
@@ -249,15 +318,16 @@
 
     async function remove() {
       const info = A.categoryInfo(tx.category, tx.type, S.data.settings);
-      const yes = await A.ui.confirm({ title: t('tx.deleteTitle'), text: t('tx.deleteText', { desc: info.name + ', ' + A.fmtRp(tx.amount) + ', ' + A.fmtDate(tx.date) }) });
+      const yes = await A.ui.confirm({ title: t('tx.deleteTitle'), text: t('tx.deleteText', { desc: info.name + ', ' + A.fmtMoney(tx.amount, A.currencyOf(tx)) + ', ' + A.fmtDate(tx.date) }) });
       if (!yes) return;
       sheet.close();
       A.ui.saveFeedback(S.enqueue({ type: 'txDelete', id: tx.id }), t('tx.deleted'));
     }
 
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'back'];
-    const keypad = el('div', { class: 'keypad' }, keys.map((k) => el('button', {
-      type: 'button', class: 'key', 'aria-label': k === 'back' ? '⌫' : k,
+    /* Baris terbawah berisi empat tombol supaya tinggi keypad tetap sama. */
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', ',', 'back'];
+    const keypad = el('div', { class: 'keypad' }, keys.map((k, i) => el('button', {
+      type: 'button', class: 'key' + (i >= 9 ? ' quarter' : ''), 'aria-label': k === 'back' ? '⌫' : k === ',' ? t('tx.decimal') : k,
       onclick: () => press(k)
     }, k === 'back' ? A.icon('backspace') : k)));
 
@@ -284,12 +354,15 @@
     function switchType(next) {
       const before = state.type;
       state.type = next;
+      state.toAmount = '';
       if (before === 'pemasukan' && next === 'pindah' && state.account && !state.toAccount) {
-        const owed = A.insights.balanceOf(S.data.transactions, A.accountInfo('talangan', S.data.settings));
+        const owed = A.insights.owed(S.data.transactions, A.accountInfo('talangan', S.data.settings))
+          .find((x) => x.currency === state.currency);
         state.toAccount = state.account;
-        state.account = owed > 0 ? 'talangan' : '';
+        state.account = owed && owed.balance > 0 ? 'talangan' : '';
       } else if (before === 'pindah' && next === 'pemasukan' && state.toAccount) {
         state.account = state.toAccount;
+        if (holdsMoney(state.account)) state.currency = A.accountCurrency(state.account);
       }
       if (next !== 'pindah') {
         state.toAccount = '';
@@ -306,9 +379,9 @@
       state.type, switchType, t('xl.type'));
 
     const body = [
-      source, typeSwitch, amountButton,
+      source, typeSwitch, el('div', { class: 'amount-row' }, currencyButton, amountButton),
       el('div', { class: 'fee-row' }, feeButton, feeChips),
-      fromRow.node, toRow.node, transferNote, categoryGrid, remember, dateRow,
+      fromRow.node, toRow.node, toBox, transferNote, categoryGrid, remember, dateRow,
       el('div', { class: 'note-row' }, noteInput, proof.button), proof.list,
       editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('tx.delete')) : null
     ];
@@ -320,6 +393,7 @@
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === ',' || e.key === '.') press(',');
       else if (e.key === 'Backspace') press('back');
       else if (e.key === 'Enter' && tag !== 'button') save();
       else return;

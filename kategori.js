@@ -1,7 +1,8 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : kategori.js
- * Fungsi : Daftar kategori, sumber dana, dan ikon (ikon garis buatan sendiri).
+ * Fungsi : Daftar kategori, sumber dana beserta jenisnya, dan ikon (ikon
+ *          garis buatan sendiri).
  * ===================================================================== */
 (function () {
   'use strict';
@@ -20,6 +21,11 @@
     wallet: 'M4 7.5h15a1 1 0 0 1 1 1V20H5.5A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5H17v2.5 M16 13.7h.5',
     cash: 'M3 7h18v10H3z M12 14.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',
     bank: 'M3.5 9.5L12 4l8.5 5.5h-17z M6.5 12.5v5 M10.2 12.5v5 M13.8 12.5v5 M17.5 12.5v5 M4 20h16',
+    ewallet: 'M7.5 3h9A1.5 1.5 0 0 1 18 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3z M10.5 18h3 M12 13.8a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z M12 9.3v2.4',
+    emoney: 'M3 6.5h11.5v11H3z M3 10h11.5 M17.2 9.2a4 4 0 0 1 0 5.6 M19.8 7a7.4 7.4 0 0 1 0 10',
+    card: 'M4.5 5.5h15A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17V7a1.5 1.5 0 0 1 1.5-1.5z M3 10h18 M7 15h4',
+    piggy: 'M6.2 17.2C4.8 16.1 4 14.6 4 13c0-3.3 3.4-6 7.5-6 1 0 2 .2 2.9.5L17 6v3.2c.8.7 1.4 1.5 1.7 2.3H21v4h-2.5c-.5.7-1.1 1.3-1.9 1.7V20h-2.8v-1.4a9 9 0 0 1-4.5 0V20H6.2v-2.8z M15.6 12.2h.4 M9 10h4 M4.1 12.4c-1 0-1.7-.8-1.6-1.9',
+    coins: 'M12 9.5c4.1 0 7-1.2 7-2.75S16.1 4 12 4 5 5.2 5 6.75 7.9 9.5 12 9.5z M5 6.75v10.5C5 18.8 7.9 20 12 20s7-1.2 7-2.75V6.75 M5 12c0 1.55 2.9 2.75 7 2.75s7-1.2 7-2.75',
     gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M10.3 3.5h3.4l.4 2.3 1.5.9 2.2-.8 1.7 3-1.8 1.5v1.7l1.8 1.5-1.7 3-2.2-.8-1.5.9-.4 2.3h-3.4l-.4-2.3-1.5-.9-2.2.8-1.7-3 1.8-1.5v-1.7L4.5 8.9l1.7-3 2.2.8 1.5-.9.4-2.3z',
     send: 'M4 11.5L20 4l-6 16-3.2-6.3L4 11.5z M10.8 13.7L20 4',
     percent: 'M6 18L18 6 M7.8 9.6a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z M16.2 18a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
@@ -38,6 +44,7 @@
     search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z M15.5 15.5L20 20',
     check: 'M4.5 12.5l5 5L19.5 7',
     close: 'M6 6l12 12 M18 6L6 18',
+    copy: 'M10 8.5h8.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 10 8.5z M15.5 8.5V5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3',
     trash: 'M5 7h14 M9.5 7V4.5h5V7 M7 7l1 13h8l1-13 M10.5 11v5 M13.5 11v5',
     pin: 'M12 21s6.5-6 6.5-11.5a6.5 6.5 0 0 0-13 0C5.5 15 12 21 12 21z M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     link: 'M10 14a4 4 0 0 0 5.8.2l3-3a4 4 0 0 0-5.7-5.7L11.6 7 M14 10a4 4 0 0 0-5.8-.2l-3 3a4 4 0 0 0 5.7 5.7L12.4 17',
@@ -56,6 +63,10 @@
     calendar: 'M4.5 6h15v14h-15z M4.5 10.5h15 M8.5 3.5V8 M15.5 3.5V8',
     download: 'M12 4v11 M7.5 11l4.5 4.5 4.5-4.5 M5 20h14',
     repeat: 'M6 8h11a2 2 0 0 1 2 2v1 M15 5l3 3-3 3 M18 16H7a2 2 0 0 1-2-2v-1 M9 19l-3-3 3-3',
+    history: 'M3.8 12a8.2 8.2 0 1 0 2.5-5.9L4 8.4 M4 3.8v4.6h4.6 M12 7.8V12l3.2 2',
+    pause: 'M9 5.5v13 M15 5.5v13',
+    ban: 'M12 20.4a8.4 8.4 0 1 0 0-16.8 8.4 8.4 0 0 0 0 16.8z M6.2 6.2l11.6 11.6',
+    lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 14.5v2',
     face: 'M4 8.5V6a2 2 0 0 1 2-2h2.5 M15.5 4H18a2 2 0 0 1 2 2v2.5 M20 15.5V18a2 2 0 0 1-2 2h-2.5 M8.5 20H6a2 2 0 0 1-2-2v-2.5 M9 9v1.5 M15 9v1.5 M12 9v4h-1 M9 15.5c1.8 1.4 4.2 1.4 6 0',
     camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4V8z M12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
     clip: 'M19.5 11.5l-7.4 7.4a4.8 4.8 0 0 1-6.8-6.8L13 4.4a3.2 3.2 0 0 1 4.5 4.5l-7.6 7.6a1.6 1.6 0 0 1-2.3-2.3l6.9-6.9',
@@ -107,17 +118,52 @@
     ['livin', "Livin' by Mandiri", "Livin'", 'bank'],
     ['brimo', 'BRImo', 'BRImo', 'bank'],
     ['jenius', 'Jenius', 'Jenius', 'bank'],
-    ['gopay', 'GoPay', 'GoPay', 'wallet'],
-    ['ovo', 'OVO', 'OVO', 'wallet'],
-    ['dana', 'DANA', 'DANA', 'wallet'],
-    ['shopeepay', 'ShopeePay', 'ShopeePay', 'wallet'],
+    ['gopay', 'GoPay', 'GoPay', 'ewallet'],
+    ['ovo', 'OVO', 'OVO', 'ewallet'],
+    ['dana', 'DANA', 'DANA', 'ewallet'],
+    ['shopeepay', 'ShopeePay', 'ShopeePay', 'ewallet'],
     ['tunai', 'Tunai', 'Tunai', 'cash'],
     ['talangan', 'Talangan teman', 'Talangan', 'people']
   ];
   const ENGLISH = { tunai: ['Cash', 'Cash'], talangan: ['Friends owe me', 'Owed'] };
-  const E_WALLETS = ['gopay', 'ovo', 'dana', 'shopeepay'];
 
-  A.blankAccount = (id) => ({ id: id, name: '', active: id !== 'talangan', opening: null, openingDate: '', openingAt: '' });
+  /* Jenis sumber dana buatan sendiri: [jenis, ikon]. Harus sama dengan di server. */
+  const KINDS = [
+    ['bank', 'bank'], ['ewallet', 'ewallet'], ['emoney', 'emoney'], ['kartu', 'card'],
+    ['tunai', 'cash'], ['tabungan', 'piggy'], ['investasi', 'growth'], ['lainnya', 'coins']
+  ];
+  const BUILT_IN_KIND = { bank: 'bank', ewallet: 'ewallet', cash: 'tunai' };
+  A.ACCOUNT_KINDS = KINDS.map((k) => k[0]);
+  A.kindIcon = (kind) => (KINDS.find((k) => k[0] === kind) || KINDS[KINDS.length - 1])[1];
+
+  /* Tebakan jenis dari nama; pilihanmu selalu menang. Urutannya penting. */
+  const GUESSES = [
+    ['investasi', /reksa|saham|\bbibit\b|ajaib|stockbit|bareksa|pluang|\bemas\b|\bgold\b|kripto|crypto|indodax|binance|\bpintu\b|obligasi|\bsbn\b|invest/],
+    ['kartu', /kredit|credit|pay ?later|\bcc\b|kredivo|akulaku|\bvisa\b|master ?card|\bamex\b|cicilan/],
+    ['emoney', /\be ?money\b|flazz|tap ?cash|brizzi|jak ?card|ez ?link|\bsuica\b|\boctopus\b/],
+    ['tabungan', /celengan|deposito|darurat|piggy|\bjar\b/],
+    ['ewallet', /go ?pay|\bovo\b|shopee|link ?aja|\bdoku\b|paypal|\bwise\b|grab ?pay|\btng\b|touch n go|gcash|\bmaya\b|true ?money|\bmomo\b|alipay|we ?chat|sakuku|\bi ?saku\b|astra ?pay|e ?wallet|dompet digital|revolut/],
+    ['bank', /bank|\bbca\b|\bbni\b|\bbri\b|brimo|mandiri|livin|\bcimb\b|niaga|permata|danamon|\bbtn\b|\bocbc\b|\buob\b|\bdbs\b|\bposb\b|\bbsi\b|\bmega\b|panin|\bjago\b|\bblu\b|\bneo\b|\ballo\b|\bhsbc\b|\bciti|jenius|aladin|muamalat|sinarmas|\brhb\b|\bbdo\b|\bbpi\b|kasikorn|\bbpd\b/],
+    ['tabungan', /tabungan|saving/],
+    ['tunai', /tunai|\bcash\b|uang fisik/]
+  ];
+  A.guessKind = function (name) {
+    const text = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const found = GUESSES.find((g) => g[1].test(text));
+    return found ? found[0] : '';
+  };
+
+  A.blankAccount = (id) => ({ id: id, name: '', active: id !== 'talangan', opening: null, openingDate: '', openingAt: '', number: '', currency: '', kind: '' });
+  A.kindOf = (id, settings) => (id ? A.accountInfo(id, settings || (A.store && A.store.data.settings)).kind : '');
+  /* Tunai dan talangan tidak punya nomor rekening. */
+  A.takesNumber = (id) => id !== 'talangan' && A.kindOf(id) !== 'tunai';
+  A.isWallet = (id) => A.kindOf(id) === 'ewallet';
+  const NUMBER_LABELS = { bank: 'acc.numberBank', ewallet: 'acc.numberWallet', emoney: 'acc.numberEmoney', kartu: 'acc.numberCard' };
+  const NUMBER_HINTS = { emoney: 'acc.numberHintEmoney', kartu: 'acc.numberHintCard' };
+  A.numberLabel = (id) => A.t(NUMBER_LABELS[A.kindOf(id)] || 'acc.numberAny');
+  A.numberHint = (id) => A.t(NUMBER_HINTS[A.kindOf(id)] || 'acc.numberHint');
+  /* Nomor kartu kredit lengkap tidak perlu disimpan di mana pun. */
+  A.fullCardNumber = (kind, number) => kind === 'kartu' && !/^\+/.test(number) && String(number).replace(/\D/g, '').length >= 13;
   /* "Talangan" adalah uang yang masih di tangan teman, bukan sumber dana milikmu. */
   A.isMoneyAccount = (id) => id !== 'talangan';
   A.isBuiltInAccount = (id) => ACCOUNTS.some((a) => a[0] === id);
@@ -132,9 +178,14 @@
 
   function describe(state) {
     const base = ACCOUNTS.find((a) => a[0] === state.id);
-    if (!base) return Object.assign({}, state, { short: state.name, icon: 'wallet', builtIn: false });
+    const currency = A.currencyOf(state);
+    if (!base) {
+      /* Sumber lama yang belum punya jenis: ditebak dari namanya. */
+      const kind = A.ACCOUNT_KINDS.includes(state.kind) ? state.kind : A.guessKind(state.name) || 'lainnya';
+      return Object.assign({}, state, { currency: currency, short: state.name, kind: kind, icon: A.kindIcon(kind), builtIn: false });
+    }
     const english = A.lang === 'en' ? ENGLISH[state.id] : null;
-    return Object.assign({}, state, { name: english ? english[0] : base[1], short: english ? english[1] : base[2], icon: base[3], builtIn: true });
+    return Object.assign({}, state, { currency: currency, name: english ? english[0] : base[1], short: english ? english[1] : base[2], kind: BUILT_IN_KIND[base[3]] || '', icon: base[3], builtIn: true });
   }
 
   A.accountList = (settings) => A.fullAccounts(settings && settings.accounts).map(describe);
@@ -142,13 +193,15 @@
     const found = A.accountList(settings).find((a) => a.id === id);
     if (found) return found;
     const name = A.t('acc.removed');
-    return Object.assign(A.blankAccount(id), { name: name, short: name, icon: 'wallet', active: false, builtIn: false });
+    return Object.assign(A.blankAccount(id), { currency: A.BASE, name: name, short: name, icon: 'coins', active: false, builtIn: false });
   };
 
   /* Kategori pindah dana ditentukan dari asal dan tujuannya. */
   A.transferCategory = (from, to) => {
     if (from === 'talangan' || to === 'talangan') return 'antar_rekening';
-    return from === 'tunai' || to === 'tunai' ? 'tarik_tunai' : E_WALLETS.includes(to) ? 'topup' : 'antar_rekening';
+    const target = A.kindOf(to);
+    if (A.kindOf(from) === 'tunai' || target === 'tunai') return 'tarik_tunai';
+    return target === 'ewallet' || target === 'emoney' ? 'topup' : 'antar_rekening';
   };
 
   /* Teks singkat "myBCA" atau "myBCA ke GoPay" untuk satu transaksi. */

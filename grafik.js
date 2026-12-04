@@ -12,7 +12,7 @@
   const G = (A.charts = {});
 
   /* Batang mendatar berperingkat: satu warna, nilai di tiap baris. */
-  G.categoryBars = function (categories, settings, onSelect) {
+  G.categoryBars = function (categories, settings, currency, onSelect) {
     const max = categories.reduce((m, c) => Math.max(m, c.amount), 0) || 1;
     return el('ul', { class: 'bars' }, categories.map((c) => {
       const info = A.categoryInfo(c.id, 'pengeluaran', settings);
@@ -21,7 +21,7 @@
       const content = [
         el('span', { class: 'bar-icon' }, A.icon(info.icon)),
         el('span', { class: 'bar-main' },
-          el('span', { class: 'bar-line' }, el('span', { class: 'bar-name' }, info.name), el('span', { class: 'bar-value' }, A.money(c.amount))),
+          el('span', { class: 'bar-line' }, el('span', { class: 'bar-name' }, info.name), el('span', { class: 'bar-value' }, A.money(c.amount, currency))),
           el('span', { class: 'bar-line' }, el('span', { class: 'bar-track' }, fill), el('span', { class: 'bar-share' }, Math.round(c.share * 100) + '%')))
       ];
       return el('li', null, onSelect
@@ -45,7 +45,7 @@
   }
 
   /*
-   * options = { buckets: [{label, long, values: []}], series: [{name, cls}], label }
+   * options = { buckets: [{label, long, values: []}], series: [{name, cls}], label, currency }
    * Dipanggil setelah wadah terpasang di halaman agar lebarnya terbaca.
    */
   G.columns = function (host, options) {
@@ -88,7 +88,7 @@
       tip.replaceChildren(
         el('div', { class: 'tip-title' }, bucket.long),
         ...options.series.map((s, i) => el('div', { class: 'tip-row' },
-          el('span', { class: 'key ' + s.cls }), el('strong', null, A.money(bucket.values[i])), el('span', null, s.name))));
+          el('span', { class: 'key ' + s.cls }), el('strong', null, A.money(bucket.values[i], options.currency)), el('span', null, s.name))));
       tip.hidden = false;
       const w = tip.offsetWidth;
       tip.style.left = Math.max(0, Math.min(width - w, centre - w / 2)) + 'px';
@@ -98,7 +98,7 @@
       const centre = left + slot * index + slot / 2;
       const total = barW * k + gap * (k - 1);
       const group = svg('g', { class: 'col', tabindex: '0', role: 'img',
-        'aria-label': bucket.long + ': ' + options.series.map((s, i) => s.name + ' ' + A.money(bucket.values[i])).join(', ') });
+        'aria-label': bucket.long + ': ' + options.series.map((s, i) => s.name + ' ' + A.money(bucket.values[i], options.currency)).join(', ') });
       bucket.values.forEach((v, i) => {
         if (v <= 0) return;
         const h = Math.max(2, (v / scale.max) * plotH);

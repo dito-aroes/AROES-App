@@ -1,41 +1,46 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : halaman-riwayat.js
- * Fungsi : Daftar transaksi dengan pencarian, filter jenis, sumber dana,
- *          kategori, tanggal, dan ekspor Excel.
+ * Fungsi : Daftar transaksi dengan pencarian, filter jenis, mata uang,
+ *          sumber dana, kategori, tanggal, dan ekspor Excel.
  * ===================================================================== */
 (function () {
   'use strict';
   const A = window.Arus;
   const el = A.el;
-  const blank = () => ({ q: '', type: 'all', account: '', category: '', from: '', to: '', limit: 60, open: false });
+  const blank = () => ({ q: '', type: 'all', currency: '', account: '', category: '', from: '', to: '', limit: 60, open: false });
   let filter = blank();
 
   /* Membuka Riwayat dengan filter tertentu (dipakai dari halaman lain). */
   A.showHistory = function (preset) {
     filter = Object.assign(blank(), preset);
-    filter.open = !!(filter.account || filter.category || filter.from || filter.to);
+    filter.open = !!(filter.currency || filter.account || filter.category || filter.from || filter.to);
     A.go('riwayat');
   };
 
+  /* Saat yang dilihat adalah biaya (kategori Biaya atau pilihan "Ada biaya"),
+     nilai transaksinya dipisahkan: hanya biayanya yang tampil dan dijumlah. */
+  const feeView = () => filter.category === 'biaya' || filter.type === 'fee';
+
   function matches(tx, settings) {
+    const fees = feeView();
+    if (fees && !(A.insights.feeOf(tx) > 0)) return false;
     if (filter.type === 'review' && !tx.review) return false;
-    if (filter.type === 'fee' && !(tx.fee > 0)) return false;
     if (['pengeluaran', 'pemasukan', 'pindah'].includes(filter.type) && tx.type !== filter.type) return false;
+    /* Biaya selalu dibayar sumber asal, dalam mata uang sumber itu. */
+    const arrives = !fees && tx.toAmount && A.insights.receivedCurrency(tx) === filter.currency;
+    if (filter.currency && A.currencyOf(tx) !== filter.currency && !arrives) return false;
     if (filter.account === 'none') {
-      if (!A.insights.unassigned(tx)) return false;
-    } else if (filter.account && !A.insights.involves(tx, filter.account)) return false;
-    if (filter.category) {
-      const feeMatch = filter.category === 'biaya' && tx.fee > 0;
-      if (tx.category !== filter.category && !feeMatch) return false;
-    }
+      if (fees ? tx.account : !A.insights.unassigned(tx)) return false;
+    } else if (filter.account && (fees ? tx.account !== filter.account : !A.insights.involves(tx, filter.account))) return false;
+    if (filter.category && filter.category !== 'biaya' && tx.category !== filter.category) return false;
     if (filter.from && tx.date < filter.from) return false;
     if (filter.to && tx.date > filter.to) return false;
     const q = filter.q.trim().toLowerCase();
     if (!q) return true;
     const info = A.categoryInfo(tx.category, tx.type, settings);
     const accounts = [tx.account, tx.toAccount].filter(Boolean).map((id) => A.accountInfo(id, settings).name);
-    const text = [tx.note, tx.merchant, info.name, tx.source, ...accounts, A.t('type.' + tx.type), String(tx.amount), A.groupDigits(tx.amount), A.fmtDate(tx.date)]
+    const text = [tx.note, tx.merchant, info.name, tx.source, ...accounts, A.t('type.' + tx.type), A.currencyOf(tx), String(tx.amount), A.groupDigits(tx.amount), A.fmtDate(tx.date)]
       .join(' ').toLowerCase();
     return q.split(/\s+/).every((word) => text.includes(word));
   }
@@ -64,17 +69,22 @@
             data.transactions.length ? el('button', { type: 'button', class: 'btn btn-secondary', onclick: clear }, t('history.clear')) : null));
           return;
         }
+        const fees = feeView();
+        /* Dijumlah per mata uang: pengeluaran, atau hanya biayanya. */
+        const totals = (rows) => A.CODES.map((c) => [c, A.sum(A.insights.inCurrency(rows, c), fees ? A.insights.feeOf : A.insights.expenseOf)])
+          .filter((x) => x[1]).map((x) => A.money(x[1], x[0]));
         const groups = [];
         for (const tx of found.slice(0, filter.limit)) {
           if (!groups.length || groups[groups.length - 1].date !== tx.date) groups.push({ date: tx.date, items: [] });
           groups[groups.length - 1].items.push(tx);
         }
         const nodes = groups.map((g) => {
-          const spent = A.sum(found.filter((x) => x.date === g.date), A.insights.expenseOf);
+          const spent = totals(found.filter((x) => x.date === g.date)).map((x) => '−' + x);
           return el('section', { class: 'day' },
-            el('div', { class: 'day-head' }, el('h3', null, dayTitle(g.date)), spent ? el('span', null, '−' + A.money(spent)) : null),
-            el('ul', { class: 'list' }, g.items.map((x) => A.txRow(x, false))));
+            el('div', { class: 'day-head' }, el('h3', null, dayTitle(g.date)), spent.length ? el('span', null, spent.join(', ')) : null),
+            el('ul', { class: 'list' }, g.items.map((x) => A.txRow(x, false, fees))));
         });
+        if (fees) nodes.unshift(el('p', { class: 'fee-total' }, t('history.feeTotal', { amount: totals(found).join(', ') })));
         if (found.length > filter.limit) {
           nodes.push(el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { filter.limit += 60; update(); } }, t('history.more')));
         }
@@ -108,6 +118,13 @@
           .map((a) => el('option', { value: a.id }, a.name)),
         el('option', { value: 'none' }, t('history.noAccount')));
       sources.addEventListener('change', () => { filter.account = sources.value; filter.limit = 60; update(); });
+      const codes = A.CODES.filter((c) => c === filter.currency || data.transactions.some((x) => A.currencyOf(x) === c));
+      let currency = null;
+      if (codes.length > 1) {
+        currency = el('select', { value: filter.currency }, el('option', { value: '' }, t('cur.all')),
+          codes.map((c) => el('option', { value: c }, c + ' (' + A.currencyName(c) + ')')));
+        currency.addEventListener('change', () => { filter.currency = currency.value; filter.limit = 60; update(); });
+      }
       const dateInput = (key) => {
         const input = el('input', { type: 'date', value: filter[key] });
         input.addEventListener('change', () => { filter[key] = input.value; filter.limit = 60; update(); });
@@ -116,6 +133,7 @@
       const more = el('details', { class: 'filters', open: filter.open },
         el('summary', null, t('history.filters')),
         el('div', { class: 'filter-grid' },
+          currency ? A.ui.field(t('cur.label'), currency) : null,
           A.ui.field(t('acc.title'), sources),
           A.ui.field(t('charts.category'), select),
           el('div', { class: 'two-cols' }, A.ui.field(t('period.from'), dateInput('from')), A.ui.field(t('period.to'), dateInput('to'))),
@@ -125,7 +143,8 @@
       root.replaceChildren(
         el('div', { class: 'search' }, A.icon('search'), search),
         chips, more,
-        el('div', { class: 'list-head' }, count, el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.excel.export() }, A.icon('download'), t('history.export'))),
+        el('div', { class: 'list-head' }, count, el('span', { class: 'list-tools' }, A.eyeButton(),
+          el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.excel.export() }, A.icon('download'), t('history.export')))),
         list);
       update();
     }

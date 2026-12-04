@@ -1,8 +1,8 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : pengingat-core.js
- * Fungsi : Logika pengingat (hitung H-7/H-3/H-1, jadwal berikutnya,
- *          teks notifikasi, tautan peta/WhatsApp). Dipakai oleh
+ * Fungsi : Logika pengingat (status, hari dan jam pengingat, jadwal
+ *          berikutnya, teks notifikasi, tautan peta/WhatsApp). Dipakai oleh
  *          halaman aplikasi DAN oleh service worker (sw.js).
  * ===================================================================== */
 (function (root) {
@@ -13,7 +13,16 @@
   const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 
   R.OFFSETS = [7, 3, 1];
+  R.MAX_DAYS = 365;
+  R.MAX_OFFSETS = 10;
   R.daysUntil = (today, due) => Math.round((parse(due) - parse(today)) / DAY);
+
+  /* ---------- Status ---------- */
+  /* aktif = Outstanding, proses = In Progress, tunda = On Hold,
+     selesai = Completed, batal = Cancelled. */
+  R.STATUSES = ['aktif', 'proses', 'tunda', 'selesai', 'batal'];
+  R.statusOf = (r) => (R.STATUSES.indexOf(r.status) >= 0 ? r.status : 'aktif');
+  R.isOpen = (r) => r.status !== 'selesai' && r.status !== 'batal';
 
   R.addInterval = function (date, every, unit) {
     if (unit === 'hari') return iso(parse(date) + every * DAY);
@@ -35,12 +44,24 @@
     const found = R.PRESETS.find((p) => p[1] === (every || 0) && p[2] === (every ? unit : ''));
     return found ? found[0] : 'custom';
   };
-  /* H-n hanya berguna bila jarak ulangnya lebih panjang dari n hari. */
-  R.offsetsFor = function (every, unit) {
-    if (!every) return R.OFFSETS.slice();
+  /* "n hari sebelumnya" hanya berguna bila jarak ulangnya lebih panjang dari n hari. */
+  R.maxDays = function (every, unit) {
+    if (!every) return R.MAX_DAYS;
     const days = every * (unit === 'hari' ? 1 : unit === 'minggu' ? 7 : unit === 'bulan' ? 28 : 365);
-    return R.OFFSETS.filter((n) => n < days);
+    return Math.min(R.MAX_DAYS, days - 1);
   };
+  R.offsetsFor = (every, unit) => R.OFFSETS.filter((n) => n <= R.maxDays(every, unit));
+  R.cleanOffsets = (list, max) => Array.from(new Set((list || []).map(Number)))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= max).sort((a, b) => b - a).slice(0, R.MAX_OFFSETS);
+  R.offsetLabel = function (n, lang) {
+    if (lang === 'en') return n ? n + (n === 1 ? ' day before' : ' days before') : 'On the day';
+    return n ? 'H-' + n : 'Hari H';
+  };
+
+  /* ---------- Jam pengingat ---------- */
+  R.isTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || ''));
+  R.hourTime = (hour) => String(hour).padStart(2, '0') + ':00';
+  R.timeOf = (r, fallback) => (R.isTime(r.notifyTime) ? r.notifyTime : fallback);
 
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   /* Tanggal acuan menjaga "tiap tanggal 31" tidak bergeser setelah Februari. */
@@ -62,18 +83,20 @@
     return date;
   };
 
-  R.isFixed = (r) => !!(r.autoNext && r.repeatEvery > 0 && r.status !== 'selesai' && isDate(r.dueDate));
+  /* Yang sedang ditunda (On Hold) tidak dimajukan: tanggal barunya ditagih. */
+  R.isFixed = (r) => !!(r.autoNext && r.repeatEvery > 0 && R.isOpen(r) && r.status !== 'tunda' && isDate(r.dueDate));
 
   /* Jadwal tetap yang harinya sudah lewat pindah sendiri ke jadwal berikutnya. */
   R.rollForward = function (r, today) {
     if (!R.isFixed(r) || r.dueDate >= today) return r;
     const anchor = R.anchorOf(r);
-    return Object.assign({}, r, { anchor: anchor, dueDate: R.nextFrom(anchor, r.repeatEvery, r.repeatUnit, today) });
+    return Object.assign({}, r, { anchor: anchor, dueDate: R.nextFrom(anchor, r.repeatEvery, r.repeatUnit, today), status: 'aktif' });
   };
   R.rolled = (reminders, today) => (reminders || []).map((r) => R.rollForward(r, today));
 
   R.group = function (reminder, today) {
     if (reminder.status === 'selesai') return 'done';
+    if (reminder.status === 'batal') return 'cancelled';
     const d = R.daysUntil(today, reminder.dueDate);
     if (d < 0) return 'overdue';
     if (d === 0) return 'today';
@@ -81,14 +104,27 @@
   };
 
   R.active = (reminders) => (reminders || [])
-    .filter((r) => r.status !== 'selesai' && /^\d{4}-\d{2}-\d{2}$/.test(r.dueDate))
+    .filter((r) => R.isOpen(r) && /^\d{4}-\d{2}-\d{2}$/.test(r.dueDate))
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.title.localeCompare(b.title)));
 
-  /* Jadwal yang perlu diberitahukan hari ini. Hari H selalu masuk. */
-  R.notices = function (reminders, today) {
+  /* Sudah lewat jatuh tempo dan belum diputuskan: selesai, batal, atau ditunda. */
+  R.overdue = (reminders, today) => R.active(R.rolled(reminders, today)).filter((r) => r.dueDate < today);
+
+  /* Jadwal yang perlu diberitahukan hari ini: hari yang dipilih, hari H, dan
+     setiap hari setelah lewat. Yang ditunda diam sampai tanggal barunya.
+     "clock" = { now: menit sejak tengah malam, fallback: jam bawaan }: yang
+     jamnya baru saja tiba didahulukan, supaya yang lain tidak ikut berbunyi. */
+  R.notices = function (reminders, today, clock) {
     const list = R.active(R.rolled(reminders, today)).map((r) => ({ r: r, days: R.daysUntil(today, r.dueDate) }));
-    const due = list.filter((x) => x.days === 0 || (x.days > 0 && (x.r.offsets || []).map(Number).indexOf(x.days) >= 0));
-    return due.length ? due.sort((a, b) => a.days - b.days) : list.filter((x) => x.days < 0);
+    let due = list.filter((x) => x.days <= 0 || (x.r.status !== 'tunda' && (x.r.offsets || []).map(Number).indexOf(x.days) >= 0));
+    if (clock && due.length) {
+      const minutes = (x) => { const p = R.timeOf(x.r, clock.fallback).split(':'); return p[0] * 60 + Number(p[1]); };
+      /* Jam HP dan server bisa berbeda sedikit. */
+      const arrived = due.filter((x) => minutes(x) <= clock.now + 10);
+      const fresh = arrived.filter((x) => minutes(x) >= clock.now - 30);
+      due = fresh.length ? fresh : arrived.length ? arrived : due;
+    }
+    return due.sort((a, b) => a.days - b.days);
   };
 
   R.attentionCount = (reminders, today) => R.active(R.rolled(reminders, today)).filter((r) => R.daysUntil(today, r.dueDate) <= 0).length;
@@ -116,23 +152,33 @@
     if (data.testAt && (now || Date.now()) - data.testAt < 3 * 60000) {
       return [{ title: en ? 'Test notification' : 'Notifikasi tes', body: en ? 'AROES reminders are working on this phone.' : 'Pengingat AROES sudah berfungsi di HP ini.', tag: 'arus-test', url: './#pengingat' }];
     }
-    const items = R.notices(data.reminders, today);
+    /* Tanggal dan jam mengikuti HP ini. */
+    const at = new Date(now || Date.now());
+    const items = R.notices(data.reminders, today, { now: at.getHours() * 60 + at.getMinutes(), fallback: data.time || '08:00' });
     if (!items.length) {
       return [{ title: en ? 'AROES reminder' : 'Pengingat AROES', body: en ? 'Open AROES to check your schedule.' : 'Buka AROES untuk mengecek jadwalmu.', tag: 'arus-umum', url: './#pengingat' }];
     }
+    const late = items.some((x) => x.days < 0);
     if (items.length > 3) {
+      const lines = items.slice(0, late ? 3 : 5).map((x) => R.dueText(x.days, data.lang) + ': ' + x.r.title);
+      if (late) lines.push(en ? 'Open AROES and choose: Complete, Cancel, or On Hold.' : 'Buka AROES lalu pilih: Selesai, Batalkan, atau Tunda.');
       return [{
         title: items.length + (en ? ' reminders need attention' : ' pengingat perlu perhatian'),
-        body: items.slice(0, 5).map((x) => R.dueText(x.days, data.lang) + ': ' + x.r.title).join('\n'),
-        tag: 'arus-ringkas', url: './#pengingat'
+        body: lines.join('\n'), tag: 'arus-ringkas', url: './#pengingat', sticky: late
       }];
     }
-    return items.map((x) => ({
-      title: R.dueText(x.days, data.lang) + ': ' + x.r.title,
-      body: [longDate(x.r.dueDate, data.lang), x.r.location && !/^https?:/i.test(x.r.location) ? x.r.location : ''].filter(Boolean).join('\n'),
-      tag: 'arus-' + x.r.id + '-' + x.r.dueDate + '-' + x.days,
-      url: './#pengingat/' + x.r.id
-    }));
+    return items.map((x) => {
+      const overdue = x.days < 0;
+      return {
+        title: overdue ? (en ? 'Action needed: ' : 'Perlu tindakan: ') + x.r.title : R.dueText(x.days, data.lang) + ': ' + x.r.title,
+        body: overdue
+          ? R.dueText(x.days, data.lang) + (en ? '. Choose: Complete, Cancel, or On Hold with a new date and time.' : '. Pilih: Selesai, Batalkan, atau Tunda dengan tanggal dan jam baru.')
+          : [longDate(x.r.dueDate, data.lang), x.r.location && !/^https?:/i.test(x.r.location) ? x.r.location : ''].filter(Boolean).join('\n'),
+        tag: 'arus-' + x.r.id + '-' + x.r.dueDate + '-' + x.days,
+        url: './#pengingat/' + x.r.id,
+        sticky: overdue
+      };
+    });
   };
 
   R.waNumber = function (phone) {

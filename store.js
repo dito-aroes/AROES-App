@@ -13,6 +13,9 @@
 
   const defaultSettings = () => ({
     lang: 'id',
+    currency: 'IDR',
+    /* Kurs isian sendiri: IDR untuk 1 unit. */
+    rates: {},
     accounts: A.fullAccounts([]),
     cashAsExpense: false,
     askFee: false,
@@ -22,6 +25,7 @@
   });
   const emptyData = () => ({
     transactions: [], reminders: [], reminderLog: [], settings: defaultSettings(),
+    rates: { idr: {}, updatedAt: '', error: '' },
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
 
@@ -44,9 +48,29 @@
     const out = Object.assign({}, base, p);
     out.accounts = mergeAccounts(p.accounts || base.accounts, p);
     out.notify = Object.assign({}, base.notify, p.notify || {});
+    out.rates = Object.assign({}, base.rates, p.rates || {});
+    if (p.rate) {
+      if (p.rate.value > 0) out.rates[p.rate.code] = p.rate.value;
+      else delete out.rates[p.rate.code];
+    }
+    delete out.rate;
     delete out.account;
     delete out.removeAccount;
     return out;
+  }
+
+  /* Mata uang satu sumber dana diganti: catatannya ikut berganti kode. */
+  function applySettings(d, patch) {
+    const change = patch.account;
+    if (change && change.currency) {
+      const old = A.fullAccounts(d.settings.accounts).find((a) => a.id === change.id);
+      if (old && A.currencyOf(old) !== change.currency) {
+        d.transactions = A.insights.relabel(d.transactions, change.id, change.currency);
+        const moved = new Map(d.transactions.filter((t) => A.insights.involves(t, change.id)).map((t) => [t.id, t.currency]));
+        d.reminderLog = d.reminderLog.map((x) => (moved.has(x.txId) ? Object.assign({}, x, { currency: moved.get(x.txId) }) : x));
+      }
+    }
+    d.settings = mergeSettings(d.settings, patch);
   }
 
   function normalize(data) {
@@ -70,7 +94,7 @@
         break;
       case 'txUpdate': upsert(d.transactions, op.tx); break;
       case 'txDelete': d.transactions = d.transactions.filter((t) => t.id !== op.id); break;
-      case 'settings': d.settings = mergeSettings(d.settings, op.patch); break;
+      case 'settings': applySettings(d, op.patch); break;
       case 'remAdd':
       case 'remUpdate': upsert(d.reminders, op.reminder); break;
       case 'remDelete': d.reminders = d.reminders.filter((r) => r.id !== op.id); break;
@@ -109,8 +133,11 @@
   A.savePrefs = () => A.save(KEY.prefs, A.prefs);
 
   const listeners = [];
-  S.subscribe = (fn) => listeners.push(fn);
-  S.emit = () => listeners.forEach((fn) => fn());
+  S.subscribe = (fn) => {
+    listeners.push(fn);
+    return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); };
+  };
+  S.emit = () => listeners.slice().forEach((fn) => fn());
   S.persist = () => {
     S.roll();
     A.save(KEY.data, S.data);
@@ -136,7 +163,7 @@
       const response = await fetch(cfg.url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({}, payload, { token: cfg.token, action: action })),
+        body: JSON.stringify(Object.assign({}, payload, { token: cfg.token, action: action, tz: A.timeZone() })),
         signal: controller.signal,
         redirect: 'follow',
         cache: 'no-store'

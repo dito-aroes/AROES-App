@@ -106,8 +106,9 @@
       const snapshot = {
         lang: A.lang,
         testAt: N.testAt,
+        time: window.ArusReminder.hourTime(A.store.data.settings.notify.hour),
         reminders: A.store.data.reminders.map((r) => ({
-          id: r.id, title: r.title, dueDate: r.dueDate, offsets: r.offsets, location: r.location, status: r.status,
+          id: r.id, title: r.title, dueDate: r.dueDate, offsets: r.offsets, notifyTime: r.notifyTime, location: r.location, status: r.status,
           repeatEvery: r.repeatEvery, repeatUnit: r.repeatUnit, autoNext: r.autoNext, anchor: r.anchor
         }))
       };

@@ -6,15 +6,24 @@
  *          termasuk biaya pada pemasukan dan pindah dana.
  *          Saldo sumber dana = saldo yang kamu isi, ditambah transaksi
  *          yang dicatat sesudahnya.
+ *          Mata uang tidak pernah dijumlahkan campur: ringkasan dihitung
+ *          per mata uang, gabungannya hanya perkiraan (lihat kurs.js).
  * ===================================================================== */
 (function () {
   'use strict';
   const A = window.Arus;
   const I = (A.insights = {});
 
-  I.expenseOf = (t) => (t.type === 'pengeluaran' ? t.amount : 0) + (t.fee || 0);
+  I.expenseOf = (t) => A.cents((t.type === 'pengeluaran' ? t.amount : 0) + (t.fee || 0));
   I.incomeOf = (t) => (t.type === 'pemasukan' ? t.amount : 0);
+  /* Bagian yang benar-benar biaya admin/lain: kolom biayanya, ditambah
+     seluruh nilai bila pengeluarannya sendiri berkategori Biaya. */
+  I.feeOf = (t) => A.cents((t.fee || 0) + (t.type === 'pengeluaran' && t.category === 'biaya' ? t.amount : 0));
   I.inRange = (t, r) => t.date >= r.start && t.date <= r.end;
+  I.inCurrency = (transactions, code) => transactions.filter((t) => A.currencyOf(t) === code);
+  /* Pindah dana beda mata uang: yang diterima tujuan dicatat tersendiri. */
+  I.received = (t) => (t.toAmount > 0 ? t.toAmount : t.amount);
+  I.receivedCurrency = (t) => (t.toAmount > 0 && t.toCurrency ? t.toCurrency : A.currencyOf(t));
 
   I.range = function (period, today, custom) {
     if (period === 'today') return { start: today, end: today };
@@ -51,16 +60,18 @@
     for (const t of list) {
       income += I.incomeOf(t);
       expense += I.expenseOf(t);
-      fees += t.fee || 0;
+      fees += I.feeOf(t);
       if (t.type === 'pengeluaran') {
         add(t.category, t.amount);
         if (!largest || t.amount > largest.amount) largest = t;
       }
       if (t.fee > 0) add('biaya', t.fee);
     }
-    const categories = Array.from(byCategory, ([id, amount]) => ({ id: id, amount: amount, share: expense ? amount / expense : 0 }))
+    income = A.cents(income);
+    expense = A.cents(expense);
+    const categories = Array.from(byCategory, ([id, amount]) => ({ id: id, amount: A.cents(amount), share: expense ? amount / expense : 0 }))
       .sort((a, b) => b.amount - a.amount);
-    return { count: list.length, income: income, expense: expense, fees: fees, net: income - expense, categories: categories, largest: largest };
+    return { count: list.length, income: income, expense: expense, fees: A.cents(fees), net: A.cents(income - expense), categories: categories, largest: largest };
   };
 
   I.insights = function (transactions, period, today, custom) {
@@ -133,8 +144,8 @@
     for (const t of transactions) {
       const b = map.get(keyOf(t));
       if (b) {
-        b.income += I.incomeOf(t);
-        b.expense += I.expenseOf(t);
+        b.income = A.cents(b.income + I.incomeOf(t));
+        b.expense = A.cents(b.expense + I.expenseOf(t));
       }
     }
     return buckets;
@@ -147,19 +158,37 @@
   /* Dampak satu transaksi ke saldo satu sumber dana. */
   I.accountEffect = function (t, id) {
     const fee = t.fee || 0;
-    if (t.type === 'pemasukan') return t.account === id ? t.amount - fee : 0;
-    if (t.type === 'pengeluaran') return t.account === id ? -(t.amount + fee) : 0;
-    return (t.account === id ? -(t.amount + fee) : 0) + (t.toAccount === id ? t.amount : 0);
+    if (t.type === 'pemasukan') return t.account === id ? A.cents(t.amount - fee) : 0;
+    if (t.type === 'pengeluaran') return t.account === id ? -A.cents(t.amount + fee) : 0;
+    return A.cents((t.account === id ? -(t.amount + fee) : 0) + (t.toAccount === id ? I.received(t) : 0));
   };
 
   /* Transaksi sebelum saldo diisi sudah termasuk di angka yang diisi. */
   I.afterOpening = (t, account) => account.opening === null || t.date > account.openingDate ||
     (t.date === account.openingDate && (t.createdAt || '') > account.openingAt);
 
-  I.balanceOf = (transactions, account) => transactions.reduce(
-    (total, t) => (I.afterOpening(t, account) ? total + I.accountEffect(t, account.id) : total), account.opening || 0);
+  I.balanceOf = (transactions, account) => A.cents(transactions.reduce(
+    (total, t) => (I.afterOpening(t, account) ? total + I.accountEffect(t, account.id) : total), account.opening || 0));
 
-  I.totalBalance = (transactions, accounts) => A.sum(accounts.filter((a) => A.isMoneyAccount(a.id)), (a) => I.balanceOf(transactions, a));
+  I.totalBalance = (transactions, accounts, code) => A.cents(A.sum(
+    accounts.filter((a) => A.isMoneyAccount(a.id) && A.currencyOf(a) === (code || A.BASE)), (a) => I.balanceOf(transactions, a)));
+  /* Total per mata uang: [{ currency, balance }], urut seperti daftar mata uang. */
+  I.balances = (transactions, accounts) => {
+    const codes = new Set(accounts.filter((a) => A.isMoneyAccount(a.id)).map(A.currencyOf));
+    return A.CODES.filter((c) => codes.has(c)).map((c) => ({ currency: c, balance: I.totalBalance(transactions, accounts, c) }));
+  };
+
+  /* Talangan teman mengikuti mata uang tiap catatan. Saldo yang pernah diisi
+     langsung dianggap IDR. */
+  I.owed = (transactions, talangan) => {
+    const list = transactions.filter((t) => I.involves(t, 'talangan'));
+    const codes = new Set(list.map(A.currencyOf));
+    if (talangan.opening) codes.add(A.BASE);
+    return A.CODES.filter((c) => codes.has(c)).map((c) => ({
+      currency: c,
+      balance: I.balanceOf(I.inCurrency(list, c), c === A.BASE ? talangan : Object.assign({}, talangan, { opening: null }))
+    }));
+  };
   I.usesOwed = (transactions) => transactions.some((t) => I.involves(t, 'talangan'));
 
   /* Pemasukan, pengeluaran, dan pindah dana satu sumber pada satu rentang. */
@@ -168,10 +197,32 @@
     const own = list.filter((t) => t.account === id);
     const moves = list.filter((t) => t.type === 'pindah');
     return Object.assign(I.summarize(own, range), {
-      transferIn: A.sum(moves.filter((t) => t.toAccount === id), (t) => t.amount),
-      transferOut: A.sum(moves.filter((t) => t.account === id), (t) => t.amount)
+      transferIn: A.cents(A.sum(moves.filter((t) => t.toAccount === id), I.received)),
+      transferOut: A.cents(A.sum(moves.filter((t) => t.account === id), (t) => t.amount))
     });
   };
+
+  /* Mengganti mata uang satu sumber dana: angkanya tetap, hanya kodenya yang
+     berganti (server melakukan hal yang sama). Sisi lain pindah dana tidak
+     ikut berubah; talangan dan sisi yang kosong mengikuti. */
+  I.relabel = (transactions, id, code) => transactions.map((t) => {
+    if (!I.involves(t, id)) return t;
+    if (t.type !== 'pindah') return Object.assign({}, t, { currency: code });
+    const own = (side) => !!side && side !== 'talangan';
+    const got = I.received(t);
+    let from = A.currencyOf(t);
+    let to = I.receivedCurrency(t);
+    if (t.account === id) {
+      from = code;
+      if (!own(t.toAccount) && !t.toAmount) to = code;
+    } else {
+      to = code;
+      if (!own(t.account) && !t.toAmount) from = code;
+    }
+    if (t.toAccount === 'talangan') to = from;
+    const separate = to !== from || got !== t.amount;
+    return Object.assign({}, t, { currency: from, toAmount: separate ? got : 0, toCurrency: separate ? to : '' });
+  });
 
   I.sortRecent = (transactions) => transactions.slice().sort((a, b) =>
     (b.date + (b.time || '') + (b.createdAt || '')).localeCompare(a.date + (a.time || '') + (a.createdAt || '')));

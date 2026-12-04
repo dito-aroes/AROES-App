@@ -147,17 +147,85 @@
       button);
   };
 
-  /* Isian nominal dengan pemisah ribuan. */
+  /* Isian nominal dengan pemisah ribuan dan maksimal 2 desimal. Tombol desimal
+     di keyboard bisa koma atau titik (tergantung wilayah HP), keduanya diterima. */
   UI.moneyInput = function (value, attrs) {
-    const input = el('input', Object.assign({ type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '0' }, attrs));
-    const format = () => {
-      const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
-      input.value = digits ? A.groupDigits(Number(digits)) : '';
+    const input = el('input', Object.assign({ type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0' }, attrs));
+    let shown = '';
+    const show = (typed) => {
+      input.value = typed === '' ? '' : A.groupTyped(typed);
+      shown = input.value;
     };
-    if (value) input.value = A.groupDigits(value);
+    const format = (event) => {
+      let text = input.value;
+      const pasted = (event && /^insertFrom/.test(event.inputType || '')) || text.length > shown.length + 1;
+      if (pasted) return show(A.looseTyped(text));
+      /* Pemisah yang baru saja diketik berarti desimal; titik lainnya pemisah ribuan. */
+      if (text.length === shown.length + 1) {
+        let at = 0;
+        while (at < shown.length && shown[at] === text[at]) at++;
+        if (text[at] === '.' || text[at] === ',') text = text.slice(0, at) + (shown.includes(',') ? '' : ',') + text.slice(at + 1);
+      }
+      const cut = text.indexOf(',');
+      const digits = (s) => s.replace(/\D/g, '');
+      const whole = digits(cut < 0 ? text : text.slice(0, cut)).replace(/^0+(?=\d)/, '').slice(0, 12);
+      show(cut < 0 ? whole : (whole || '0') + ',' + digits(text.slice(cut + 1)).slice(0, 2));
+    };
+    show(A.toTyped(value));
+    input.addEventListener('focus', () => { shown = input.value; });
     input.addEventListener('input', format);
-    input.amount = () => Number(input.value.replace(/\D/g, '') || 0);
+    input.addEventListener('blur', () => { if (input.value.endsWith(',')) show(input.value.slice(0, -1).replace(/\./g, '')); });
+    input.amount = () => A.typedValue(input.value.replace(/\./g, ''));
+    input.setAmount = (n) => show(A.toTyped(n));
     return input;
+  };
+
+  /* ---------- Nomor rekening dan salin ---------- */
+  function copyFallback(text) {
+    const box = el('textarea', { readonly: true, class: 'sr-only', value: text });
+    document.body.append(box);
+    box.select();
+    box.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove();
+    return ok;
+  }
+  UI.copy = async function (text, message) {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch (e) {
+      ok = copyFallback(text);
+    }
+    UI.toast(ok ? message : A.t('acc.copyFailed'), ok ? 'success' : 'error');
+    return ok;
+  };
+
+  UI.numberLine = function (account) {
+    return el('div', { class: 'acct-line' },
+      el('span', { class: 'acct-text' }, el('small', null, A.numberLabel(account.id)), el('span', { class: 'acct-no' }, account.number)),
+      el('button', {
+        type: 'button', class: 'btn btn-small btn-secondary copy', 'aria-label': A.t('acc.copyOf', { name: account.name }),
+        onclick: () => UI.copy(A.copyValue(account.number), A.t('acc.copied', { name: account.name }))
+      }, A.icon('copy'), A.t('acc.copy')));
+  };
+
+  /* ---------- Tombol mata: membuka dan menutup sensor semua nominal ---------- */
+  A.eyeLabel = (text) => el('span', { class: 'label-eye' }, el('span', null, text), A.eyeButton());
+  A.eyeButton = function () {
+    const hidden = A.privacy.hidden;
+    return el('button', {
+      type: 'button', class: 'eye' + (hidden ? '' : ' open'), 'aria-pressed': hidden ? 'false' : 'true',
+      'aria-label': A.t(hidden ? 'privacy.show' : 'privacy.hide'),
+      onclick: () => {
+        /* Layar tidak digambar ulang selama sebuah isian masih aktif. */
+        const active = document.activeElement;
+        if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) active.blur();
+        A.togglePrivacy();
+      }
+    }, A.icon(hidden ? 'eyeOff' : 'eye'));
   };
 
   UI.field = function (label, control, hint) {

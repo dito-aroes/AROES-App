@@ -1,8 +1,9 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : halaman-atur.js
- * Fungsi : Pengaturan: bahasa, kunci aplikasi, privasi, pencatatan
- *          otomatis, kategori, notifikasi, data, dan sambungan.
+ * Fungsi : Pengaturan: bahasa, tampilan, mata uang dan kurs, kunci
+ *          aplikasi, privasi, pencatatan otomatis, kategori, notifikasi,
+ *          data, dan sambungan.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -113,20 +114,14 @@
       if (value !== notify.email) save({ notify: { email: value } });
     });
     const hour = el('select', { value: String(notify.hour) },
-      Array.from({ length: 17 }, (_, i) => i + 5).map((h) => el('option', { value: String(h) }, String(h).padStart(2, '0') + '.00 WIB')));
+      Array.from({ length: 17 }, (_, i) => i + 5).map((h) => el('option', { value: String(h) }, A.fmtTime(R.hourTime(h)))));
     hour.addEventListener('change', () => save({ notify: { hour: Number(hour.value) } }));
 
     const offsets = new Set((notify.defaultOffsets || []).map(Number));
-    const chips = el('div', { class: 'chip-row' },
-      R.OFFSETS.map((n) => el('button', {
-        type: 'button', class: 'chip' + (offsets.has(n) ? ' on' : ''), 'aria-pressed': offsets.has(n) ? 'true' : 'false',
-        onclick: () => {
-          if (offsets.has(n)) offsets.delete(n); else offsets.add(n);
-          save({ notify: { defaultOffsets: R.OFFSETS.filter((x) => offsets.has(x)) } });
-          A.refresh();
-        }
-      }, offsets.has(n) ? A.icon('check') : null, 'H-' + n)),
-      el('span', { class: 'chip on locked' }, A.icon('check'), t('rem.dayH')));
+    const picker = A.offsetPicker(offsets, () => R.MAX_DAYS, () => {
+      save({ notify: { defaultOffsets: R.cleanOffsets(Array.from(offsets), R.MAX_DAYS) } });
+      A.refresh();
+    });
 
     const emailField = A.ui.field(t('set.emailAddress'), email);
     emailField.hidden = !notify.emailOn;
@@ -154,8 +149,90 @@
         A.ui.toggle(t('set.email'), t('set.emailHint'), !!notify.emailOn, (v) => { emailField.hidden = !v; save({ notify: { emailOn: v } }); }),
         el('div', { class: 'row-block' }, emailField),
         el('div', { class: 'row-block' }, A.ui.field(t('set.hour'), hour, t('set.hourHint'))),
-        block(t('set.defaultOffsets'), t('rem.dayHNote'), chips))
+        block(t('set.defaultOffsets'), t('rem.dayHNote'), picker.node))
     ];
+  }
+
+  /* ---------- Mata uang dan kurs ---------- */
+  const rateText = (code, rate) => '1 ' + code + ' = ' + A.BASE + ' ' + A.fmtRate(rate);
+
+  function openRate(code) {
+    const t = A.t;
+    const manual = A.manualRate(code);
+    const auto = A.autoRate(code);
+    let sheet = null;
+    const input = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: '20', value: manual ? A.fmtRate(manual) : '' });
+    const preview = el('p', { class: 'rate-preview', 'aria-live': 'polite' });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const show = () => {
+      const value = A.parseRate(input.value) || auto;
+      preview.textContent = value ? rateText(code, value) : t('cur.noRate');
+    };
+    input.addEventListener('input', () => { error.textContent = ''; show(); });
+    const apply = (value) => {
+      sheet.close();
+      save({ rate: { code: code, value: value } });
+      A.refresh();
+    };
+    const submit = () => {
+      const value = A.parseRate(input.value);
+      if (!value) { error.textContent = t('cur.errRate'); return A.ui.shake(input); }
+      apply(value);
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    show();
+    sheet = A.ui.sheet({
+      title: t('cur.rateTitle', { code: code }), className: 'sheet-form',
+      body: [
+        A.ui.field(t('cur.rateLabel', { code: code }), input, auto ? t('cur.autoNow', { rate: rateText(code, auto) }) : t('cur.noRate')),
+        preview, error,
+        manual ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => apply(0) }, A.icon('sync'), t('cur.useAuto')) : null
+      ],
+      footer: el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('common.save'))
+    });
+  }
+
+  async function refreshRates() {
+    const t = A.t;
+    const toast = A.ui.toast(t('cur.refreshing'), 'loading');
+    try {
+      const res = await A.api('rates', {});
+      await A.store.sync();
+      const failed = res.rates && res.rates.error;
+      toast.update(t(failed ? 'cur.rateError' : 'cur.refreshed'), failed ? 'error' : 'success');
+    } catch (e) {
+      toast.update(A.errorText(e.code), 'error');
+    }
+  }
+
+  function currencySettings() {
+    const t = A.t;
+    const main = A.mainCurrency();
+    const info = A.store.data.rates || {};
+    const foreign = A.usedCurrencies().filter((c) => c !== A.BASE);
+    const mainButton = A.currencyButton(main, (code) => { save({ currency: code }); A.refresh(); }, t('cur.main'));
+    const rateRow = (code) => {
+      const manual = A.manualRate(code);
+      const rate = A.rateOf(code);
+      return el('li', null, el('button', { type: 'button', class: 'rate-row', dataset: { currency: code }, onclick: () => openRate(code) },
+        el('span', { class: 'rate-value' }, rate ? rateText(code, rate) : '1 ' + code + ': ' + t('cur.noRate')),
+        el('small', null, t(manual ? 'cur.manual' : rate ? 'cur.auto' : 'cur.tapToSet')),
+        A.icon('chevron')));
+    };
+    const date = String(info.updatedAt || '').slice(0, 10);
+    return group(t('cur.title'),
+      el('div', { class: 'row' },
+        el('div', { class: 'row-text' }, el('span', { class: 'row-title' }, t('cur.main')), el('span', { class: 'row-hint' }, A.currencyName(main) + '. ' + t('cur.mainHint'))),
+        mainButton),
+      foreign.length
+        ? el('div', { class: 'row-block stack' },
+          el('div', null, el('span', { class: 'row-title' }, t('cur.rates')), el('p', { class: 'row-hint' }, t('cur.ratesHint'))),
+          el('ul', { class: 'rate-list' }, foreign.map(rateRow)),
+          info.error ? el('p', { class: 'form-error' }, t('cur.rateError')) : null,
+          button(t('cur.refresh'), refreshRates, 'btn-secondary btn-block', 'sync'),
+          el('p', { class: 'row-hint rate-credit' }, A.isDate(date) ? t('cur.updated', { date: A.fmtDate(date) }) + ' ' : '',
+            el('a', { href: 'https://www.exchangerate-api.com', target: '_blank', rel: 'noopener noreferrer' }, 'Rates By Exchange Rate API')))
+        : el('p', { class: 'row-block row-hint' }, t('cur.addHint')));
   }
 
   async function openLog() {
@@ -168,7 +245,8 @@
       holder.replaceChildren(el('ul', { class: 'log-list' }, res.rows.map((row) => {
         const recorded = row.status === 'tercatat';
         const when = A.isDate(row.at.slice(0, 10)) ? A.fmtDate(row.at.slice(0, 10), { day: 'numeric', month: 'short' }) + ' ' + row.at.slice(11, 16) : row.at;
-        const note = [row.reason ? t('reason.' + row.reason) : '', row.amount ? A.money(row.amount) : ''].filter(Boolean).join(', ');
+        /* Notifikasi bank selalu bernominal rupiah. */
+        const note = [row.reason ? t('reason.' + row.reason) : '', row.amount ? A.money(row.amount, A.BASE) : ''].filter(Boolean).join(', ');
         return el('li', null,
           el('div', { class: 'log-head' }, el('strong', null, row.app), el('span', { class: 'badge ' + (recorded ? 'ok' : 'plain') }, t(recorded ? 'log.recorded' : 'log.ignored')), el('time', null, when)),
           note ? el('p', { class: 'log-reason' }, note) : null,
@@ -200,8 +278,8 @@
         } else {
           const rows = [
             [t('xl.type'), t('type.' + r.type)],
-            [t('tx.amount'), A.fmtRp(r.amount)],
-            [t('tx.fee'), A.fmtRp(r.fee || 0)],
+            [t('tx.amount'), A.fmtMoney(r.amount, A.BASE)],
+            [t('tx.fee'), A.fmtMoney(r.fee || 0, A.BASE)],
             [t('acc.title'), A.accountRoute(r, A.store.data.settings)],
             [t('tx.category'), A.categoryInfo(r.category, r.type, A.store.data.settings).name],
             [t('xl.merchant'), r.merchant || '-'],
@@ -247,20 +325,33 @@
   function lockSettings() {
     const t = A.t;
     const L = A.lock;
-    if (!L.supported()) return group(t('lock.group'), el('p', { class: 'row-block row-hint' }, t('lock.unsupported')));
-    const on = L.isOn();
+    if (!L.hasPin()) {
+      return group(t('lock.group'), el('div', { class: 'row-block stack' },
+        el('p', { class: 'row-hint' }, t('lock.offText')),
+        button(t('lock.make'), L.create, 'btn-primary btn-block', 'lock')));
+    }
     /* Permintaan Face ID harus dipanggil langsung dari ketukan (aturan Safari). */
     const flip = (next) => {
-      const work = next ? L.enable() : L.disable();
-      work.then(() => A.ui.toast(t(next ? 'lock.enabled' : 'lock.disabled'), 'success'),
-        (e) => A.ui.toast(L.reason(e), 'error'))
+      if (!next) {
+        L.disableFace();
+        A.ui.toast(L.t('lock.disabled'), 'success');
+        return A.refresh();
+      }
+      L.enable().then(() => A.ui.toast(L.t('lock.enabled'), 'success'), (e) => A.ui.toast(L.reason(e), 'error'))
         .finally(() => A.refresh());
     };
     return group(t('lock.group'),
-      A.ui.toggle(t('lock.toggle'), t('lock.toggleHint'), on, flip),
-      on ? block(t('lock.grace'), t('lock.graceHint'),
-        A.ui.segmented(L.GRACE.map((s) => ({ value: String(s), label: t('lock.grace.' + s) })), String(L.grace()), (v) => L.setGrace(Number(v)), t('lock.grace'))) : null,
-      el('p', { class: 'row-block row-hint' }, t('lock.note')));
+      el('div', { class: 'row-block stack' },
+        el('p', { class: 'row-hint' }, t('lock.onText')),
+        button(t('lock.change'), L.change, 'btn-secondary btn-block', 'lock')),
+      L.supported() || L.hasFace()
+        ? A.ui.toggle(L.t('lock.toggle'), L.t('lock.toggleHint'), L.hasFace(), flip)
+        : el('p', { class: 'row-block row-hint' }, L.t('lock.unsupported')),
+      block(t('lock.grace'), t('lock.graceHint'),
+        A.ui.segmented(L.GRACE.map((s) => ({ value: String(s), label: t('lock.grace.' + s) })), String(L.grace()), (v) => L.setGrace(Number(v)), t('lock.grace'))),
+      el('div', { class: 'row-block stack' },
+        el('p', { class: 'row-hint' }, L.t('lock.note')),
+        button(t('lock.turnOff'), L.turnOff, 'btn-link-danger')));
   }
 
   A.pages.atur = {
@@ -274,6 +365,13 @@
         el('div', { class: 'page-head' }, el('h1', null, t('set.title'))),
         group(t('set.language'), el('div', { class: 'row-block' },
           A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),
+        group(t('set.theme'), block(null, t('set.themeHint'),
+          A.ui.segmented(['light', 'dark', 'auto'].map((v) => ({ value: v, label: t('set.theme.' + v) })), A.theme.get(), (v) => {
+            A.prefs.theme = v;
+            A.savePrefs();
+            A.theme.set(v);
+          }, t('set.theme')))),
+        currencySettings(),
         lockSettings(),
         group(t('set.privacy'),
           A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),

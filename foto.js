@@ -1,10 +1,12 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : foto.js
- * Fungsi : Mencatat dari foto: nota belanja (centang item milikmu, bisa
- *          split bill), bukti transaksi, daftar mutasi, dan layar saldo.
+ * Fungsi : Mencatat dari foto: nota belanja (centang item milikmu dan atur
+ *          berapa qty yang kamu ambil), bukti transaksi, daftar mutasi, dan
+ *          layar saldo.
  * Aturan : hasil baca hanya usulan. Tidak ada yang disimpan sebelum
- *          kamu memeriksanya dan menekan tombol simpan.
+ *          kamu memeriksanya dan menekan tombol simpan. Mata uangnya
+ *          mengikuti sumber dana yang dipilih.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -16,9 +18,21 @@
   const SCAN_CHARS = 2600000;
 
   /* ---------- Hitungan nota (fungsi murni, mudah diuji) ---------- */
-  const itemSum = (s) => A.sum(s.items, (i) => i.amount);
-  const extraSum = (s) => s.tax + s.service + s.other - s.discount + s.rounding;
-  A.receiptTotal = (s) => s.total || Math.max(0, itemSum(s) + extraSum(s));
+  const itemSum = (s) => A.cents(A.sum(s.items, (i) => i.amount));
+  const extraSum = (s) => A.cents(s.tax + s.service + s.other - s.discount + s.rounding);
+  A.receiptTotal = (s) => A.cents(s.total || Math.max(0, itemSum(s) + extraSum(s)));
+  /* Nota yang memakai sen, atau mata uang yang mengenal sen, dibagi sampai
+     sen; selain itu dibulatkan ke satuan. */
+  const rounded = (s, value) => (!A.wholeCurrency(s.currency || A.BASE) ||
+    [s.total, s.tax, s.service, s.other, s.discount, s.rounding].concat(s.items.map((i) => i.amount)).some(A.hasCents)
+    ? A.cents(value) : Math.round(value));
+
+  /* Satu baris bisa berisi beberapa barang. "units" = berapa yang punyamu;
+     "portion" = satu bagian itu masih dipatungan berapa orang. */
+  const qtyOf = (i) => (i.qty > 1 ? i.qty : 1);
+  const unitsOf = (i) => (i.units >= 1 && i.units <= qtyOf(i) ? i.units : qtyOf(i));
+  const whole = (i) => unitsOf(i) === qtyOf(i) && !(i.portion > 1);
+  A.itemShare = (i) => i.amount * unitsOf(i) / qtyOf(i) / (i.portion || 1);
 
   /* Bagianmu: item yang dicentang, ditambah pajak, service, dan diskon
      sesuai porsinya. Bila semua item milikmu penuh, sama dengan total. */
@@ -26,26 +40,27 @@
     if (!s.items.length) return A.receiptTotal(s);
     const picked = s.items.filter((i) => i.mine);
     if (!picked.length) return 0;
-    if (picked.length === s.items.length && picked.every((i) => i.portion === 1)) return A.receiptTotal(s);
+    if (picked.length === s.items.length && picked.every(whole)) return A.receiptTotal(s);
     const all = itemSum(s);
     if (!all) return 0;
-    const own = A.sum(picked, (i) => i.amount / i.portion);
-    return Math.max(0, Math.round(own + extraSum(s) * own / all));
+    const own = A.sum(picked, A.itemShare);
+    return Math.max(0, rounded(s, own + extraSum(s) * own / all));
   };
 
   /* Dari nota yang sudah diperiksa menjadi daftar perubahan. */
   A.receiptOps = function (s, existing, time) {
     const mine = A.receiptShare(s);
-    const others = s.payAll ? Math.max(0, A.receiptTotal(s) - mine) : 0;
+    const others = s.payAll ? Math.max(0, A.cents(A.receiptTotal(s) - mine)) : 0;
     const now = new Date().toISOString();
+    const currency = s.currency || A.BASE;
     const note = s.items.filter((i) => i.mine && i.name.trim())
-      .map((i) => i.name.trim() + (i.portion > 1 ? ' (1/' + i.portion + ')' : '')).join(', ').slice(0, 500);
+      .map((i) => i.name.trim() + (qtyOf(i) > 1 ? ' x' + unitsOf(i) : '') + (i.portion > 1 ? ' (1/' + i.portion + ')' : '')).join(', ').slice(0, 500);
     const merchant = s.merchant.trim().slice(0, 60);
     const expense = existing
-      ? Object.assign({}, existing, { amount: mine, category: s.category, note: note || existing.note, account: s.account, merchant: existing.merchant || merchant, review: false, updatedAt: now })
+      ? Object.assign({}, existing, { amount: mine, category: s.category, note: note || existing.note, account: s.account, currency: currency, merchant: existing.merchant || merchant, review: false, updatedAt: now })
       : {
         id: A.uid(), date: s.date, time: time || (s.date === A.today() ? A.timeNow() : ''), type: 'pengeluaran', amount: mine, fee: 0,
-        category: s.category, account: s.account, toAccount: '', note: note, source: 'foto', merchant: merchant, review: false,
+        category: s.category, account: s.account, toAccount: '', currency: currency, note: note, source: 'foto', merchant: merchant, review: false,
         createdAt: now, updatedAt: now, raw: ''
       };
     delete expense.attachments;
@@ -56,7 +71,7 @@
         type: 'txAdd',
         tx: {
           id: A.uid(), date: expense.date, time: expense.time || '', type: 'pindah', amount: others, fee: 0, category: 'antar_rekening',
-          account: s.account, toAccount: 'talangan', note: A.t('scan.owedNote', { name: expense.merchant || A.t('scan.receipt') }),
+          account: s.account, toAccount: 'talangan', currency: currency, note: A.t('scan.owedNote', { name: expense.merchant || A.t('scan.receipt') }),
           source: 'foto', merchant: '', review: false, createdAt: expense.createdAt || now, updatedAt: now, raw: ''
         }
       });
@@ -65,14 +80,17 @@
   };
 
   /* Transaksi yang tampaknya sudah tercatat (nominal sama, tanggal berdekatan). */
-  A.findRecorded = function (amount, date, types, account, used) {
-    return A.insights.sortRecent(S.data.transactions).find((x) => (!used || !used.has(x.id)) &&
+  A.findRecorded = function (amount, date, types, account, used, currency) {
+    return A.insights.sortRecent(S.data.transactions).find((x) => (!used || !used.has(x.id)) && (!currency || A.currencyOf(x) === currency) &&
       x.amount === amount && types.includes(x.type) && Math.abs(A.daysBetween(x.date, date)) <= 1 &&
       (!account || !x.account || A.insights.involves(x, account))) || null;
   };
 
   /* ---------- Bagian tampilan bersama ---------- */
   const moneyAccounts = () => A.accountList(S.data.settings).filter((a) => A.isMoneyAccount(a.id));
+  /* Mata uang sumber dana yang dipilih; sebelum dipilih: mata uang utama. */
+  const currencyFor = (account) => (account ? A.accountCurrency(account) : A.mainCurrency());
+  const accountOptions = () => moneyAccounts().map((a) => el('option', { value: a.id }, a.name + (A.isMultiCurrency() ? ' (' + a.currency + ')' : '')));
   function defaultAccount(found) {
     const list = moneyAccounts();
     if (found && list.some((a) => a.id === found)) return found;
@@ -82,18 +100,19 @@
 
   function describe(x) {
     const settings = S.data.settings;
-    return [x.merchant || x.note || A.categoryInfo(x.category, x.type, settings).name, A.money(x.amount),
+    return [x.merchant || x.note || A.categoryInfo(x.category, x.type, settings).name, A.money(x.amount, A.currencyOf(x)),
       A.accountRoute(x, settings), A.fmtDate(x.date, { day: 'numeric', month: 'short' })].join(', ');
   }
 
   function accountPicker(labelKey, selected, onPick) {
     const chips = el('div', { class: 'acc-chips', role: 'radiogroup', 'aria-label': A.t(labelKey) });
     let current = selected;
+    const main = A.mainCurrency();
     const render = () => chips.replaceChildren(...A.orderedAccounts(S.data.settings, [current], false).map((a) => el('button', {
       type: 'button', role: 'radio', class: 'chip' + (current === a.id ? ' on' : ''), 'aria-checked': current === a.id ? 'true' : 'false',
       'aria-label': a.name, dataset: { account: a.id },
       onclick: () => { current = a.id; render(); onPick(a.id); }
-    }, a.short)));
+    }, a.short, a.currency !== main ? el('small', null, a.currency) : null)));
     render();
     return el('div', { class: 'acc-row' }, el('span', { class: 'acc-label' }, A.t(labelKey)), chips);
   }
@@ -119,22 +138,26 @@
     const read = ctx.result.receipt;
     const s = ctx.state.receipt || (ctx.state.receipt = {
       merchant: read.merchant || '', date: ctx.result.date,
-      items: read.items.map((i) => ({ name: i.name + (i.qty > 1 ? ' x' + i.qty : ''), amount: i.amount, mine: false, portion: 1 })),
+      items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, mine: false, units: 1, portion: 1 })),
       tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
       total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
       account: defaultAccount(ctx.account || ctx.result.account), payAll: true, keep: !!ctx.image, duplicate: 'update'
     });
+    s.currency = currencyFor(s.account);
+    const fmt = (n) => A.fmtMoney(n, s.currency);
     const foot = footer(save);
     const list = el('ul', { class: 'items' });
     const empty = el('p', { class: 'notice info' }, t('scan.noItems'));
     const mismatch = el('p', { class: 'notice warn', role: 'status' });
     const shareValue = el('strong', { class: 'share-value' });
+    const subtotal = el('strong', null);
+    const subtotalRow = el('p', { class: 'sum-row read' }, el('span', null, t('scan.subtotal')), subtotal);
     const shareBox = el('div', { class: 'share-box' }, el('span', null, t('scan.yourShare')), shareValue);
     const payHint = el('p', { class: 'field-hint' });
     const payBox = el('div', { class: 'pay-box' }, A.ui.toggle(t('scan.payAll'), '', s.payAll, (v) => { s.payAll = v; update(); }), payHint);
     const dupBox = el('div', { class: 'dup' });
     const paid = () => (s.payAll ? Math.max(A.receiptTotal(s), A.receiptShare(s)) : A.receiptShare(s));
-    const recorded = () => (A.receiptShare(s) > 0 ? A.findRecorded(paid(), s.date, ['pengeluaran'], '') : null);
+    const recorded = () => (A.receiptShare(s) > 0 ? A.findRecorded(paid(), s.date, ['pengeluaran'], '', null, s.currency) : null);
 
     const totalInput = A.ui.moneyInput(s.total, { 'aria-label': t('scan.total') });
     totalInput.addEventListener('input', () => { s.total = totalInput.amount(); update(); });
@@ -146,24 +169,53 @@
 
     function itemRow(item) {
       const row = el('li', { class: 'item' });
-      const name = el('input', { type: 'text', maxlength: '60', value: item.name, placeholder: t('scan.itemName'), 'aria-label': t('scan.itemName') });
-      const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('charts.amount') });
-      const portion = el('select', { value: String(item.portion), 'aria-label': t('scan.portion') },
+      const label = () => item.name || t('scan.item');
+      const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName'), 'aria-label': t('scan.itemName') });
+      const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
+      const unit = el('span', { class: 'item-unit' });
+      const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('scan.lineTotal', { name: label() }) });
+      const units = el('output', { class: 'step-value' });
+      const ofQty = el('span', null);
+      const step = (by) => {
+        item.units = Math.min(item.qty, Math.max(1, item.units + by));
+        sync();
+        update();
+      };
+      const fewer = el('button', { type: 'button', class: 'step', 'aria-label': t('scan.fewer', { name: label() }), onclick: () => step(-1) }, '−');
+      const more = el('button', { type: 'button', class: 'step', 'aria-label': t('scan.more', { name: label() }), onclick: () => step(1) }, '+');
+      const counter = el('div', { class: 'item-units' }, el('span', null, t('scan.units')), el('div', { class: 'stepper' }, fewer, units, more), ofQty);
+      const portion = el('select', { value: String(item.portion), 'aria-label': t('scan.portionOf', { name: label() }) },
         Array.from({ length: 10 }, (_, i) => el('option', { value: String(i + 1) }, i ? t('scan.splitBy', { n: i + 1 }) : t('scan.full'))));
-      const own = el('span', { class: 'item-own' });
-      const extra = el('div', { class: 'item-extra' }, portion, own);
+      const own = el('strong', { class: 'item-own' });
+      const extra = el('div', { class: 'item-extra' }, counter, el('div', { class: 'item-share' }, portion, own));
       const sync = () => {
         row.classList.toggle('mine', item.mine);
         extra.hidden = !item.mine;
-        own.textContent = item.portion > 1 ? A.fmtRp(Math.round(item.amount / item.portion)) : '';
+        counter.hidden = item.qty < 2;
+        units.textContent = String(item.units);
+        ofQty.textContent = t('scan.ofQty', { n: item.qty });
+        fewer.disabled = item.units <= 1;
+        more.disabled = item.units >= item.qty;
+        A.setText(unit, '× ' + fmt(rounded(s, item.amount / item.qty)));
+        A.setText(own, fmt(rounded(s, A.itemShare(item))));
       };
       name.addEventListener('input', () => { item.name = name.value; });
+      qty.addEventListener('input', () => {
+        qty.value = qty.value.replace(/\D/g, '');
+        const all = item.units === item.qty && item.qty > 1;
+        item.qty = Math.max(1, Number(qty.value) || 1);
+        item.units = all ? item.qty : Math.min(item.units, item.qty);
+        sync();
+        update();
+      });
+      qty.addEventListener('blur', () => { qty.value = String(item.qty); });
       amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); });
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
       row.append(
-        checkbox(item.mine, t('scan.mine', { name: item.name || t('scan.item') }), (v) => { item.mine = v; sync(); update(); }),
-        name, amount,
-        el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: item.name || t('scan.item') }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
+        checkbox(item.mine, t('scan.mine', { name: label() }), (v) => { item.mine = v; sync(); update(); }),
+        name,
+        el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
+        el('div', { class: 'item-line' }, qty, unit, amount),
         extra);
       sync();
       return row;
@@ -179,14 +231,16 @@
     function update() {
       const mine = A.receiptShare(s);
       const all = A.receiptTotal(s);
-      const counted = Math.max(0, itemSum(s) + extraSum(s));
-      shareValue.textContent = A.fmtRp(mine);
+      const counted = Math.max(0, A.cents(itemSum(s) + extraSum(s)));
+      A.setText(shareValue, fmt(mine));
+      A.setText(subtotal, fmt(itemSum(s)));
+      subtotalRow.hidden = !s.items.length;
       totalInput.placeholder = A.groupDigits(counted);
       mismatch.hidden = !(s.items.length && s.total && Math.abs(counted - s.total) > 1);
-      mismatch.textContent = t('scan.mismatch', { sum: A.fmtRp(counted), total: A.fmtRp(s.total) });
+      A.setText(mismatch, t('scan.mismatch', { sum: fmt(counted), total: fmt(s.total) }));
       payBox.hidden = !(mine > 0 && all > mine);
-      payHint.textContent = s.payAll ? t('scan.payAllOn', { amount: A.fmtRp(Math.max(0, all - mine)) }) : t('scan.payAllOff');
-      foot.submit.textContent = mine > 0 ? t('scan.saveShare', { amount: A.fmtRp(mine) }) : t('common.save');
+      A.setText(payHint, s.payAll ? t('scan.payAllOn', { amount: fmt(Math.max(0, all - mine)) }) : t('scan.payAllOff'));
+      A.setText(foot.submit, mine > 0 ? t('scan.saveShare', { amount: fmt(mine) }) : t('common.save'));
       foot.error.textContent = '';
       const x = recorded();
       dupBox.hidden = !x;
@@ -204,8 +258,8 @@
     if (!categories.some((c) => c.id === s.category)) s.category = 'lainnya';
     const category = el('select', { value: s.category }, categories.map((c) => el('option', { value: c.id }, c.name)));
     category.addEventListener('change', () => { s.category = category.value; });
-    const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; foot.error.textContent = ''; });
-    const tickAll = (value) => { s.items.forEach((i) => { i.mine = value; if (!value) i.portion = 1; }); draw(); };
+    const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = currencyFor(id); draw(); });
+    const tickAll = (value) => { s.items.forEach((i) => { i.mine = value; i.units = value ? i.qty : 1; i.portion = 1; }); draw(); };
 
     function save() {
       const mine = A.receiptShare(s);
@@ -227,16 +281,18 @@
         el('p', { class: 'field-hint' }, t('scan.check')),
         el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant), A.ui.field(t('tx.date'), date)),
         el('div', { class: 'section-head' }, el('h3', null, t('scan.pickMine'))),
+        s.items.length ? el('p', { class: 'field-hint' }, t('scan.pickHint')) : null,
         s.items.length > 1 ? el('div', { class: 'chip-row' },
           el('button', { type: 'button', class: 'chip', onclick: () => tickAll(true) }, t('scan.allMine')),
           el('button', { type: 'button', class: 'chip', onclick: () => tickAll(false) }, t('scan.noneMine'))) : null,
         empty, list,
-        el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', amount: 0, mine: true, portion: 1 }); draw(); } }, t('scan.addItem')),
+        el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),
         el('div', { class: 'sum-rows' },
+          subtotalRow,
           numberRow('scan.tax', 'tax'), numberRow('scan.service', 'service'), numberRow('scan.other', 'other'), numberRow('scan.discount', 'discount'),
-          s.rounding ? el('p', { class: 'field-hint' }, t('scan.rounding', { amount: A.fmtRp(s.rounding) })) : null,
+          s.rounding ? el('p', { class: 'field-hint' }, t('scan.rounding', { amount: fmt(s.rounding) })) : null,
           el('label', { class: 'sum-row total' }, el('span', null, t('scan.total')), totalInput),
-          read.taxIncluded ? el('p', { class: 'field-hint' }, t('scan.taxIncluded', { amount: A.fmtRp(read.taxIncluded) })) : null),
+          read.taxIncluded ? el('p', { class: 'field-hint' }, t('scan.taxIncluded', { amount: fmt(read.taxIncluded) })) : null),
         mismatch, shareBox, el('p', { class: 'field-hint' }, t('scan.shareHint')), payBox,
         accountRow, A.ui.field(t('tx.category'), category), dupBox,
         ctx.image ? A.ui.toggle(t('scan.keep'), t('scan.keepHint'), s.keep, (v) => { s.keep = v; }) : null
@@ -253,12 +309,14 @@
     const row = (label, value) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, value));
     const name = (id) => (id ? A.accountInfo(id, settings).name : t('scan.notRead'));
     const account = p.account || ctx.account;
-    const x = p.amount ? A.findRecorded(p.amount, ctx.result.date, [p.type, 'pindah'], account) : null;
+    const currency = currencyFor(account || p.toAccount);
+    const x = p.amount ? A.findRecorded(p.amount, ctx.result.date, [p.type, 'pindah'], account, null, account ? currency : '') : null;
     const foot = footer(() => {
       close();
       A.openTxForm({
         preset: {
           type: p.type, account: account, toAccount: p.toAccount, amount: p.amount, fee: p.fee, category: p.type === 'pindah' ? '' : p.category,
+          currency: currency,
           date: ctx.result.date, time: ctx.result.time, merchant: p.merchant, source: 'foto', files: ctx.image ? [ctx.image] : []
         }
       });
@@ -270,8 +328,8 @@
         el('p', { class: 'field-hint' }, t('scan.check')),
         el('dl', { class: 'insights' },
           row(t('xl.type'), t('type.' + p.type)),
-          row(t('tx.amount'), p.amount ? A.fmtRp(p.amount) : t('scan.notRead')),
-          p.fee ? row(t('tx.fee'), A.fmtRp(p.fee)) : null,
+          row(t('tx.amount'), p.amount ? A.fmtMoney(p.amount, currency) : t('scan.notRead')),
+          p.fee ? row(t('tx.fee'), A.fmtMoney(p.fee, currency)) : null,
           row(t(p.type === 'pindah' ? 'xl.account' : p.type === 'pemasukan' ? 'acc.into' : 'acc.source'), name(account)),
           p.type === 'pindah' ? row(t('xl.toAccount'), name(p.toAccount)) : null,
           row(t('tx.date'), A.fmtDate(ctx.result.date) + (ctx.result.time ? ', ' + ctx.result.time : '')),
@@ -308,8 +366,9 @@
 
     function draw() {
       const used = new Set();
+      const currency = currencyFor(s.account);
       s.rows.forEach((row) => {
-        const x = A.findRecorded(row.amount, row.date, [row.type, 'pindah'], s.account, used);
+        const x = A.findRecorded(row.amount, row.date, [row.type, 'pindah'], s.account, used, s.account ? currency : '');
         row.recorded = !!x;
         if (x) used.add(x.id);
         if (!row.touched) row.on = !x;
@@ -323,7 +382,7 @@
             el('span', { class: 'tx-sub' }, row.recorded ? el('span', { class: 'badge' }, t('scan.already')) : null,
               el('span', null, A.fmtDate(row.date, { day: 'numeric', month: 'short' })))),
           el('span', { class: 'tx-side' },
-            el('span', { class: 'tx-amount ' + row.type }, (row.type === 'pemasukan' ? '+' : '−') + A.fmtRp(row.amount)),
+            el('span', { class: 'tx-amount ' + row.type }, (row.type === 'pemasukan' ? '+' : '−') + A.fmtMoney(row.amount, currency)),
             el('button', {
               type: 'button', class: 'chip dir', 'aria-label': t('scan.flip'), onclick: () => {
                 row.type = row.type === 'pemasukan' ? 'pengeluaran' : 'pemasukan';
@@ -354,7 +413,7 @@
           type: 'txAdd',
           tx: {
             id: A.uid(), date: row.date, time: '', type: row.type, amount: row.amount, fee: 0, category: categoryOf(row), account: s.account,
-            toAccount: '', note: '', source: 'foto', merchant: row.merchant.slice(0, 60), review: false, createdAt: stamp, updatedAt: stamp, raw: ''
+            toAccount: '', currency: currencyFor(s.account), note: '', source: 'foto', merchant: row.merchant.slice(0, 60), review: false, createdAt: stamp, updatedAt: stamp, raw: ''
           }
         };
       });
@@ -389,14 +448,14 @@
       list.replaceChildren(...s.rows.map((row, index) => {
         const label = t('scan.row') + ' ' + (index + 1);
         const select = el('select', { value: row.account, 'aria-label': t('acc.title') },
-          el('option', { value: '' }, t('acc.choose')), moneyAccounts().map((a) => el('option', { value: a.id }, a.name)));
+          el('option', { value: '' }, t('acc.choose')), accountOptions());
         const amount = A.ui.moneyInput(row.amount, { class: 'item-amount', 'aria-label': t('acc.balance') });
         if (row.filled && !row.amount) amount.value = '0';
         const now = el('p', { class: 'field-hint' });
         const showNow = () => {
           const account = row.account ? A.accountInfo(row.account, S.data.settings) : null;
           now.hidden = !account;
-          now.textContent = account ? t('scan.nowInApp', { amount: A.money(A.insights.balanceOf(S.data.transactions, account)) }) : '';
+          A.setText(now, account ? t('scan.nowInApp', { amount: A.money(A.insights.balanceOf(S.data.transactions, account), account.currency) }) : '');
         };
         select.addEventListener('change', () => { row.account = select.value; foot.error.textContent = ''; showNow(); });
         amount.addEventListener('input', () => { row.amount = amount.amount(); row.filled = amount.value !== ''; foot.error.textContent = ''; });
