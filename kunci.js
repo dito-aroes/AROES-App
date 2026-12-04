@@ -1,8 +1,9 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : kunci.js
- * Fungsi : Kunci layar: passcode 6 digit (wajib dibuat di awal), Face ID
- *          sebagai cara cepat, dan "Lupa passcode" lewat kode email.
+ * Fungsi : Kunci layar: passcode 6 digit (wajib dibuat di awal), biometrik
+ *          (Face ID, sidik jari) sebagai cara utama di HP, "Lupa passcode"
+ *          lewat kode email, dan pintasan kartu e-money.
  *          Passcode tidak disimpan apa adanya, hanya sidik (hash) bergaram.
  * Batasan: Ini mengunci tampilan, bukan mengenkripsi data di HP. Akses ke
  *          server tetap dijaga oleh kode rahasia.
@@ -35,6 +36,8 @@
   let awayAt = 0;
   let asking = false;
   let timer = 0;
+  /* Yang diminta dari pintasan e-money, dijalankan sesudah kunci terbuka. */
+  let wanted = null;
 
   const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const toBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -50,6 +53,8 @@
   L.hasPin = () => !!(saved && saved.pin && saved.pin.hash);
   L.hasFace = () => !!(saved && typeof saved.face === 'string' && saved.face);
   L.isOn = () => L.hasPin() || L.hasFace();
+  /* Di laptop hanya passcode yang diminta. */
+  L.canFace = () => L.hasFace() && !A.device.isDesktop();
   /* Passcode wajib dibuat, kecuali kunci sengaja dimatikan di Atur. */
   L.needsPin = () => !L.hasPin() && !(saved && saved.off);
   L.grace = () => (saved && L.GRACE.includes(saved.grace) ? saved.grace : 60);
@@ -58,10 +63,14 @@
     saved.grace = seconds;
     persist();
   };
-  L.supported = () => !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+  L.supported = () => !A.device.isDesktop() && !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
   L.sealed = () => !!screen;
-  L.bio = () => (/Android/i.test(navigator.userAgent) ? A.t('lock.bioAndroid') : 'Face ID');
-  const t = (key, params) => A.t(key, Object.assign({ bio: L.bio() }, params));
+  L.bio = () => A.device.bioName();
+  const t = (key, params) => {
+    const bio = L.bio();
+    return A.t(key, Object.assign({ bio: bio, Bio: bio.charAt(0).toUpperCase() + bio.slice(1) }, params));
+  };
+  const bioIcon = () => A.icon(A.device.bioIcon());
   L.t = t;
   L.reason = (error) => {
     const name = (error && error.name) || 'Error';
@@ -106,7 +115,7 @@
     return ok;
   };
 
-  /* ---------- Face ID (passkey di HP) ---------- */
+  /* ---------- Biometrik (passkey di HP) ---------- */
   /* Jawaban harus untuk permintaan ini, dari alamat ini. */
   function checkReply(credential, type, challenge) {
     const client = JSON.parse(new TextDecoder().decode(credential.response.clientDataJSON));
@@ -247,7 +256,7 @@
       type: 'button', class: 'pin-key' + (extra || ''), 'aria-label': label, disabled: options.paused, onclick: () => press(value)
     }, content);
     const face = options.face
-      ? el('button', { type: 'button', class: 'pin-key plain', 'aria-label': t('lock.open'), onclick: () => openWithFace(error, face) }, A.icon('face'))
+      ? el('button', { type: 'button', class: 'pin-key plain', 'aria-label': t('lock.open'), onclick: () => openWithFace(error, face) }, bioIcon())
       : el('span');
     const keys = el('div', { class: 'pin-keys' },
       ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => key(n, n, n)),
@@ -318,14 +327,26 @@
 
   const VIEWS = {
     enter: function () {
-      /* Pengguna versi lama: hanya Face ID, belum punya passcode. */
+      const openButton = (error) => {
+        const open = el('button', { type: 'button', class: 'btn btn-primary btn-block lock-open' }, bioIcon(), t('lock.open'));
+        open.addEventListener('click', () => openWithFace(error, open));
+        return open;
+      };
+      /* Pengguna versi lama: hanya biometrik, belum punya passcode. */
       if (!L.hasPin()) {
         const error = errorLine();
-        const open = el('button', { type: 'button', class: 'btn btn-primary btn-block lock-open' }, A.icon('face'), t('lock.open'));
-        open.addEventListener('click', () => openWithFace(error, open));
-        return [error, open, link(t('lock.help'), () => go('forgot'))];
+        return [error, openButton(error), link(t('lock.help'), () => go('forgot'))];
       }
-      return currentPad(t('lock.enter'), L.hasFace() ? t('lock.enterFace') : '', L.hasFace(), unseal).concat(forgotLink());
+      /* Biometrik jadi cara utama; passcode satu ketukan di bawahnya. */
+      if (L.canFace() && !view.usePin) {
+        const error = errorLine(view.message);
+        return [error, openButton(error),
+          el('div', { class: 'lock-choices' }, link(t('lock.usePin'), () => go('enter', { usePin: true, message: '' })), forgotLink())];
+      }
+      return currentPad(t('lock.enter'), L.canFace() ? t('lock.enterFace') : '', L.canFace(), unseal).concat(forgotLink());
+    },
+    cards: function () {
+      return cardPanel();
     },
     current: function () {
       return currentPad(t('lock.current'), '', false, () => {
@@ -363,7 +384,7 @@
     },
     face: function () {
       const error = errorLine();
-      const on = el('button', { type: 'button', class: 'btn btn-primary btn-block lock-open' }, A.icon('face'), t('lock.faceOn'));
+      const on = el('button', { type: 'button', class: 'btn btn-primary btn-block lock-open' }, bioIcon(), t('lock.faceOn'));
       on.addEventListener('click', () => {
         if (asking) return;
         error.textContent = '';
@@ -433,17 +454,86 @@
     }
   };
 
+  /* ---------- Pintasan e-money ---------- */
+  /* Dibuka tanpa passcode: hanya melihat saldo (tersembunyi sampai diminta)
+     dan membuka top up. Mencatat apa pun menunggu kunci terbuka. */
+  function afterUnlocking(action) {
+    wanted = action;
+    go('enter', { message: '', usePin: false, hint: t('lockcard.unlockFirst') });
+  }
+
+  function cardBox(card) {
+    const data = A.store.data;
+    const balance = A.insights.balanceOf(data.transactions, card);
+    const shown = !!view.shown;
+    const done = el('p', { class: 'lock-copied', role: 'status' });
+    const tap = A.cards.canTap(card);
+    const web = A.cards.typeOf(card.name).web;
+    /* Update saldo tidak mencatat apa pun, jadi boleh dibuka tanpa passcode. */
+    const update = tap
+      ? el('a', { class: 'btn btn-secondary tokopedia-app', href: A.cards.appLink(web), dataset: { card: 'update' } }, A.icon('emoney'), t('card.update'))
+      : null;
+    const topUp = A.cards.usesTokopedia(card)
+      ? el('a', {
+        class: 'btn btn-primary tokopedia-app' + (tap ? ' btn-block' : ''), href: A.cards.appLink(web), dataset: { card: 'topup' },
+        onclick: () => {
+          if (card.number) A.ui.copyText(A.copyValue(card.number)).then((ok) => { if (ok) done.textContent = t('lockcard.copied'); });
+        }
+      }, A.icon('plus'), t('card.topup'))
+      : null;
+    return el('li', { class: 'lock-card', dataset: { account: card.id } },
+      el('div', { class: 'lock-card-head' }, el('span', { class: 'tx-icon' }, A.icon(card.icon)),
+        el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, card.name),
+          card.number ? el('span', { class: 'tx-sub' }, el('span', null, '•••• ' + card.number.replace(/\D/g, '').slice(-4))) : null),
+        el('strong', { class: 'lock-card-balance' }, shown ? A.fmtMoney(balance, card.currency) : A.mask(card.currency))),
+      el('p', { class: 'lock-card-when' }, A.cards.updatedText(card, data.transactions)),
+      el('div', { class: topUp ? 'two-cols' : 'one-col' },
+        el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'check' }, onclick: () => afterUnlocking(() => A.cards.check(card.id)) },
+          A.icon(tap ? 'sync' : 'check'), t(tap ? 'card.check' : 'card.enter')),
+        tap ? update : topUp),
+      tap ? topUp : null,
+      done);
+  }
+
+  function cardPanel() {
+    const cards = A.cards.list(A.store.data.settings);
+    const eye = el('button', {
+      type: 'button', class: 'eye' + (view.shown ? ' open' : ''), 'aria-pressed': view.shown ? 'true' : 'false', 'aria-label': t(view.shown ? 'lockcard.hide' : 'lockcard.show'),
+      onclick: () => { view.shown = !view.shown; paint(); }
+    }, A.icon(view.shown ? 'eye' : 'eyeOff'));
+    return [
+      el('div', { class: 'lock-cards-head' }, title(t('card.title')), cards.length ? eye : null),
+      note(t(cards.length ? 'lockcard.note' : 'lockcard.none')),
+      cards.length ? el('ul', { class: 'lock-cards' }, cards.map(cardBox)) : null,
+      cards.length ? null : el('a', { class: 'btn btn-primary btn-block tokopedia-app', href: A.cards.appLink('emoney/') }, A.icon('plus'), t('card.openTokopedia')),
+      cards.length ? null : el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => afterUnlocking(() => A.cards.add()) }, t('lockcard.add')),
+      cards.length && !cards.some(A.cards.usesTokopedia) ? null
+        : el('a', { class: 'text-btn', href: A.cards.TOKOPEDIA_WEB + 'emoney/', target: '_blank', rel: 'noopener noreferrer' }, t('card.openWeb')),
+      el('button', { type: 'button', class: 'btn btn-quiet btn-block lock-back', onclick: () => go('enter', { message: '' }) }, t('common.back'))
+    ];
+  }
+
+  const shortcut = () => el('button', {
+    type: 'button', class: 'lock-shortcut', 'aria-label': t('card.title'),
+    onclick: () => { wanted = null; go('cards', { flow: 'unlock', shown: false }); }
+  }, A.icon('emoney'), el('span', null, t('lockcard.button')));
+
   function paint() {
     if (!screen) return;
     clearTimeout(timer);
     view.press = null;
     const content = VIEWS[view.mode]();
+    if (view.mode === 'enter' && view.hint) content.unshift(el('p', { class: 'notice info lock-hint' }, view.hint));
     screen.setAttribute('aria-label', t('lock.title'));
     screen.dataset.mode = view.mode;
-    screen.replaceChildren(A.brand(true), el('div', { class: 'lock-actions' }, content));
+    screen.replaceChildren(...[
+      view.mode === 'enter' && view.flow === 'unlock' && A.prefs.lockCards !== false ? shortcut() : null,
+      A.brand(true), el('div', { class: 'lock-actions' }, content)
+    ].filter(Boolean));
   }
 
   function seal(mode, flow) {
+    wanted = null;
     view = { mode: mode, flow: flow };
     if (!screen) {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -464,7 +554,10 @@
     view = null;
     document.documentElement.classList.remove('sealed');
     behind().forEach((node) => { node.inert = false; });
-    if (L.afterUnlock) setTimeout(L.afterUnlock, 0);
+    const action = wanted;
+    wanted = null;
+    if (action && A.store.config) setTimeout(action, 0);
+    else if (L.afterUnlock) setTimeout(L.afterUnlock, 0);
   }
 
   L.onStart = () => {

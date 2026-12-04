@@ -4,7 +4,8 @@
  * Fungsi : Menu Dana: total semua sumber dana, rincian per sumber, mata
  *          uang tiap sumber, isi saldo saat ini (ketik atau dari
  *          screenshot), pindah dana, talangan teman dari split bill, dan
- *          tambah sumber dana.
+ *          tambah sumber dana. Cek saldo dan top up kartu e-money ada di
+ *          kartu.js.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -105,6 +106,85 @@
     });
   }
 
+  /* ---------- Kartu kredit dan paylater ---------- */
+  /* Batang limit: terpakai dibanding limit. Tanpa limit tidak ada batang. */
+  A.creditMeter = function (info, code) {
+    const t = A.t;
+    if (info.limit === null) return null;
+    const fill = el('span', { class: 'credit-fill' });
+    fill.style.width = (info.used ? Math.max(3, info.ratio * 100) : 0) + '%';
+    const pair = (label, value) => el('span', null, label + ' ', el('strong', null, A.money(value, code)));
+    return el('div', { class: 'credit' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : '') },
+      el('div', { class: 'credit-track', 'aria-hidden': 'true' }, fill),
+      el('p', { class: 'credit-legend' }, pair(t('credit.used'), info.used), pair(t('credit.limit'), info.limit)),
+      info.over ? el('p', { class: 'credit-warn' }, t('credit.over', { amount: A.money(info.over, code) })) : null,
+      info.extra ? el('p', { class: 'credit-note' }, t('credit.extra', { amount: A.money(info.extra, code) })) : null);
+  };
+
+  /* Ringkasan tagihan di bawah total saldo. */
+  A.creditSummary = function (data, accounts, onClick) {
+    const t = A.t;
+    const list = A.insights.credits(data.transactions, accounts);
+    if (!list.length) return null;
+    const left = list.filter((x) => x.remaining !== null);
+    const body = [
+      el('span', { class: 'owed-label' }, t('credit.total')),
+      el('strong', null, list.map((x) => A.money(x.used, x.currency)).join(', ')),
+      left.length ? el('small', null, t('credit.totalLeft', { amount: left.map((x) => A.money(x.remaining, x.currency)).join(', ') })) : null
+    ];
+    return onClick ? el('button', { type: 'button', class: 'hero-credit', onclick: onClick }, body) : el('div', { class: 'hero-credit' }, body);
+  };
+
+  function creditNumbers(current, today) {
+    const t = A.t;
+    const S = A.store;
+    const code = current.currency;
+    const main = A.mainCurrency();
+    const info = A.insights.credit(S.data.transactions, current);
+    const flow = A.insights.accountFlow(S.data.transactions, current.id, month(today));
+    const value = info.limit === null ? info.used : info.remaining;
+    const row = (label, amount) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, A.money(amount, code)));
+    return [
+      el('div', null,
+        el('div', { class: 'hero-label' }, A.eyeLabel(t(info.limit === null ? 'credit.bill' : 'credit.remaining'))),
+        A.bigMoney(value, code),
+        code !== main && value ? el('p', { class: 'estimate-line' }, A.estimateLine([{ currency: code, amount: value }], main, 'cur.approx')) : null,
+        info.limit === null ? el('p', { class: 'field-hint' }, t('credit.noLimit')) : A.creditMeter(info, code),
+        info.limit === null && info.extra ? el('p', { class: 'field-hint' }, t('credit.extra', { amount: A.money(info.extra, code) })) : null),
+      current.number ? A.ui.numberLine(current) : null,
+      el('dl', { class: 'insights flat', 'aria-label': t('acc.thisMonth') },
+        row(t('credit.monthSpend'), A.cents(flow.expense + flow.transferOut)),
+        row(t('credit.monthPay'), A.cents(flow.income + flow.transferIn)))
+    ].filter(Boolean);
+  }
+
+  /* Isian limit dan limit terpakai. Yang terpakai disimpan sebagai saldo minus. */
+  function creditEditor(account, close) {
+    const t = A.t;
+    const code = account.currency;
+    const limit = A.ui.moneyInput(account.limit, { class: 'credit-limit-input' });
+    const used = A.ui.moneyInput(null, { class: 'credit-used-input' });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    [limit, used].forEach((i) => i.addEventListener('input', () => { error.textContent = ''; }));
+    const fail = (key, input) => { error.textContent = t(key); A.ui.shake(input); };
+    function submit() {
+      const patch = { id: account.id };
+      if (limit.value) {
+        if (!(limit.amount() > 0)) return fail('credit.errLimit', limit);
+        if (limit.amount() !== account.limit) patch.limit = limit.amount();
+      } else if (account.limit !== null) patch.limit = null;
+      if (used.value) Object.assign(patch, { opening: used.amount() ? -used.amount() : 0, openingDate: A.today(), openingAt: new Date().toISOString() });
+      if (Object.keys(patch).length === 1) return fail('credit.errNothing', limit.value ? used : limit);
+      close();
+      save({ account: patch }, t('credit.saved', { name: account.name }));
+    }
+    return el('div', { class: 'acc-opening acc-credit' },
+      A.ui.field(t('credit.limitField', { code: code }), limit, t('credit.limitHint'), true),
+      A.ui.field(t('credit.usedField', { code: code }), used, t('credit.usedHint'), true),
+      error,
+      el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('credit.save')));
+  }
+
   /* ---------- Panel satu sumber dana ---------- */
   A.openAccountSheet = function (id) {
     if (id === 'talangan') return openOwed();
@@ -115,8 +195,11 @@
     let sheet = null;
     const numbers = el('div', { class: 'acc-summary' });
 
+    const isCredit = A.insights.isCredit(account);
+
     function showNumbers() {
       const current = A.accountInfo(id, S.data.settings);
+      if (isCredit) return numbers.replaceChildren(...creditNumbers(current, today));
       const code = current.currency;
       const main = A.mainCurrency();
       const flow = A.insights.accountFlow(S.data.transactions, id, month(today));
@@ -127,7 +210,9 @@
           el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.balance'))),
           A.bigMoney(balance, code),
           code !== main && balance ? el('p', { class: 'estimate-line' }, A.estimateLine([{ currency: code, amount: balance }], main, 'cur.approx')) : null,
-          el('p', { class: 'field-hint' }, current.opening === null ? t('acc.noOpeningLong') : t('acc.setOn', { date: A.fmtDate(current.openingDate) }))),
+          A.cards.is(current)
+            ? el('p', { class: 'field-hint card-when' }, A.cards.updatedText(current, S.data.transactions), el('br'), A.cards.checkedText(current, today))
+            : el('p', { class: 'field-hint' }, current.opening === null ? t('acc.noOpeningLong') : t('acc.setOn', { date: A.fmtDate(current.openingDate) }))),
         current.number ? A.ui.numberLine(current) : null,
         el('dl', { class: 'insights flat', 'aria-label': t('acc.thisMonth') },
           row(t('acc.monthIn'), flow.income), row(t('acc.monthOut'), flow.expense),
@@ -191,7 +276,7 @@
       };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveNumber(); });
       numberBox = el('div', { class: 'acc-number' },
-        el('div', { class: 'field-with-button' }, A.ui.field(A.numberLabel(id), input),
+        el('div', { class: 'field-with-button' }, A.ui.field(A.numberLabel(id), input, null, true),
           el('button', { type: 'button', class: 'btn btn-secondary', 'aria-label': t('acc.numberSave'), onclick: saveNumber }, t('common.save'))),
         numberError,
         el('p', { class: 'field-hint' }, A.numberHint(id)));
@@ -232,21 +317,33 @@
       onClose: () => document.removeEventListener('arus-privacy', onPrivacy),
       body: [
         numbers,
+        /* Kartu e-money: saldonya diisi lewat "Cek saldo". */
+        A.cards.is(account) ? A.cards.actions(account, () => sheet.close()) : null,
         currencyRow,
         kindBox,
-        el('div', { class: 'acc-opening' },
-          A.ui.field(t('acc.currentBalance') + ' (' + account.currency + ')', amount, t('acc.currentHint')),
+        isCredit ? creditEditor(account, () => sheet.close()) : null,
+        A.cards.is(account) || isCredit ? null : el('div', { class: 'acc-opening' },
+          A.ui.field(t('acc.currentBalance') + ' (' + account.currency + ')', amount, t('acc.currentHint'), true),
           amountError,
           el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: saveBalance }, t('acc.saveBalance')),
           el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: () => { sheet.close(); A.openScan({ kind: 'balance', account: id }); } }, A.icon('camera'), t('scan.fromBalance'))),
         el('div', { class: 'two-cols' },
           el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.showHistory({ account: id }); } }, A.icon('navList'), t('acc.seeTx')),
-          el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
+          isCredit
+            ? el('button', { type: 'button', class: 'btn btn-secondary pay-bill', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', toAccount: id, currency: account.currency } }); } }, A.icon('swap'), t('credit.payBill'))
+            : el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
         numberBox,
         A.ui.toggle(t('acc.use'), t('acc.useHint'), account.active, (v) => save({ account: { id: id, active: v } })),
         own
       ]
     });
+  };
+
+  /* "Rincian" dari Beranda selalu membuka tab dana uang. */
+  A.showFunds = function () {
+    A.prefs.fundTab = 'dana';
+    A.savePrefs();
+    A.go('dana');
   };
 
   /* ---------- Halaman ---------- */
@@ -257,9 +354,10 @@
     const pending = owedPending();
     return el('section', { class: 'hero' },
       el('div', { class: 'hero-balance' },
-        el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.total')), el('span', { class: 'hero-range' }, t('acc.count', { n: accounts.length }))),
+        el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.total')), el('span', { class: 'hero-range' }, t('acc.count', { n: accounts.filter(A.insights.holds).length }))),
         A.bigMoney(A.insights.totalBalance(data.transactions, accounts, main), main),
         A.otherBalances(A.insights.balances(data.transactions, accounts), main),
+        A.creditSummary(data, accounts),
         el('p', { class: 'fee-note' }, t('acc.monthFlow', { in: A.money(all.income, main), out: A.money(all.expense, main) })),
         pending.length ? el('p', { class: 'fee-note' }, t('owed.total', { amount: owedText(pending) })) : null));
   }
@@ -292,6 +390,25 @@
       el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency)),
       el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
       account.number ? A.ui.numberLine(account) : null);
+  }
+
+  function creditRow(data, account) {
+    const t = A.t;
+    const info = A.insights.credit(data.transactions, account);
+    const fill = el('span', { class: 'fund-fill' });
+    fill.style.width = (info.used && info.limit !== null ? Math.max(2, info.ratio * 100) : 0) + '%';
+    const sub = info.limit === null
+      ? el('span', { class: 'tx-sub' }, el('span', { class: 'badge' }, t('credit.noLimitShort')))
+      : el('span', { class: 'tx-sub' }, el('span', null, t('credit.rowUsed', { used: A.moneyShort(info.used), limit: A.moneyShort(info.limit) })));
+    return el('li', null, el('button', {
+      type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
+    },
+    el('span', { class: 'tx-icon' }, A.icon(account.icon)),
+    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub),
+    el('span', { class: 'tx-amount stacked' }, A.money(info.limit === null ? info.used : info.remaining, account.currency),
+      el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
+    el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
+    account.number ? A.ui.numberLine(account) : null);
   }
 
   function owedSection(data) {
@@ -356,6 +473,8 @@
       input.blur();
       save({ account: { id: id, name: value, active: true, kind: kind, currency: currency.chosen() } }, t('acc.added'));
       A.refresh();
+      /* Kartu kredit dan paylater langsung ditanya limitnya. */
+      if (kind === 'kartu') A.openAccountSheet(id);
     });
     return form;
   }
@@ -368,23 +487,45 @@
       const list = A.accountList(data.settings).filter((a) => A.isMoneyAccount(a.id));
       const accounts = list.filter((a) => a.active);
       const inactive = list.filter((a) => !a.active);
-      const rows = accounts.map((a) => ({ account: a, balance: A.insights.balanceOf(data.transactions, a) }));
+      const rows = accounts.filter(A.insights.holds).map((a) => ({ account: a, balance: A.insights.balanceOf(data.transactions, a) }));
+      const credits = accounts.filter(A.insights.isCredit);
       const widths = shares(rows);
       const unassigned = data.transactions.filter(A.insights.unassigned).length;
-      const missing = accounts.filter((a) => a.opening === null).length;
+      const missing = rows.filter((r) => r.account.opening === null).length;
 
-      const parts = [
+      /* Aset punya tab sendiri supaya tidak tercampur dengan dana uang. */
+      const tab = A.prefs.fundTab === 'aset' ? 'aset' : 'dana';
+      const tabs = A.ui.segmented([{ value: 'dana', label: t('asset.tabFunds') }, { value: 'aset', label: t('asset.tabAssets') }], tab,
+        (v) => { A.prefs.fundTab = v; A.savePrefs(); A.refresh(); }, t('asset.tabs'));
+      tabs.classList.add('page-tabs');
+      if (tab === 'aset') {
+        const asset = A.assets.parts();
+        return root.replaceChildren(A.assets.head(), tabs, ...A.columns(asset.main, asset.side));
+      }
+
+      const top = [
         el('div', { class: 'page-head' }, el('h1', null, t('acc.title')),
           el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer'))),
+        tabs
+      ];
+      const main = [
         totalCard(data, accounts, today),
+        A.cards.draftNotice(),
         unassigned ? el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ account: 'none' }) },
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,
         missing ? el('p', { class: 'notice info' }, t('acc.openingAll')) : null,
         rows.length
           ? el('ul', { class: 'list' }, rows.map((r, i) => accountRow(data, r.account, r.balance, widths[i], today)))
-          : A.ui.empty('wallet', t('acc.noneTitle'), t('acc.noneText')),
+          : credits.length ? null : A.ui.empty('wallet', t('acc.noneTitle'), t('acc.noneText')),
+        credits.length ? A.section(t('credit.section'), null,
+          el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
+          el('p', { class: 'field-hint' }, t('credit.excluded'))) : null,
+      ];
+      const side = [
         owedSection(data),
-        A.section(t('acc.add'), null, addForm()),
+        A.section(t('acc.add'), null,
+          el('button', { type: 'button', class: 'btn btn-secondary btn-block add-card', onclick: A.cards.add }, A.icon('emoney'), t('card.addLong')),
+          addForm()),
         inactive.length ? el('details', { class: 'filters' },
           el('summary', null, t('acc.inactive', { n: inactive.length })),
           el('ul', { class: 'list' }, inactive.map((a) => el('li', null,
@@ -393,7 +534,7 @@
               el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, a.name))))))) : null,
         el('p', { class: 'footnote' }, t('acc.walletNote'))
       ];
-      root.replaceChildren(...parts.filter(Boolean));
+      root.replaceChildren(...top.concat(A.columns(main, side)));
     }
   };
 })();

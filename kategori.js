@@ -56,10 +56,11 @@
     navHome: 'M4 11l8-7 8 7v9h-5.5v-5.5h-5V20H4v-9z',
     navChart: 'M5 20v-7 M12 20V5 M19 20v-10 M3.5 20h17',
     navList: 'M9 6.5h11 M9 12h11 M9 17.5h11 M4 6.5h.5 M4 12h.5 M4 17.5h.5',
-    navBell: 'M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.8 2H4.7l1.8-2z M10 20.5a2 2 0 0 0 4 0',
+    navReminder: 'M4.5 6h15v14h-15z M4.5 10.5h15 M8.5 3.5V8 M15.5 3.5V8 M8.8 15.2l2.2 2.2 4.2-4.2',
     navSettings: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 4.8v4.4 M9 14.8v4.4',
     backspace: 'M9 5.5h11v13H9L3.5 12 9 5.5z M12 9.5l5 5 M17 9.5l-5 5',
     chevron: 'M9 5.5l6.5 6.5L9 18.5',
+    back: 'M15 5.5L8.5 12l6.5 6.5',
     calendar: 'M4.5 6h15v14h-15z M4.5 10.5h15 M8.5 3.5V8 M15.5 3.5V8',
     download: 'M12 4v11 M7.5 11l4.5 4.5 4.5-4.5 M5 20h14',
     repeat: 'M6 8h11a2 2 0 0 1 2 2v1 M15 5l3 3-3 3 M18 16H7a2 2 0 0 1-2-2v-1 M9 19l-3-3 3-3',
@@ -68,9 +69,14 @@
     ban: 'M12 20.4a8.4 8.4 0 1 0 0-16.8 8.4 8.4 0 0 0 0 16.8z M6.2 6.2l11.6 11.6',
     lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 14.5v2',
     face: 'M4 8.5V6a2 2 0 0 1 2-2h2.5 M15.5 4H18a2 2 0 0 1 2 2v2.5 M20 15.5V18a2 2 0 0 1-2 2h-2.5 M8.5 20H6a2 2 0 0 1-2-2v-2.5 M9 9v1.5 M15 9v1.5 M12 9v4h-1 M9 15.5c1.8 1.4 4.2 1.4 6 0',
+    finger: 'M6.6 6.3a8 8 0 0 1 10.8 0 M4.6 12.6V12a7.4 7.4 0 0 1 14.8 0c0 1.7-.1 3.2-.4 4.6 M4.8 16.4c.4-.8.6-1.7.7-2.7 M8.3 19.2c.9-1.7 1.4-3.6 1.4-5.7V12a2.3 2.3 0 0 1 4.6 0c0 3.2-.5 6.1-1.7 8.7 M12 12.2c0 3-.8 5.6-2.1 7.9 M16.4 15.2c-.2 1.5-.5 2.8-1 4.1',
+    bio: 'M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8 M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8 M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16 M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16 M8.2 9v1.6 M12 7.2v5.6h-1.2 M7.8 15.4c1 1 2.5 1.5 4.2 1.4 M12 7.2a4.8 4.8 0 0 1 4.8 4.8c0 1.8-.3 3.5-.9 5 M12 9.8a2.3 2.3 0 0 1 2.3 2.2c0 1.9-.3 3.5-.9 5',
+    info: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z M12 11v5.5 M12 7.8v.2',
     camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4V8z M12 16.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
     clip: 'M19.5 11.5l-7.4 7.4a4.8 4.8 0 0 1-6.8-6.8L13 4.4a3.2 3.2 0 0 1 4.5 4.5l-7.6 7.6a1.6 1.6 0 0 1-2.3-2.3l6.9-6.9',
-    file: 'M6 3h8l4 4v14H6V3z M14 3v4h4 M9 13h6 M9 16.5h6'
+    file: 'M6 3h8l4 4v14H6V3z M14 3v4h4 M9 13h6 M9 16.5h6',
+    hexagon: 'M12 3.5l7.5 4.25v8.5L12 20.5l-7.5-4.25v-8.5L12 3.5z M12 8.5l3.5 3.5-3.5 3.5-3.5-3.5L12 8.5z',
+    ingot: 'M8 8h8l2 5H6l2-5z M3.5 13.5h7l1.5 5H2l1.5-5z M13.5 13.5h7l1.5 5H12l1.5-5z'
   };
 
   A.icon = function (name, className) {
@@ -140,7 +146,7 @@
   const GUESSES = [
     ['investasi', /reksa|saham|\bbibit\b|ajaib|stockbit|bareksa|pluang|\bemas\b|\bgold\b|kripto|crypto|indodax|binance|\bpintu\b|obligasi|\bsbn\b|invest/],
     ['kartu', /kredit|credit|pay ?later|\bcc\b|kredivo|akulaku|\bvisa\b|master ?card|\bamex\b|cicilan/],
-    ['emoney', /\be ?money\b|flazz|tap ?cash|brizzi|jak ?card|ez ?link|\bsuica\b|\boctopus\b/],
+    ['emoney', /\be ?money\b|\be ?toll\b|flazz|tap ?cash|brizzi|jak ?card|\bkmt\b|multi ?trip|mega ?cash|ez ?link|\bsuica\b|\boctopus\b/],
     ['tabungan', /celengan|deposito|darurat|piggy|\bjar\b/],
     ['ewallet', /go ?pay|\bovo\b|shopee|link ?aja|\bdoku\b|paypal|\bwise\b|grab ?pay|\btng\b|touch n go|gcash|\bmaya\b|true ?money|\bmomo\b|alipay|we ?chat|sakuku|\bi ?saku\b|astra ?pay|e ?wallet|dompet digital|revolut/],
     ['bank', /bank|\bbca\b|\bbni\b|\bbri\b|brimo|mandiri|livin|\bcimb\b|niaga|permata|danamon|\bbtn\b|\bocbc\b|\buob\b|\bdbs\b|\bposb\b|\bbsi\b|\bmega\b|panin|\bjago\b|\bblu\b|\bneo\b|\ballo\b|\bhsbc\b|\bciti|jenius|aladin|muamalat|sinarmas|\brhb\b|\bbdo\b|\bbpi\b|kasikorn|\bbpd\b/],
@@ -153,7 +159,7 @@
     return found ? found[0] : '';
   };
 
-  A.blankAccount = (id) => ({ id: id, name: '', active: id !== 'talangan', opening: null, openingDate: '', openingAt: '', number: '', currency: '', kind: '' });
+  A.blankAccount = (id) => ({ id: id, name: '', active: id !== 'talangan', opening: null, openingDate: '', openingAt: '', number: '', currency: '', kind: '', checkedAt: '', limit: null });
   A.kindOf = (id, settings) => (id ? A.accountInfo(id, settings || (A.store && A.store.data.settings)).kind : '');
   /* Tunai dan talangan tidak punya nomor rekening. */
   A.takesNumber = (id) => id !== 'talangan' && A.kindOf(id) !== 'tunai';

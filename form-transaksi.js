@@ -49,6 +49,7 @@
     const S = A.store;
     const tx = options && options.tx ? Object.assign({}, options.tx) : null;
     const editing = !!tx;
+    if (tx) A.inbox.readRef('tx', tx.id);
     const today = A.today();
     const preset = (!editing && options && options.preset) || {};
     const owned = A.accountList(S.data.settings).filter((a) => a.active && A.isMoneyAccount(a.id));
@@ -69,6 +70,7 @@
       category: tx ? tx.category : preset.category || '',
       date: tx ? tx.date : preset.date || today,
       note: tx ? tx.note || '' : preset.note || '',
+      reminderId: tx ? tx.reminderId || '' : preset.reminderId || '',
       target: 'amount',
       feeTouched: false,
       remember: false
@@ -89,10 +91,11 @@
     let estimate = null;
     estimateChip.addEventListener('click', () => { state.toAmount = A.toTyped(estimate); state.target = 'amount'; error.textContent = ''; showAmount(); });
     const feeValue = el('strong');
-    const feeButton = el('button', { type: 'button', class: 'fee-value', onclick: () => setTarget('fee') }, el('span', null, t('tx.fee')), feeValue);
+    const feeButton = el('button', { type: 'button', class: 'fee-value', onclick: () => setTarget('fee') }, el('span', null, t('tx.fee'), A.ui.optTag()), feeValue);
     const feeChips = el('div', { class: 'fee-chips' });
     const error = el('p', { class: 'form-error', role: 'alert' });
     const categoryGrid = el('div', { class: 'cat-grid', role: 'radiogroup', 'aria-label': t('tx.category') });
+    let categoryBlock = null;
     const transferNote = el('p', { class: 'field-hint' }, t('tx.transferNote'));
     const accountRow = () => {
       const label = el('span', { class: 'acc-label' });
@@ -102,6 +105,10 @@
     const fromRow = accountRow();
     const toRow = accountRow();
     const dateRow = el('div', { class: 'date-row' });
+    /* Tiap kelompok isian punya kotaknya sendiri supaya tidak menumpuk. */
+    const block = (name, title, ...content) => el('div', { class: 'tx-block tx-block-' + name, role: 'group', 'aria-label': title },
+      /* Kotak sumber dana sudah berjudul lewat label barisnya sendiri. */
+      name === 'source' ? null : el('span', { class: 'tx-block-title', 'aria-hidden': 'true' }, title), content);
     const noteInput = el('input', { type: 'text', class: 'note-input', maxlength: '500', placeholder: t('tx.note'), 'aria-label': t('tx.note'), value: state.note, enterkeyhint: 'done' });
     noteInput.addEventListener('input', () => { state.note = noteInput.value; });
     noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') noteInput.blur(); });
@@ -230,9 +237,36 @@
       return unchanged ? tx.category : A.transferCategory(state.account, state.toAccount);
     }
 
+    /* Pengeluaran bisa dikaitkan ke satu pengingat; bawaannya tidak terkait. */
+    const reminderSelect = el('select', { class: 'tx-reminder' });
+    const reminderRow = A.ui.field(t('tx.reminder'), reminderSelect, t('tx.reminderHint'), true);
+    reminderRow.classList.add('reminder-link');
+    function showReminders() {
+      const active = window.ArusReminder.active(S.data.reminders).slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      if (state.reminderId && !active.some((r) => r.id === state.reminderId)) {
+        const linked = S.data.reminders.find((r) => r.id === state.reminderId);
+        active.unshift(linked || { id: state.reminderId, title: t('tx.reminderGone'), dueDate: '' });
+      }
+      reminderRow.hidden = state.type !== 'pengeluaran' || !active.length;
+      reminderSelect.replaceChildren(el('option', { value: '' }, t('tx.reminderNone')),
+        ...active.map((r) => el('option', { value: r.id }, r.title + (r.dueDate ? ', ' + A.fmtDate(r.dueDate, { day: 'numeric', month: 'short' }) : ''))));
+      reminderSelect.value = state.reminderId;
+    }
+    reminderSelect.addEventListener('change', () => {
+      state.reminderId = reminderSelect.value;
+      const linked = S.data.reminders.find((r) => r.id === state.reminderId);
+      /* Kategori yang masih kosong mengikuti pengingatnya. */
+      if (linked && !state.category && orderedCategories('pengeluaran', S.data.settings).some((c) => c.id === linked.category)) {
+        state.category = linked.category;
+        error.textContent = '';
+        showCategories();
+      }
+    });
+
     function showCategories() {
+      showReminders();
       transferNote.hidden = state.type !== 'pindah';
-      categoryGrid.hidden = state.type === 'pindah';
+      categoryBlock.hidden = state.type === 'pindah';
       if (state.type === 'pindah') return;
       const categories = orderedCategories(state.type, S.data.settings);
       if (state.category && !categories.some((c) => c.id === state.category)) {
@@ -307,7 +341,8 @@
         review: false,
         createdAt: editing ? tx.createdAt : now,
         updatedAt: now,
-        raw: editing ? tx.raw || '' : ''
+        raw: editing ? tx.raw || '' : '',
+        reminderId: state.type === 'pengeluaran' ? state.reminderId : ''
       };
       sheet.close();
       A.ui.saveFeedback(
@@ -333,7 +368,7 @@
 
     /* Bukti: pada transaksi baru ditahan sampai Simpan, pada edit langsung disimpan. */
     const staged = fromPhoto && preset.files ? preset.files.slice() : [];
-    const proof = A.attachments.control({ txId: editing ? tx.id : '', staged: staged });
+    const proof = A.attachments.control({ txId: editing ? tx.id : '', staged: staged, caption: t('common.optional') });
 
     let source = null;
     if (fromPhoto) source = el('p', { class: 'notice info' }, t('tx.fromPhoto'));
@@ -378,15 +413,17 @@
       ['pengeluaran', 'pemasukan', 'pindah'].map((v) => ({ value: v, label: t('type.' + v) })),
       state.type, switchType, t('xl.type'));
 
+    categoryBlock = block('category', t('tx.category'), categoryGrid, remember);
     const body = [
-      source, typeSwitch, el('div', { class: 'amount-row' }, currencyButton, amountButton),
-      el('div', { class: 'fee-row' }, feeButton, feeChips),
-      fromRow.node, toRow.node, toBox, transferNote, categoryGrid, remember, dateRow,
-      el('div', { class: 'note-row' }, noteInput, proof.button), proof.list,
+      source, typeSwitch,
+      block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips)),
+      block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),
+      categoryBlock,
+      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderRow),
       editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('tx.delete')) : null
     ];
     const saveLabel = editing ? (tx.review ? t('tx.checked') : t('common.saveChanges')) : t('common.save');
-    const footer = [error, keypad, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, saveLabel)];
+    const footer = [error, el('p', { class: 'key-hint' }, t('tx.keyboard')), keypad, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, saveLabel)];
 
     const onKey = (e) => {
       if (!A.ui.isTop(sheet.wrap) || e.metaKey || e.ctrlKey) return;

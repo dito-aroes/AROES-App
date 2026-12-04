@@ -90,7 +90,7 @@
   const moneyAccounts = () => A.accountList(S.data.settings).filter((a) => A.isMoneyAccount(a.id));
   /* Mata uang sumber dana yang dipilih; sebelum dipilih: mata uang utama. */
   const currencyFor = (account) => (account ? A.accountCurrency(account) : A.mainCurrency());
-  const accountOptions = () => moneyAccounts().map((a) => el('option', { value: a.id }, a.name + (A.isMultiCurrency() ? ' (' + a.currency + ')' : '')));
+  const accountOptions = (keep) => moneyAccounts().filter(keep || (() => true)).map((a) => el('option', { value: a.id }, a.name + (A.isMultiCurrency() ? ' (' + a.currency + ')' : '')));
   function defaultAccount(found) {
     const list = moneyAccounts();
     if (found && list.some((a) => a.id === found)) return found;
@@ -164,13 +164,13 @@
     const numberRow = (labelKey, key) => {
       const input = A.ui.moneyInput(s[key], { 'aria-label': t(labelKey) });
       input.addEventListener('input', () => { s[key] = input.amount(); update(); });
-      return el('label', { class: 'sum-row' }, el('span', null, t(labelKey)), input);
+      return el('label', { class: 'sum-row' }, el('span', null, t(labelKey), A.ui.optTag()), input);
     };
 
     function itemRow(item) {
       const row = el('li', { class: 'item' });
       const label = () => item.name || t('scan.item');
-      const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName'), 'aria-label': t('scan.itemName') });
+      const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName') + ' (' + t('common.optional') + ')', 'aria-label': t('scan.itemName') });
       const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
       const unit = el('span', { class: 'item-unit' });
       const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('scan.lineTotal', { name: label() }) });
@@ -279,7 +279,7 @@
     return {
       body: [
         el('p', { class: 'field-hint' }, t('scan.check')),
-        el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant), A.ui.field(t('tx.date'), date)),
+        el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant, null, true), A.ui.field(t('tx.date'), date)),
         el('div', { class: 'section-head' }, el('h3', null, t('scan.pickMine'))),
         s.items.length ? el('p', { class: 'field-hint' }, t('scan.pickHint')) : null,
         s.items.length > 1 ? el('div', { class: 'chip-row' },
@@ -428,7 +428,9 @@
   /* ---------- Layar saldo ---------- */
   function balanceRows(ctx) {
     const found = ctx.result.balances.length ? ctx.result.balances : [{ amount: 0, account: '' }];
-    const rows = found.map((b) => ({ account: b.account || '', amount: b.amount, filled: b.amount > 0, on: !!b.account || found.length === 1 }));
+    /* Angka di screenshot kartu kredit bisa berarti sisa limit atau tagihan, jadi tidak diisi dari sini. */
+    const usable = (id) => (id && !A.insights.isCredit(A.accountInfo(id, S.data.settings)) ? id : '');
+    const rows = found.map((b) => ({ account: usable(b.account), amount: b.amount, filled: b.amount > 0, on: !!usable(b.account) || found.length === 1 }));
     if (ctx.account) {
       if (rows.length === 1) rows[0].account = ctx.account;
       rows.forEach((r) => { r.on = r.account === ctx.account; });
@@ -448,7 +450,7 @@
       list.replaceChildren(...s.rows.map((row, index) => {
         const label = t('scan.row') + ' ' + (index + 1);
         const select = el('select', { value: row.account, 'aria-label': t('acc.title') },
-          el('option', { value: '' }, t('acc.choose')), accountOptions());
+          el('option', { value: '' }, t('acc.choose')), accountOptions((a) => !A.insights.isCredit(a)));
         const amount = A.ui.moneyInput(row.amount, { class: 'item-amount', 'aria-label': t('acc.balance') });
         if (row.filled && !row.amount) amount.value = '0';
         const now = el('p', { class: 'field-hint' });
@@ -471,7 +473,12 @@
       if (rows.some((r) => !r.filled)) return foot.fail(t('scan.errValue'), list);
       if (new Set(rows.map((r) => r.account)).size !== rows.length) return foot.fail(t('scan.errSame'), list);
       const now = new Date().toISOString();
-      const ops = rows.map((r) => ({ type: 'settings', patch: { account: { id: r.account, opening: r.amount, openingDate: A.today(), openingAt: now, active: true } } }));
+      const ops = rows.map((r) => {
+        const account = { id: r.account, opening: r.amount, openingDate: A.today(), openingAt: now, active: true };
+        /* Saldo kartu e-money yang dibaca dari foto juga terhitung sebagai cek saldo. */
+        if (A.cards.is(A.accountInfo(r.account, S.data.settings))) account.checkedAt = now;
+        return { type: 'settings', patch: { account: account } };
+      });
       close();
       A.ui.saveFeedback(S.enqueueMany(ops), t('scan.balanceSaved'));
     }
@@ -485,6 +492,26 @@
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.rows.push({ account: '', amount: 0, filled: false, on: true }); draw(); } }, t('scan.addRow'))
       ],
       footer: foot.nodes
+    };
+  }
+
+  /* Hanya mengambil satu angka saldo untuk isian di layar lain: tidak ada
+     yang disimpan di sini. */
+  function amountView(ctx, close, pick) {
+    const t = A.t;
+    const code = currencyFor(ctx.account);
+    const found = ctx.result.balances.map((b) => b.amount);
+    if (!found.length && ctx.result.transaction.amount) found.push(ctx.result.transaction.amount);
+    const amounts = Array.from(new Set(found)).slice(0, 6);
+    return {
+      body: [
+        el('p', { class: amounts.length ? 'field-hint' : 'notice warn' }, t(amounts.length ? 'card.pickTitle' : 'card.pickNone')),
+        el('div', { class: 'pick-list' }, amounts.map((amount) => el('button', {
+          type: 'button', class: 'btn btn-secondary btn-block', dataset: { amount: String(amount) },
+          onclick: () => { close(); pick(amount); }
+        }, t('card.use', { amount: A.fmtMoney(amount, code) }))))
+      ],
+      footer: []
     };
   }
 
@@ -568,9 +595,10 @@
     }
 
     function review() {
-      const view = ctx.kind ? VIEWS[ctx.kind](ctx, sheet.close) : { body: [el('p', { class: 'notice warn' }, t('scan.unknown'))], footer: [] };
+      const view = opts.pick ? amountView(ctx, sheet.close, opts.pick)
+        : ctx.kind ? VIEWS[ctx.kind](ctx, sheet.close) : { body: [el('p', { class: 'notice warn' }, t('scan.unknown'))], footer: [] };
       paint([
-        A.ui.segmented(KINDS.map((k) => ({ value: k, label: t('scan.kind.' + k) })), ctx.kind, (k) => { ctx.kind = k; review(); }, t('scan.kind')),
+        opts.pick ? null : A.ui.segmented(KINDS.map((k) => ({ value: k, label: t('scan.kind.' + k) })), ctx.kind, (k) => { ctx.kind = k; review(); }, t('scan.kind')),
         ...view.body,
         ctx.result.text ? el('details', { class: 'filters' }, el('summary', null, t('scan.seeText')), el('pre', { class: 'scan-text' }, ctx.result.text)) : null,
         el('button', { type: 'button', class: 'text-btn', onclick: () => pickView() }, t('scan.again'))

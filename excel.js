@@ -186,13 +186,14 @@
       columns: [col(t('xl.date'), 13, 'date'), col(t('xl.time'), 8), col(t('xl.type'), 14), col(t('xl.category'), 20),
         col(t('xl.account'), 18), col(t('xl.toAccount'), 18), col(t('xl.currency'), 11), col(t('xl.amount'), 18),
         col(t('xl.fee'), 18), col(t('xl.effect'), 20), col(t('xl.received'), 18), col(t('xl.note'), 32), col(t('xl.merchant'), 24), col(t('xl.source'), 14), col(t('xl.review'), 11),
-        col(t('xl.proof'), 60)],
+        col(t('xl.proof'), 60), col(t('xl.reminder'), 30)],
       rows: txs.map((x) => {
         const code = A.currencyOf(x);
         return [x.date, x.time || '', t('type.' + x.type), cat(x.category, x.type), account(x.account), account(x.toAccount), code,
           money(x.amount, code), money(x.fee || 0, code), money(effect(x), code), x.toAmount ? money(x.toAmount, I.receivedCurrency(x)) : '',
           x.note || '', x.merchant || '', x.source || '', x.review ? t('xl.yes') : '',
-          (x.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' ')];
+          (x.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' '),
+          x.reminderId ? (data.reminders.find((r) => r.id === x.reminderId) || {}).title || '' : ''];
       })
     };
 
@@ -216,9 +217,11 @@
     const perCurrency = I.balances(txs, counted.map((b) => b.a));
     const fundRows = balances.map((b) => [b.a.name, b.a.number || '', b.code, b.a.opening === null ? '' : money(b.a.opening, b.code), b.a.openingDate,
       money(b.flow.income, b.code), money(b.flow.expense, b.code), money(b.flow.transferIn, b.code), money(b.flow.transferOut, b.code),
-      money(b.balance, b.code), b.a.active ? t('xl.yes') : '', b.a.kind ? t('kind.' + b.a.kind) : '']);
-    const totalRow = (label, code, value) => [label, '', code, '', '', '', '', '', '', money(value, code), '', ''];
+      money(b.balance, b.code), b.a.active ? t('xl.yes') : '', b.a.kind ? t('kind.' + b.a.kind) : ''].concat(
+      I.isCredit(b.a) && typeof b.a.limit === 'number' ? [money(b.a.limit, b.code), money(I.credit(txs, b.a).remaining, b.code)] : ['', '']));
+    const totalRow = (label, code, value) => [label, '', code, '', '', '', '', '', '', money(value, code), '', '', '', ''];
     perCurrency.forEach((x) => fundRows.push(totalRow(t('xl.totalOf', { code: x.currency }), x.currency, x.balance)));
+    I.credits(txs, counted.map((b) => b.a)).forEach((x) => fundRows.push(totalRow(t('xl.owedTotal', { code: x.currency }), x.currency, -x.used || 0)));
     if (perCurrency.some((x) => x.currency !== main)) {
       const estimate = A.estimate(perCurrency.map((x) => ({ currency: x.currency, amount: x.balance })), main);
       if (!estimate.missing.length) fundRows.push(totalRow(t('xl.estimateTotal'), main, estimate.value));
@@ -229,8 +232,22 @@
     const fundSheet = {
       name: t('xl.sheetFunds'),
       columns: [col(t('xl.account'), 30), col(t('xl.number'), 22), col(t('xl.currency'), 11), col(t('xl.opening'), 18), col(t('xl.openingDate'), 15, 'date'), col(t('xl.incomeCol'), 18),
-        col(t('xl.expenseCol'), 18), col(t('xl.transferIn'), 18), col(t('xl.transferOut'), 18), col(t('xl.balance'), 20), col(t('xl.active'), 10), col(t('xl.kind'), 20)],
+        col(t('xl.expenseCol'), 18), col(t('xl.transferIn'), 18), col(t('xl.transferOut'), 18), col(t('xl.balance'), 20), col(t('xl.active'), 10), col(t('xl.kind'), 20), col(t('xl.limit'), 18), col(t('xl.remaining'), 18)],
       rows: fundRows
+    };
+
+    const owned = data.assets || [];
+    const assetSheet = {
+      name: t('xl.sheetAssets'),
+      columns: [col(t('xl.kind'), 16), col(t('asset.symbol'), 16), col(t('asset.name'), 28), col(t('xl.qty'), 18), col(t('xl.currency'), 11),
+        col(t('xl.avgPrice'), 20), col(t('xl.lastPrice'), 20), col(t('xl.priceSource'), 16), col(t('xl.value'), 20), col(t('xl.note'), 32)],
+      /* Jumlah dan harga ditulis utuh: kripto bisa punya banyak desimal. */
+      rows: owned.map((a) => {
+        const v = A.assets.value(a);
+        return [t('asset.kind.' + a.kind), a.symbol || '', a.name || '', A.assets.fmtNumber(a.qty), v.currency,
+          a.avgPrice ? A.assets.fmtPrice(a.avgPrice, a.currency) : '', v.source === 'none' ? '' : A.assets.fmtPrice(v.price, v.currency),
+          t('xl.source.' + v.source), v.source === 'none' ? '' : money(v.value, v.currency), a.note || ''];
+      })
     };
 
     const first = txs.length ? txs[0].date : '';
@@ -275,19 +292,20 @@
     const reminders = {
       name: t('xl.sheetReminders'), filter: true,
       columns: [col(t('xl.title'), 30), col(t('xl.due'), 13, 'date'), col(t('xl.category'), 18), col(t('xl.estimate'), 18), col(t('xl.repeat'), 18),
-        col(t('xl.notify'), 44), col(t('xl.location'), 28), col(t('xl.link'), 32), col(t('xl.phone'), 18), col(t('xl.note'), 32), col(t('xl.status'), 16)],
+        col(t('xl.notify'), 44), col(t('xl.location'), 28), col(t('xl.link'), 32), col(t('xl.phone'), 18), col(t('xl.note'), 32), col(t('xl.status'), 16), col(t('xl.proof'), 60)],
       rows: data.reminders.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map((r) => [
         r.title, r.dueDate, cat(r.category, 'pengeluaran'), money(r.estCost || 0, A.currencyOf(r)), repeat(r),
         (r.offsets || []).concat(0).map((o) => window.ArusReminder.offsetLabel(o, A.lang)).join(', ') + ' (' + A.fmtTime(window.ArusReminder.timeOf(r, window.ArusReminder.hourTime((data.settings.notify || {}).hour || 8))) + ')',
         r.location || '', r.link || '', r.phone || '', r.note || '',
-        t('rem.status.' + window.ArusReminder.statusOf(r))])
+        t('rem.status.' + window.ArusReminder.statusOf(r)),
+        (r.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' ')])
     };
     const reminderLog = {
       name: t('xl.sheetReminderLog'), filter: true,
       columns: [col(t('xl.title'), 30), col(t('xl.doneDate'), 15, 'date'), col(t('xl.due'), 13, 'date'), col(t('xl.cost'), 18), col(t('xl.fee'), 14), col(t('xl.note'), 32)],
       rows: data.reminderLog.slice().sort((a, b) => a.doneDate.localeCompare(b.doneDate)).map((r) => [r.title, r.doneDate, r.dueDate, money(r.cost || 0, A.currencyOf(r)), money(r.fee || 0, A.currencyOf(r)), r.note || ''])
     };
-    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog]);
+    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog, assetSheet]);
   };
 
   /* Di iPhone membuka lembar Bagikan (Simpan ke File, Mail, Excel). */

@@ -197,9 +197,12 @@
     const S = A.store;
     const existing = options && options.reminder ? options.reminder : null;
     const editing = !!existing;
+    if (existing) A.inbox.readRef('rem', existing.id);
     const today = A.today();
+    /* Dari kalender tanggalnya sudah terisi; dari tab Rutin langsung berulang. */
+    const wanted = (options && R.PRESETS.find((p) => p[0] === options.repeat)) || R.PRESETS[0];
     const base = existing || {
-      title: '', dueDate: A.addDays(today, 7), category: 'tagihan', estCost: 0, repeatEvery: 0, repeatUnit: '', autoNext: true,
+      title: '', dueDate: (options && options.date) || A.addDays(today, 7), category: 'tagihan', estCost: 0, repeatEvery: wanted[1], repeatUnit: wanted[2], autoNext: true,
       offsets: S.data.settings.notify.defaultOffsets.slice(), location: '', link: '', phone: '', note: '', status: 'aktif'
     };
     const offsets = new Set((base.offsets || []).map(Number));
@@ -248,7 +251,13 @@
     const note = el('textarea', { rows: '3', maxlength: '500', value: base.note || '' });
     const error = el('p', { class: 'form-error', role: 'alert' });
 
-    const optional = (key) => t(key) + ' (' + t('common.optional') + ')';
+    /* Lampiran: pada pengingat baru ditahan sampai Simpan, pada edit langsung disimpan. */
+    const staged = [];
+    const attached = A.attachments.control({ txId: editing ? existing.id : '', kind: 'rem', staged: staged, text: t('rem.attach') });
+    const attachField = el('div', { class: 'field att-field' },
+      el('span', { class: 'label' }, t('rem.fieldAttach'), A.ui.optTag()),
+      attached.button, attached.list,
+      el('p', { class: 'field-hint' }, t('rem.attachHint', { n: A.attachments.MAX })));
 
     function save() {
       const fail = (message, node) => { error.textContent = message; A.ui.shake(node); node.focus(); };
@@ -288,6 +297,7 @@
       sheet.close();
       A.ui.saveFeedback(S.enqueue({ type: editing ? 'remUpdate' : 'remAdd', reminder: record }),
         shown.dueDate !== record.dueDate ? t('rem.savedNext', { date: A.fmtDate(shown.dueDate) }) : t('rem.saved'));
+      if (!editing) staged.forEach((file) => A.attachments.queue(record.id, file, 'rem'));
     }
 
     async function remove() {
@@ -298,8 +308,24 @@
     }
 
     let summary = null;
+    const calendar = editing && R.isOpen(existing) ? A.calendar.links(existing) : null;
     let history = null;
+    let spending = null;
     if (editing) {
+      /* Pengeluaran yang dikaitkan ke pengingat ini, termasuk pembayaran yang dicatat saat selesai. */
+      const linked = A.insights.sortRecent(S.data.transactions.filter((x) => x.reminderId === existing.id));
+      if (linked.length) {
+        const sums = A.CODES.map((c) => [c, A.sum(A.insights.inCurrency(linked, c), A.insights.expenseOf)]).filter((x) => x[1]);
+        const rows = linked.slice(0, 12).map((x) => {
+          const row = A.txRow(x, true);
+          row.addEventListener('click', () => sheet.close(), true);
+          return row;
+        });
+        spending = el('section', { class: 'linked-spend' },
+          el('h3', null, t('rem.linked')),
+          el('p', { class: 'field-hint' }, t('rem.linkedTotal', { n: linked.length, amount: sums.map((x) => A.money(x[1], x[0])).join(', ') })),
+          el('ul', { class: 'list' }, rows));
+      }
       const days = R.daysUntil(today, existing.dueDate);
       const state = R.statusOf(existing);
       const open = R.isOpen(existing);
@@ -351,19 +377,21 @@
         summary,
         A.ui.field(t('rem.fieldTitle'), title),
         A.ui.field(t('rem.fieldDate'), due),
-        el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.fieldNotify')), picker.node, el('p', { class: 'field-hint' }, t('rem.dayHNote'))),
+        el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.fieldNotify'), A.ui.optTag()), picker.node, el('p', { class: 'field-hint' }, t('rem.dayHNote'))),
         A.ui.field(t('rem.fieldTime'), time, t('rem.timeHint', { zone: A.zoneName(), time: A.fmtTime(defaultTime) })),
         A.ui.field(t('rem.fieldRepeat'), repeat), custom, fixedToggle,
-        A.moneyField(t('rem.fieldCost'), cost, currencyButton),
+        A.moneyField(t('rem.fieldCost'), cost, currencyButton, null, true),
         A.ui.field(t('rem.fieldCategory'), category),
-        A.ui.field(optional('rem.fieldLocation'), location),
-        A.ui.field(optional('rem.fieldLink'), link),
-        A.ui.field(optional('rem.fieldPhone'), phone),
-        A.ui.field(optional('rem.fieldNote'), note),
-        history,
+        A.ui.field(t('rem.fieldLocation'), location, null, true),
+        A.ui.field(t('rem.fieldLink'), link, null, true),
+        A.ui.field(t('rem.fieldPhone'), phone, null, true),
+        A.ui.field(t('rem.fieldNote'), note, null, true),
+        attachField,
+        calendar, history, spending,
         editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('common.delete')) : null
       ],
-      footer: [error, el('button', { type: 'button', class: 'btn btn-block ' + (editing ? 'btn-secondary' : 'btn-primary'), onclick: save }, t(editing ? 'common.saveChanges' : 'common.save'))]
+      footer: [error, el('button', { type: 'button', class: 'btn btn-block ' + (editing ? 'btn-secondary' : 'btn-primary'), onclick: save }, t(editing ? 'common.saveChanges' : 'common.save'))],
+      onClose: () => attached.dispose()
     });
     sheet.body.addEventListener('input', clearError);
   };
@@ -391,8 +419,8 @@
       accounts.map((a) => el('option', { value: a.id }, a.name + (multi ? ' (' + a.currency + ')' : ''))));
     const accountField = A.ui.field(t('rem.account'), account);
     const categoryField = A.ui.field(t('rem.fieldCategory'), category);
-    const costField = A.ui.field(t('rem.actualCost'), cost);
-    const feeField = A.ui.field(t('tx.fee'), fee);
+    const costField = A.ui.field(t('rem.actualCost'), cost, null, true);
+    const feeField = A.ui.field(t('tx.fee'), fee, null, true);
     const costHint = el('p', { class: 'field-hint' });
     /* Mata uang biaya mengikuti sumber dana yang membayar. */
     const own = A.currencyOf(reminder);
@@ -400,8 +428,8 @@
     let costTouched = false;
     function syncCurrency() {
       const code = costCurrency();
-      costField.querySelector('label').textContent = t('rem.actualCost') + ' (' + code + ')';
-      feeField.querySelector('label').textContent = t('tx.fee') + ' (' + code + ')';
+      costField.querySelector('label').replaceChildren(t('rem.actualCost') + ' (' + code + ')', A.ui.optTag());
+      feeField.querySelector('label').replaceChildren(t('tx.fee') + ' (' + code + ')', A.ui.optTag());
       if (!costTouched) cost.setAmount(code === own ? reminder.estCost : 0);
       costHint.hidden = code === own || !reminder.estCost;
       if (costHint.hidden) return;
@@ -468,7 +496,7 @@
           amount: costValue || feeValue, fee: costValue ? feeValue : 0, category: costValue ? category.value : 'biaya',
           account: account.value, toAccount: '', currency: code,
           note: [reminder.title, entry.note].filter(Boolean).join(' - ').slice(0, 500),
-          source: 'pengingat', merchant: '', review: false, createdAt: now, updatedAt: now, raw: ''
+          source: 'pengingat', merchant: '', review: false, createdAt: now, updatedAt: now, raw: '', reminderId: reminder.id
         };
       }
       sheet.close();
@@ -487,7 +515,7 @@
         el('div', { class: 'two-cols' }, costField, feeField), costHint,
         categoryField,
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.next')), nextRow, picked),
-        A.ui.field(t('rem.fieldNote'), note)
+        A.ui.field(t('rem.fieldNote'), note, null, true)
       ],
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, t('common.save'))]
     });

@@ -114,15 +114,18 @@
 
       root.replaceChildren(...[
         currencyChips(codes, code),
-        averageCard(transactions, today, code),
-        A.periodBar(() => { view.mode = ''; A.refresh(); }),
-        A.section(t('charts.byCategory'), null, categoryContent),
+        ...A.columns([
+          averageCard(transactions, today, code),
+          A.periodBar(() => { view.mode = ''; A.refresh(); }),
+          A.section(t('charts.byCategory'), null, categoryContent)
+        ], [
         A.section(t('charts.trend'), null, trendControls, padded ? el('p', { class: 'muted' }, t('charts.padded')) : null, trendHost,
           tableToggle('trend', () => A.charts.table([t(mode === 'daily' ? 'charts.date' : 'charts.month'), metricName],
             buckets.map((b) => [labelOf(b).long, money(b[view.metric])])))),
         A.section(t('charts.compare'), null, A.charts.legend(compareSeries), compareHost,
           tableToggle('compare', () => A.charts.table([t('charts.month'), t('home.income'), t('home.expense')],
             compare.map((b) => [A.fmtDate(b.start, { month: 'short', year: 'numeric' }), money(b.income), money(b.expense)]))))
+        ])
       ].filter(Boolean));
 
       A.charts.columns(trendHost, {

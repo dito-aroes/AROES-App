@@ -125,27 +125,26 @@
           codes.map((c) => el('option', { value: c }, c + ' (' + A.currencyName(c) + ')')));
         currency.addEventListener('change', () => { filter.currency = currency.value; filter.limit = 60; update(); });
       }
-      const dateInput = (key) => {
-        const input = el('input', { type: 'date', value: filter[key] });
-        input.addEventListener('change', () => { filter[key] = input.value; filter.limit = 60; update(); });
-        return input;
-      };
+      const range = A.ui.rangeInputs(filter.draft || filter,
+        (from, to) => { Object.assign(filter, { from: from, to: to, draft: null, limit: 60 }); update(); },
+        (from, to) => { filter.draft = { from: from, to: to }; });
       const more = el('details', { class: 'filters', open: filter.open },
         el('summary', null, t('history.filters')),
         el('div', { class: 'filter-grid' },
           currency ? A.ui.field(t('cur.label'), currency) : null,
           A.ui.field(t('acc.title'), sources),
           A.ui.field(t('charts.category'), select),
-          el('div', { class: 'two-cols' }, A.ui.field(t('period.from'), dateInput('from')), A.ui.field(t('period.to'), dateInput('to'))),
+          el('div', { class: 'two-cols' }, A.ui.field(t('period.from'), range.from), A.ui.field(t('period.to'), range.to)),
+          range.error,
           A.linkButton(t('history.clear'), clear)));
       more.addEventListener('toggle', () => { filter.open = more.open; });
 
-      root.replaceChildren(
-        el('div', { class: 'search' }, A.icon('search'), search),
-        chips, more,
-        el('div', { class: 'list-head' }, count, el('span', { class: 'list-tools' }, A.eyeButton(),
+      if (A.isWide()) more.open = true;
+      root.replaceChildren(...A.columns(
+        [el('div', { class: 'search' }, A.icon('search'), search), chips, more],
+        [el('div', { class: 'list-head' }, count, el('span', { class: 'list-tools' }, A.eyeButton(),
           el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.excel.export() }, A.icon('download'), t('history.export')))),
-        list);
+        list], 'cols-side'));
       update();
     }
   };

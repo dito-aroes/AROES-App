@@ -21,10 +21,13 @@
     askFee: false,
     ownKeywords: [],
     customCategories: [],
+    profile: { name: '', birthdate: '' },
+    watchlist: [],
+    calendarSync: false,
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], settings: defaultSettings(),
+    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], calendar: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' },
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -48,6 +51,7 @@
     const out = Object.assign({}, base, p);
     out.accounts = mergeAccounts(p.accounts || base.accounts, p);
     out.notify = Object.assign({}, base.notify, p.notify || {});
+    out.profile = Object.assign({}, base.profile, p.profile || {});
     out.rates = Object.assign({}, base.rates, p.rates || {});
     if (p.rate) {
       if (p.rate.value > 0) out.rates[p.rate.code] = p.rate.value;
@@ -76,7 +80,7 @@
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'reminders', 'reminderLog']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
@@ -93,12 +97,25 @@
         if (!d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
         break;
       case 'txUpdate': upsert(d.transactions, op.tx); break;
-      case 'txDelete': d.transactions = d.transactions.filter((t) => t.id !== op.id); break;
+      case 'txDelete':
+        d.transactions = d.transactions.filter((t) => t.id !== op.id);
+        d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
+        break;
       case 'settings': applySettings(d, op.patch); break;
       case 'remAdd':
       case 'remUpdate': upsert(d.reminders, op.reminder); break;
-      case 'remDelete': d.reminders = d.reminders.filter((r) => r.id !== op.id); break;
+      case 'remDelete':
+        d.reminders = d.reminders.filter((r) => r.id !== op.id);
+        d.inbox = d.inbox.filter((n) => !(n.kind === 'rem' && n.ref === op.id));
+        break;
+      case 'assetAdd':
+      case 'assetUpdate': upsert(d.assets, op.asset); break;
+      case 'assetDelete': d.assets = d.assets.filter((a) => a.id !== op.id); break;
+      case 'inboxRead':
+        d.inbox = d.inbox.map((n) => (!n.read && (op.all || (op.ids || []).includes(n.id)) ? Object.assign({}, n, { read: true }) : n));
+        break;
       case 'remComplete': {
+        d.inbox = d.inbox.map((n) => (n.kind === 'rem' && n.ref === op.id && !n.read ? Object.assign({}, n, { read: true }) : n));
         const rem = d.reminders.find((r) => r.id === op.id);
         if (op.tx && !d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
         if (!d.reminderLog.some((x) => x.id === op.entry.id)) {
@@ -129,7 +146,7 @@
   S.roll = () => { S.data.reminders = window.ArusReminder.rolled(S.data.reminders, A.today()); };
   S.roll();
 
-  A.prefs = Object.assign({ lang: '', hideOnOpen: true, hidden: true, period: 'month', from: '', to: '', account: '', pushEndpoint: '' }, A.load(KEY.prefs, {}));
+  A.prefs = Object.assign({ lang: '', hideOnOpen: true, hidden: true, period: 'month', from: '', to: '', account: '', pushEndpoint: '', lockCards: true }, A.load(KEY.prefs, {}));
   A.savePrefs = () => A.save(KEY.prefs, A.prefs);
 
   const listeners = [];
@@ -154,6 +171,15 @@
   A.ApiError = ApiError;
 
   A.api = async function (action, payload, config, timeout) {
+    try {
+      return await request(action, payload, config, timeout);
+    } catch (e) {
+      if (A.log) A.log('api', action + ': ' + (e.code || e.name) + (e.message && e.message !== e.code ? ', ' + e.message : ''));
+      throw e;
+    }
+  };
+
+  async function request(action, payload, config, timeout) {
     const cfg = config || S.config;
     if (!cfg) throw new ApiError('not_connected');
     const controller = new AbortController();
@@ -178,7 +204,7 @@
     try { json = JSON.parse(text); } catch (e) { throw new ApiError('bad_response'); }
     if (!json || !json.ok) throw new ApiError((json && json.error) || 'server_error', json && json.message);
     return json;
-  };
+  }
 
   /* ---------- Sinkronisasi ---------- */
   const waiting = new Map();
@@ -206,6 +232,10 @@
         const res = await A.api('sync', { ops: batch });
         if (S.config !== config) return;
         const done = new Map((res.results || []).map((r) => [r.opId, r]));
+        batch.forEach((op) => {
+          const r = done.get(op.opId);
+          if (r && !r.ok && A.log) A.log('simpan', op.type + ' ditolak: ' + r.error);
+        });
         S.outbox = S.outbox.filter((op) => !done.has(op.opId));
         const next = normalize(res.data);
         S.outbox.forEach((op) => applyOp(next, op));
@@ -281,6 +311,8 @@
     A.save(KEY.config, null);
     A.save(KEY.data, null);
     A.save(KEY.outbox, null);
+    A.save('arus.topup', null);
+    if (A.assets) A.assets.forget();
     S.emit();
   };
 })();

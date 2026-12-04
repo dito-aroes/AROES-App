@@ -13,6 +13,9 @@
   A.pages = A.pages || {};
 
   /* Pilihan periode, dipakai Beranda dan Grafik. */
+  /* Isian rentang yang belum sah disimpan sementara, belum diterapkan. */
+  let rangeDraft = null;
+
   A.periodBar = function (onChange) {
     const t = A.t;
     const p = A.prefs;
@@ -23,22 +26,22 @@
       if (custom.hidden) return;
       if (!A.isDate(p.from)) p.from = A.startOfMonth(A.today());
       if (!A.isDate(p.to)) p.to = A.today();
-      const make = (key) => {
-        const input = el('input', { type: 'date', value: p[key] });
-        let timer = 0;
+      if (!A.rangeValid(p.from, p.to)) p.to = p.from;
+      let timer = 0;
+      const range = A.ui.rangeInputs(rangeDraft || p, (from, to) => {
+        clearTimeout(timer);
+        if (!A.isDate(from) || !A.isDate(to) || from < '2000-01-01') return;
+        rangeDraft = null;
+        p.from = from;
+        p.to = to;
+        A.savePrefs();
         /* Jeda singkat: saat tanggal diketik, nilai berubah beberapa kali. */
-        input.addEventListener('change', () => {
-          if (!A.isDate(input.value) || input.value < '2000-01-01') return;
-          p[key] = input.value;
-          A.savePrefs();
-          clearTimeout(timer);
-          timer = setTimeout(onChange, 700);
-        });
-        return el('label', null, el('span', null, t('period.' + key)), input);
-      };
-      custom.replaceChildren(make('from'), make('to'));
+        timer = setTimeout(onChange, 700);
+      }, (from, to) => { clearTimeout(timer); rangeDraft = { from: from, to: to }; });
+      const labelled = (key) => el('label', null, el('span', null, t('period.' + key)), range[key]);
+      custom.replaceChildren(labelled('from'), labelled('to'), range.error);
     };
-    const bar = A.ui.segmented(items, p.period, (v) => { p.period = v; A.savePrefs(); renderCustom(); onChange(); });
+    const bar = A.ui.segmented(items, p.period, (v) => { p.period = v; rangeDraft = null; A.savePrefs(); renderCustom(); onChange(); });
     bar.classList.add('period');
     renderCustom();
     return el('div', { class: 'period-block' }, bar, custom);
@@ -158,17 +161,31 @@
     if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - 40);
   }
 
+  /* Kartu utama bisa menampilkan dana uang atau aset. */
+  function cardTabs(card) {
+    const t = A.t;
+    const tabs = A.ui.segmented([{ value: 'dana', label: t('asset.tabFunds') }, { value: 'aset', label: t('asset.tabAssets') }], card,
+      A.assets.showOnHome, t('asset.tabs'));
+    tabs.classList.add('hero-tabs');
+    return tabs;
+  }
+
   function hero(data, info) {
     const t = A.t;
     const accounts = A.accountList(data.settings).filter((a) => a.active && A.isMoneyAccount(a.id));
     const chosen = accounts.find((a) => a.id === A.prefs.account) || null;
     const main = A.mainCurrency();
     const currency = chosen ? chosen.currency : main;
-    const balance = chosen ? A.insights.balanceOf(data.transactions, chosen) : A.insights.totalBalance(data.transactions, accounts, main);
+    /* Kartu kredit atau paylater: yang ditampilkan sisa limit dan tagihannya. */
+    const credit = chosen && A.insights.isCredit(chosen) ? A.insights.credit(data.transactions, chosen) : null;
+    const balance = credit ? (credit.limit === null ? credit.used : credit.remaining)
+      : chosen ? A.insights.balanceOf(data.transactions, chosen) : A.insights.totalBalance(data.transactions, accounts, main);
     const summary = chosen ? A.insights.accountFlow(data.transactions, chosen.id, info.range) : info.current;
-    const unset = chosen ? chosen.opening === null : accounts.every((a) => a.opening === null);
+    const unset = credit ? credit.limit === null : chosen ? chosen.opening === null : accounts.filter(A.insights.holds).every((a) => a.opening === null);
     const estimate = chosen && currency !== main && balance ? A.estimateLine([{ currency: currency, amount: balance }], main, 'cur.approx') : null;
-    const peak = Math.max(summary.income, summary.expense, 1);
+    const spent = A.cents(summary.expense + (summary.transferOut || 0));
+    const paid = A.cents(summary.income + (summary.transferIn || 0));
+    const peak = Math.max(...(credit ? [spent, paid] : [summary.income, summary.expense]), 1);
     const flow = (kind, label, value) => {
       const fill = el('span', { class: 'flow-fill' });
       fill.style.width = (value ? Math.max(3, (value / peak) * 100) : 0) + '%';
@@ -178,17 +195,27 @@
     };
     const plus = summary.net > 0 && !A.privacy.hidden ? '+' : '';
     return el('section', { class: 'hero' },
+      cardTabs('dana'),
       sourceChips(accounts, chosen),
       el('div', { class: 'hero-balance' },
-        el('div', { class: 'hero-label' }, A.eyeLabel(chosen ? t('acc.balanceOf', { name: chosen.name }) : t('acc.total')),
-          A.linkButton(t('acc.detail'), () => A.go('dana'))),
+        el('div', { class: 'hero-label' }, A.eyeLabel(credit ? t(credit.limit === null ? 'credit.billOf' : 'credit.remainingOf', { name: chosen.name })
+          : chosen ? t('acc.balanceOf', { name: chosen.name }) : t('acc.total')),
+          A.linkButton(t('acc.detail'), () => (credit ? A.openAccountSheet(chosen.id) : A.showFunds()))),
         A.bigMoney(balance, currency),
         estimate ? el('p', { class: 'estimate-line' }, estimate) : null,
         chosen ? null : A.otherBalances(A.insights.balances(data.transactions, accounts), main),
+        chosen ? null : A.creditSummary(data, accounts, () => A.showFunds()),
+        chosen ? null : A.assets.summaryRow(),
+        credit ? A.creditMeter(credit, currency) : null,
         chosen && chosen.number ? A.ui.numberLine(chosen) : null,
-        unset ? el('button', { type: 'button', class: 'hero-hint', onclick: () => (chosen ? A.openAccountSheet(chosen.id) : A.go('dana')) },
-          el('span', null, chosen ? t('acc.openingOne') : t('acc.openingAll')), el('strong', null, t('acc.setBalance'))) : null),
-      el('div', { class: 'hero-period' },
+        unset ? el('button', { type: 'button', class: 'hero-hint', onclick: () => (chosen ? A.openAccountSheet(chosen.id) : A.showFunds()) },
+          el('span', null, t(credit ? 'credit.noLimit' : chosen ? 'acc.openingOne' : 'acc.openingAll')), el('strong', null, t(credit ? 'credit.setLimit' : 'acc.setBalance'))) : null),
+      credit ? el('div', { class: 'hero-period' },
+        el('div', { class: 'hero-net' }, el('p', null, el('span', null, t('credit.activity')), el('small', null, A.rangeLabel(info.range)))),
+        flow('expense', t('credit.spend'), spent),
+        flow('income', t('credit.pay'), paid),
+        summary.fees ? el('p', { class: 'fee-note' }, t('home.feeNote', { amount: A.money(summary.fees, currency) })) : null)
+      : el('div', { class: 'hero-period' },
         el('div', { class: 'hero-net' },
           el('p', null, el('span', null, t('home.net')), el('small', null, A.rangeLabel(info.range))),
           el('strong', { class: summary.net < 0 && !A.privacy.hidden ? 'negative' : null }, plus + A.money(summary.net, currency))),
@@ -245,6 +272,7 @@
     if (current.largest) row(t('insight.largest'), money(current.largest.amount), (current.largest.merchant || current.largest.note || A.categoryInfo(current.largest.category, 'pengeluaran', settings).name) + ', ' + A.fmtDate(current.largest.date, { day: 'numeric', month: 'short' }));
     if (info.projection) row(t('insight.projection'), money(info.projection));
     return A.section(t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : ''), null,
+      A.profile.wish(),
       current.expense ? el('dl', { class: 'insights' }, rows) : el('p', { class: 'muted' }, t('insight.empty')));
   }
 
@@ -258,27 +286,39 @@
       const own = A.insights.inCurrency(data.transactions, main);
       const info = A.insights.insights(own, state.period, today, state.custom);
       const reviewCount = data.transactions.filter((x) => x.review).length;
+      const top = [A.profile.greeting()];
+      /* Tampilan aset: periode dan ringkasan uang tidak berlaku, jadi kartu di
+         bawahnya diganti dengan daftar aset dan pantauan harga. */
+      if (A.prefs.homeCard === 'aset') {
+        const assetSide = A.assets.homeSections();
+        if (A.profile.todayIsBirthday()) assetSide.unshift(A.section(t('home.insights'), null, A.profile.wish()));
+        root.replaceChildren(...top.concat(A.columns([A.assets.homeHero(cardTabs('aset')), reminderSection()], assetSide)));
+        restoreSourceScroll(root);
+        return;
+      }
       const parts = [A.periodBar(() => A.refresh()), hero(data, info)];
+      const side = [];
 
       if (reviewCount) {
         parts.push(el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ type: 'review' }) },
           el('span', null, t('home.review', { n: reviewCount })), el('strong', null, t('home.reviewAction'))));
       }
-      parts.push(reminderSection());
+      parts.push(A.cards.draftNotice(), A.cards.section(), reminderSection());
 
       if (!data.transactions.length) {
-        parts.push(A.ui.empty('wallet', t('home.emptyTitle'), t('home.emptyText')));
+        if (A.profile.todayIsBirthday()) side.push(A.section(t('home.insights'), null, A.profile.wish()));
+        side.push(A.ui.empty('wallet', t('home.emptyTitle'), t('home.emptyText')));
       } else {
-        parts.push(insightSection(info, state.period, main));
+        side.push(insightSection(info, state.period, main));
         const categories = info.current.categories.slice(0, 4);
         if (categories.length) {
-          parts.push(A.section(t('home.topCategories'), A.linkButton(t('home.seeCharts'), () => A.go('grafik')),
+          side.push(A.section(t('home.topCategories'), A.linkButton(t('home.seeCharts'), () => A.go('grafik')),
             A.charts.categoryBars(categories, data.settings, main, (id) => A.showHistory({ category: id, currency: A.isMultiCurrency() ? main : '', from: info.range.start, to: info.range.end }))));
         }
-        parts.push(A.section(t('home.recent'), A.linkButton(t('common.seeAll'), () => A.showHistory({})),
+        side.push(A.section(t('home.recent'), A.linkButton(t('common.seeAll'), () => A.showHistory({})),
           el('ul', { class: 'list' }, A.insights.sortRecent(data.transactions).slice(0, 5).map((x) => A.txRow(x, true)))));
       }
-      root.replaceChildren(...parts.filter(Boolean));
+      root.replaceChildren(...top.concat(A.columns(parts, side)));
       restoreSourceScroll(root);
     }
   };

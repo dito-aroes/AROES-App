@@ -170,12 +170,42 @@
   I.balanceOf = (transactions, account) => A.cents(transactions.reduce(
     (total, t) => (I.afterOpening(t, account) ? total + I.accountEffect(t, account.id) : total), account.opening || 0));
 
+  /* Kartu kredit dan paylater: yang tercatat di sana utang, bukan uangmu,
+     jadi tidak ikut total saldo. */
+  I.isCredit = (a) => !!a && a.kind === 'kartu';
+  I.holds = (a) => A.isMoneyAccount(a.id) && !I.isCredit(a);
+
   I.totalBalance = (transactions, accounts, code) => A.cents(A.sum(
-    accounts.filter((a) => A.isMoneyAccount(a.id) && A.currencyOf(a) === (code || A.BASE)), (a) => I.balanceOf(transactions, a)));
+    accounts.filter((a) => I.holds(a) && A.currencyOf(a) === (code || A.BASE)), (a) => I.balanceOf(transactions, a)));
   /* Total per mata uang: [{ currency, balance }], urut seperti daftar mata uang. */
   I.balances = (transactions, accounts) => {
-    const codes = new Set(accounts.filter((a) => A.isMoneyAccount(a.id)).map(A.currencyOf));
+    const codes = new Set(accounts.filter(I.holds).map(A.currencyOf));
     return A.CODES.filter((c) => codes.has(c)).map((c) => ({ currency: c, balance: I.totalBalance(transactions, accounts, c) }));
+  };
+
+  /* Limit satu kartu: saldo minusnya adalah limit yang terpakai. */
+  I.credit = function (transactions, account) {
+    const balance = I.balanceOf(transactions, account);
+    const used = A.cents(Math.max(0, -balance));
+    const limit = typeof account.limit === 'number' ? account.limit : null;
+    return {
+      limit: limit, used: used, extra: A.cents(Math.max(0, balance)),
+      remaining: limit === null ? null : A.cents(Math.max(0, limit - used)),
+      over: limit === null ? 0 : A.cents(Math.max(0, used - limit)),
+      ratio: limit === null ? 0 : limit > 0 ? Math.min(1, used / limit) : used ? 1 : 0
+    };
+  };
+  /* Tagihan semua kartu per mata uang; "remaining" hanya dari kartu berlimit. */
+  I.credits = function (transactions, accounts) {
+    const cards = accounts.filter(I.isCredit);
+    return A.CODES.filter((c) => cards.some((a) => A.currencyOf(a) === c)).map((c) => {
+      const own = cards.filter((a) => A.currencyOf(a) === c).map((a) => I.credit(transactions, a));
+      const limited = own.filter((x) => x.limit !== null);
+      return {
+        currency: c, count: own.length, used: A.cents(A.sum(own, (x) => x.used)),
+        remaining: limited.length ? A.cents(A.sum(limited, (x) => x.remaining)) : null
+      };
+    });
   };
 
   /* Talangan teman mengikuti mata uang tiap catatan. Saldo yang pernah diisi

@@ -12,11 +12,14 @@
   const stack = [];
 
   /* ---------- Logo ---------- */
-  /* Bilah atas memakai tanda dan tulisan; layar sambungan dan layar kunci juga tagline. */
+  /* Bilah atas memakai tanda dan tulisan; layar sambungan dan layar kunci juga tagline.
+     Tema terang memakai varian logo berwarna navy; CSS memilih yang tampil. */
   A.brand = function (large) {
     return el('div', { class: large ? 'brand brand-large' : 'brand' },
-      el('img', { class: 'brand-mark', src: 'logo-tanda.svg', alt: '' }),
-      el('img', { class: 'brand-word', src: 'logo-tulisan.svg', alt: 'AROES' }),
+      el('img', { class: 'brand-mark on-dark', src: 'logo-tanda.svg', alt: '' }),
+      el('img', { class: 'brand-mark on-light', src: 'logo-tanda-terang.svg', alt: '' }),
+      el('img', { class: 'brand-word on-dark', src: 'logo-tulisan.svg', alt: 'AROES' }),
+      el('img', { class: 'brand-word on-light', src: 'logo-tulisan-terang.svg', alt: 'AROES' }),
       large ? el('p', { class: 'tagline', lang: 'en' }, 'Keep Life in Flow') : null);
   };
 
@@ -30,7 +33,7 @@
       node.className = 'toast toast-' + type;
       node.setAttribute('role', type === 'error' ? 'alert' : 'status');
       const mark = type === 'loading' ? el('span', { class: 'spinner', 'aria-hidden': 'true' })
-        : A.icon(type === 'success' ? 'check' : type === 'error' ? 'close' : 'bell');
+        : A.icon(type === 'success' ? 'check' : type === 'error' ? 'close' : 'info');
       node.replaceChildren(mark, el('span', null, text));
       clearTimeout(timer);
       if (type !== 'loading') timer = setTimeout(dismiss, ms || (type === 'error' ? 6000 : 2800));
@@ -191,14 +194,16 @@
     box.remove();
     return ok;
   }
-  UI.copy = async function (text, message) {
-    let ok = false;
+  UI.copyText = async function (text) {
     try {
       await navigator.clipboard.writeText(text);
-      ok = true;
+      return true;
     } catch (e) {
-      ok = copyFallback(text);
+      return copyFallback(text);
     }
+  };
+  UI.copy = async function (text, message) {
+    const ok = await UI.copyText(text);
     UI.toast(ok ? message : A.t('acc.copyFailed'), ok ? 'success' : 'error');
     return ok;
   };
@@ -228,10 +233,53 @@
     }, A.icon(hidden ? 'eyeOff' : 'eye'));
   };
 
-  UI.field = function (label, control, hint) {
+  /* Rentang "Dari" sampai "Sampai": "Sampai" tidak boleh sebelum "Dari".
+     onValid hanya dipanggil untuk pasangan yang sah. */
+  A.rangeValid = (from, to) => !from || !to || to >= from;
+  UI.rangeInputs = function (value, onValid, onInvalid) {
+    const make = (key) => el('input', { type: 'date', class: 'range-' + key, value: value[key] || '', max: '2100-12-31' });
+    const from = make('from');
+    const to = make('to');
+    const error = el('p', { class: 'form-error range-error', role: 'alert' });
+    function check() {
+      /* Pemilih tanggal ikut meredupkan hari yang tidak boleh; tidak semua HP
+         mematuhinya, jadi isinya tetap diperiksa di sini. */
+      if (from.value) to.setAttribute('min', from.value);
+      else to.removeAttribute('min');
+      const ok = A.rangeValid(from.value, to.value);
+      error.textContent = ok ? '' : A.t('period.order');
+      error.hidden = ok;
+      to.classList.toggle('invalid', !ok);
+      to.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      return ok;
+    }
+    [from, to].forEach((input) => input.addEventListener('change', () => {
+      if (check()) onValid(from.value, to.value);
+      else if (onInvalid) onInvalid(from.value, to.value);
+    }));
+    check();
+    return { from: from, to: to, error: error };
+  };
+
+  /* Satu tanda yang sama untuk semua isian yang boleh dikosongkan. */
+  /* ---------- Layar lebar (laptop) ---------- */
+  const WIDE = window.matchMedia ? window.matchMedia('(min-width: 900px) and (min-height: 520px)') : null;
+  A.isWide = () => !!(WIDE && WIDE.matches);
+  A.onWideChange = (fn) => { if (WIDE && WIDE.addEventListener) WIDE.addEventListener('change', fn); };
+  /* Dua kolom di layar lebar. Di HP isinya tetap satu kolom seperti biasa. */
+  A.columns = (left, right, className) => {
+    const a = left.flat().filter(Boolean);
+    const b = right.flat().filter(Boolean);
+    if (!A.isWide() || !a.length || !b.length) return a.concat(b);
+    return [el('div', { class: 'cols' + (className ? ' ' + className : '') }, el('div', { class: 'col' }, a), el('div', { class: 'col' }, b))];
+  };
+
+  UI.optTag = () => el('small', { class: 'opt' }, ' (' + A.t('common.optional') + ')');
+
+  UI.field = function (label, control, hint, optional) {
     const id = control.id || 'f' + Math.random().toString(36).slice(2, 8);
     control.id = id;
-    return el('div', { class: 'field' }, el('label', { for: id }, label), control, hint ? el('p', { class: 'field-hint' }, hint) : null);
+    return el('div', { class: 'field' }, el('label', { for: id }, label, optional ? UI.optTag() : null), control, hint ? el('p', { class: 'field-hint' }, hint) : null);
   };
 
   UI.empty = function (iconName, title, text, action) {

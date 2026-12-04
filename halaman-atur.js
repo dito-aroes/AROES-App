@@ -184,7 +184,7 @@
     sheet = A.ui.sheet({
       title: t('cur.rateTitle', { code: code }), className: 'sheet-form',
       body: [
-        A.ui.field(t('cur.rateLabel', { code: code }), input, auto ? t('cur.autoNow', { rate: rateText(code, auto) }) : t('cur.noRate')),
+        A.ui.field(t('cur.rateLabel', { code: code }), input, auto ? t('cur.autoNow', { rate: rateText(code, auto) }) : t('cur.noRate'), !!auto),
         preview, error,
         manual ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => apply(0) }, A.icon('sync'), t('cur.useAuto')) : null
       ],
@@ -294,7 +294,7 @@
     }, 'btn-primary btn-block');
     A.ui.sheet({
       title: t('set.parser'), className: 'sheet-form',
-      body: [el('p', { class: 'field-hint' }, t('set.parserHint')), A.ui.field(t('set.parserApp'), app), A.ui.field(t('set.parserTitle'), title), A.ui.field(t('set.parserBody'), body), result],
+      body: [el('p', { class: 'field-hint' }, t('set.parserHint')), A.ui.field(t('set.parserApp'), app), A.ui.field(t('set.parserTitle'), title, null, true), A.ui.field(t('set.parserBody'), body), result],
       footer: run
     });
   }
@@ -330,7 +330,7 @@
         el('p', { class: 'row-hint' }, t('lock.offText')),
         button(t('lock.make'), L.create, 'btn-primary btn-block', 'lock')));
     }
-    /* Permintaan Face ID harus dipanggil langsung dari ketukan (aturan Safari). */
+    /* Permintaan biometrik harus dipanggil langsung dari ketukan (aturan Safari). */
     const flip = (next) => {
       if (!next) {
         L.disableFace();
@@ -344,13 +344,14 @@
       el('div', { class: 'row-block stack' },
         el('p', { class: 'row-hint' }, t('lock.onText')),
         button(t('lock.change'), L.change, 'btn-secondary btn-block', 'lock')),
-      L.supported() || L.hasFace()
-        ? A.ui.toggle(L.t('lock.toggle'), L.t('lock.toggleHint'), L.hasFace(), flip)
-        : el('p', { class: 'row-block row-hint' }, L.t('lock.unsupported')),
+      A.device.isDesktop() ? el('p', { class: 'row-block row-hint' }, L.t('lock.desktop'))
+        : L.supported() || L.hasFace() ? A.ui.toggle(L.t('lock.toggle'), L.t('lock.toggleHint'), L.hasFace(), flip)
+          : el('p', { class: 'row-block row-hint' }, L.t('lock.unsupported')),
+      A.ui.toggle(L.t('lock.cards'), L.t('lock.cardsHint'), A.prefs.lockCards !== false, (v) => { A.prefs.lockCards = v; A.savePrefs(); }),
       block(t('lock.grace'), t('lock.graceHint'),
         A.ui.segmented(L.GRACE.map((s) => ({ value: String(s), label: t('lock.grace.' + s) })), String(L.grace()), (v) => L.setGrace(Number(v)), t('lock.grace'))),
       el('div', { class: 'row-block stack' },
-        el('p', { class: 'row-hint' }, L.t('lock.note')),
+        el('p', { class: 'row-hint' }, L.t(A.device.isDesktop() ? 'lock.noteDesktop' : 'lock.note')),
         button(t('lock.turnOff'), L.turnOff, 'btn-link-danger')));
   }
 
@@ -362,7 +363,14 @@
       const sheetUrl = /^https:\/\/docs\.google\.com\//.test(S.data.sheetUrl || '') ? S.data.sheetUrl : '';
 
       root.replaceChildren(
-        el('div', { class: 'page-head' }, el('h1', null, t('set.title'))),
+        A.pageHead(t('set.title')),
+        ...A.columns([
+        group(t('hi.profile'), el('div', { class: 'row-block stack' },
+          A.profile.get().name || A.profile.get().birthdate
+            ? el('p', { class: 'row-title profile-line' }, [A.profile.get().name, A.profile.get().birthdate ? A.fmtDate(A.profile.get().birthdate) : ''].filter(Boolean).join(', '))
+            : null,
+          el('p', { class: 'row-hint' }, t('hi.groupHint')),
+          button(t('hi.open'), A.profile.open, 'btn-secondary btn-block', 'people'))),
         group(t('set.language'), el('div', { class: 'row-block' },
           A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),
         group(t('set.theme'), block(null, t('set.themeHint'),
@@ -383,15 +391,21 @@
           block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
           ownKeywords(settings),
           el('div', { class: 'row-block stack' }, button(t('set.log'), openLog, 'btn-secondary btn-block', 'navList'), button(t('set.parser'), openParserTest, 'btn-secondary btn-block', 'search'))),
-        group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings))),
+        group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings)))
+        ], [
         ...notifications(settings),
+        group(t('cal.title'), A.calendar.panel().node),
         group(t('set.data'), el('div', { class: 'row-block stack' },
           button(t('set.export'), () => A.excel.export(), 'btn-primary btn-block', 'download'),
           button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
           sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
           button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
+        group(t('contact.title'), el('div', { class: 'row-block stack' },
+          el('p', { class: 'row-hint' }, t('contact.groupHint')),
+          button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),
         el('p', { class: 'footnote' }, t('set.install')),
-        el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote' }, t('set.version', { v: A.VERSION }))));
+        el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote version-tap', onclick: A.help.versionTap }, t('set.version', { v: A.VERSION })))
+        ]));
     }
   };
 })();

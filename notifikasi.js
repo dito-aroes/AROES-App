@@ -27,7 +27,19 @@
     return a.length === b.length && a.every((v, i) => v === b[i]);
   }
 
-  const register = (subscription) => A.api('pushSubscribe', { endpoint: subscription.endpoint, keys: subscription.toJSON().keys });
+  /* Naikkan bila isi pendaftaran berubah, supaya perangkat mendaftar ulang. */
+  const FORMAT = 2;
+  /* iOS 18.4 ke atas membuka halaman tujuan sendiri (Declarative Web Push);
+     server perlu tahu alamat aplikasi ini untuk menyusun tujuannya. */
+  const declarative = () => 'pushManager' in window || A.device.type === 'iphone' || A.device.type === 'ipad';
+  const register = async (subscription) => {
+    const res = await A.api('pushSubscribe', {
+      endpoint: subscription.endpoint, keys: subscription.toJSON().keys,
+      app: declarative() ? new URL('./', location.href).href : ''
+    });
+    A.prefs.pushFormat = FORMAT;
+    return res;
+  };
 
   N.init = async function (registration) {
     N.registration = registration;
@@ -37,6 +49,7 @@
       await N.refresh();
     } catch (e) {
       console.warn(e);
+      A.log('push', 'gagal menyiapkan: ' + (e.message || e));
     }
     A.store.emit();
   };
@@ -54,7 +67,9 @@
       return;
     }
     if (Notification.permission !== 'granted') return;
-    if (A.prefs.pushEndpoint === N.subscription.endpoint && S.data.push.devices > 0) return;
+    if (A.prefs.pushEndpoint === N.subscription.endpoint && A.prefs.pushFormat === FORMAT && S.data.push.devices > 0) return;
+    /* Server lama belum mengenal format baru: coba lagi setelah diperbarui. */
+    if (A.serverTooOld(S.data.version)) return;
     try {
       const res = await register(N.subscription);
       A.prefs.pushEndpoint = N.subscription.endpoint;
@@ -71,6 +86,7 @@
     const key = A.store.data.push.publicKey;
     if (!key) throw new A.ApiError('push_need_sync');
     const permission = await Notification.requestPermission();
+    A.log('push', 'izin notifikasi: ' + permission);
     if (permission !== 'granted') throw new A.ApiError('push_denied');
     const subscription = await N.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
     const res = await register(subscription);
@@ -115,6 +131,25 @@
       await cache.put(new URL('snapshot.json', location.href).href, new Response(JSON.stringify(snapshot), { headers: { 'Content-Type': 'application/json' } }));
     } catch (e) {
       console.warn(e);
+    }
+  };
+
+  /* Tujuan notifikasi yang diketuk, dititipkan service worker. Dipakai bila
+     pesannya tidak sampai, misalnya aplikasi baru dibangunkan. */
+  N.takePending = async function () {
+    if (!('caches' in window)) return '';
+    try {
+      const cache = await caches.open(DATA_CACHE);
+      const key = new URL('pending-open.json', location.href).href;
+      const hit = await cache.match(key);
+      if (!hit) return '';
+      await cache.delete(key);
+      const data = await hit.json();
+      const fresh = data && Date.now() - data.at < 120000;
+      return fresh ? String(data.url).split('#')[1] || '' : '';
+    } catch (e) {
+      console.warn(e);
+      return '';
     }
   };
 

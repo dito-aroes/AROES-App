@@ -1,8 +1,8 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : lampiran.js
- * Fungsi : Bukti per transaksi (foto atau PDF, opsional): memperkecil
- *          foto, antrean unggah yang aman saat offline, lihat, bagikan,
+ * Fungsi : Lampiran transaksi dan pengingat (foto atau PDF, opsional):
+ *          memperkecil foto, antrean unggah yang aman saat offline, lihat, bagikan,
  *          dan hapus.
  * Privasi: file disimpan di folder pribadi Google Drive-mu. Di HP, file
  *          hanya menunggu sampai terkirim, lalu dibuang.
@@ -56,17 +56,26 @@
     }
   });
 
-  L.saved = (txId) => {
-    const tx = S.data.transactions.find((t) => t.id === txId);
-    return (tx && tx.attachments) || [];
-  };
-  L.pending = (txId) => queue.filter((q) => q.txId === txId);
-  L.countFor = (tx) => ((tx.attachments && tx.attachments.length) || 0) + L.pending(tx.id).length;
+  /* Pemilik lampiran: transaksi ('tx', bawaan) atau pengingat ('rem'). */
+  const rows = (kind) => (kind === 'rem' ? S.data.reminders : S.data.transactions);
+  const find = (id, kind) => rows(kind).find((x) => x.id === id);
+  const unsent = (id, kind) => S.outbox.some((op) => {
+    const item = kind === 'rem' ? op.reminder : op.tx;
+    return !!item && item.id === id;
+  });
+  const target = (id, kind) => (kind === 'rem' ? { txId: id, kind: 'rem' } : { txId: id });
 
-  function setSaved(txId, list) {
-    const tx = S.data.transactions.find((t) => t.id === txId);
-    if (!tx) return;
-    tx.attachments = list || [];
+  L.saved = (id, kind) => {
+    const row = find(id, kind);
+    return (row && row.attachments) || [];
+  };
+  L.pending = (id, kind) => queue.filter((q) => q.txId === id && (q.kind || 'tx') === (kind || 'tx'));
+  L.countFor = (row, kind) => ((row.attachments && row.attachments.length) || 0) + L.pending(row.id, kind).length;
+
+  function setSaved(id, kind, list) {
+    const row = find(id, kind);
+    if (!row) return;
+    row.attachments = list || [];
     S.persist();
     S.emit();
   }
@@ -84,8 +93,8 @@
     changed();
   };
 
-  L.queue = async function (txId, item) {
-    const entry = { ref: item.ref, txId: txId, name: item.name, mime: item.mime, data: item.data, error: '' };
+  L.queue = async function (ownerId, item, kind) {
+    const entry = { ref: item.ref, txId: ownerId, kind: kind || 'tx', name: item.name, mime: item.mime, data: item.data, error: '' };
     queue.push(entry);
     changed();
     await ready;
@@ -96,7 +105,7 @@
   let busy = false;
   let again = false;
 
-  /* Mengirim lampiran satu per satu, sesudah transaksinya ada di server. */
+  /* Mengirim lampiran satu per satu, sesudah pemiliknya ada di server. */
   L.flush = async function () {
     if (busy) {
       again = true;
@@ -110,16 +119,16 @@
         for (const item of queue.slice()) {
           const config = S.config;
           if (!config) return;
-          if (S.outbox.some((op) => op.tx && op.tx.id === item.txId)) continue;
-          if (!S.data.transactions.some((t) => t.id === item.txId)) {
+          if (unsent(item.txId, item.kind)) continue;
+          if (!find(item.txId, item.kind)) {
             if (S.status === 'ok') await drop(item.ref);
             continue;
           }
           try {
-            const res = await A.api('attAdd', { txId: item.txId, ref: item.ref, name: item.name, mime: item.mime, data: item.data }, config, 120000);
+            const res = await A.api('attAdd', Object.assign(target(item.txId, item.kind), { ref: item.ref, name: item.name, mime: item.mime, data: item.data }), config, 120000);
             if (S.config !== config) return;
             queue = queue.filter((q) => q.ref !== item.ref);
-            setSaved(item.txId, res.attachments);
+            setSaved(item.txId, item.kind, res.attachments);
             await drop(item.ref);
           } catch (err) {
             if (['offline', 'network', 'unauthorized'].includes(err.code)) return;
@@ -222,11 +231,16 @@
   /* ---------- Tombol klip dan daftar lampiran di formulir ---------- */
   L.control = function (options) {
     const txId = options.txId;
+    const kind = options.kind || 'tx';
     const staged = options.staged;
     const input = el('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
-    const button = el('button', { type: 'button', class: 'att-add', 'aria-label': A.t('att.add'), title: A.t('att.add'), onclick: () => input.click() }, A.icon('clip'));
+    const text = options.text;
+    const caption = options.caption;
+    const label = A.t('att.add') + (caption ? ' (' + caption + ')' : '');
+    const button = el('button', { type: 'button', class: 'att-add' + (text ? ' wide' : caption ? ' captioned' : ''), 'aria-label': text ? null : label, title: A.t('att.add'), onclick: () => input.click() },
+      A.icon('clip'), text ? el('span', null, text) : null, caption ? el('small', { 'aria-hidden': 'true' }, caption) : null);
     const list = el('div', { class: 'att-list' });
-    const entries = () => (txId ? L.saved(txId).concat(L.pending(txId)) : staged);
+    const entries = () => (txId ? L.saved(txId, kind).concat(L.pending(txId, kind)) : staged);
 
     function render() {
       const items = entries();
@@ -236,7 +250,7 @@
         onclick: () => L.view(entry, txId, () => {
           if (!txId) staged.splice(staged.indexOf(entry), 1);
           render();
-        })
+        }, kind)
       },
       A.icon(entry.mime === 'application/pdf' ? 'file' : 'camera'),
       el('span', { class: 'att-name' }, entry.name),
@@ -254,7 +268,7 @@
         try {
           const item = await L.prepare(file);
           if (txId) {
-            await L.queue(txId, item);
+            await L.queue(txId, item, kind);
             A.ui.toast(A.t('att.added'), 'success');
           } else {
             staged.push(item);
@@ -297,7 +311,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
-  L.view = function (entry, txId, onRemoved) {
+  L.view = function (entry, txId, onRemoved, kind) {
     const t = A.t;
     const box = el('div', { class: 'att-box' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }), el('p', { class: 'muted' }, t('att.loading')));
     const share = el('button', { type: 'button', class: 'btn btn-secondary btn-block', hidden: true }, A.icon('download'), t('att.share'));
@@ -315,8 +329,8 @@
       if (!yes) return;
       try {
         if (entry.id) {
-          const res = await A.api('attDelete', { txId: txId, fileId: entry.id });
-          setSaved(txId, res.attachments);
+          const res = await A.api('attDelete', Object.assign(target(txId, kind), { fileId: entry.id }));
+          setSaved(txId, kind, res.attachments);
         } else if (txId) {
           await drop(entry.ref);
         }
@@ -335,7 +349,7 @@
     });
     if (entry.data) show(entry.data, entry.mime);
     else {
-      A.api('attGet', { txId: txId, fileId: entry.id }, null, 90000)
+      A.api('attGet', Object.assign(target(txId, kind), { fileId: entry.id }), null, 90000)
         .then((res) => show(res.data, res.mime))
         .catch((err) => box.replaceChildren(el('p', { class: 'form-error' }, A.errorText(err.code))));
     }

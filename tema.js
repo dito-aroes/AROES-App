@@ -26,6 +26,8 @@
     document.documentElement.dataset.theme = mode;
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.setAttribute('content', mode);
+    const bar = document.querySelector('meta[name="theme-color"]');
+    if (bar) bar.setAttribute('content', mode === 'light' ? '#eef2f9' : '#0a1121');
   }
 
   A.theme = {

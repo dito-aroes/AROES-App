@@ -132,9 +132,9 @@
   };
 
   /* Isian nominal dengan tombol mata uang di depannya. */
-  A.moneyField = function (labelText, input, currency, hint) {
+  A.moneyField = function (labelText, input, currency, hint, optional) {
     input.id = input.id || 'f' + Math.random().toString(36).slice(2, 8);
-    return el('div', { class: 'field' }, el('label', { for: input.id }, labelText),
+    return el('div', { class: 'field' }, el('label', { for: input.id }, labelText, optional ? A.ui.optTag() : null),
       el('div', { class: 'money-input' }, currency, input), hint ? hint : null);
   };
 })();

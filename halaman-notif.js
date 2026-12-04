@@ -1,0 +1,98 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : halaman-notif.js
+ * Fungsi : Daftar notifikasi: transaksi yang tercatat otomatis dan
+ *          pengingat, dengan tanda mana yang belum dibaca.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const el = A.el;
+  const N = (A.inbox = {});
+  A.pages = A.pages || {};
+  let filter = 'unread';
+
+  N.list = () => A.store.data.inbox || [];
+  N.unread = () => N.list().filter((x) => !x.read);
+
+  const read = (ids) => (ids.length ? A.store.enqueue({ type: 'inboxRead', ids: ids }) : null);
+  /* Membuka catatannya dari mana pun berarti notifikasinya sudah dilihat. */
+  N.readRef = (kind, ref) => read(N.unread().filter((x) => x.kind === kind && x.ref === ref).map((x) => x.id));
+  N.readAll = () => (N.unread().length ? A.store.enqueue({ type: 'inboxRead', all: true }) : null);
+
+  N.when = function (stamp, today) {
+    const at = new Date(stamp);
+    if (isNaN(at.getTime())) return '';
+    const two = (n) => ('0' + n).slice(-2);
+    const date = A.today(at);
+    const now = today || A.today();
+    const clock = A.fmtTime(two(at.getHours()) + ':' + two(at.getMinutes()));
+    if (date === now) return A.t('inbox.today', { time: clock });
+    if (date === A.addDays(now, -1)) return A.t('inbox.yesterday', { time: clock });
+    return A.fmtDate(date, { day: 'numeric', month: 'short', year: date.slice(0, 4) === now.slice(0, 4) ? undefined : 'numeric' }) + ', ' + clock;
+  };
+
+  /* Isi baris disusun di HP dari catatannya, jadi nominal ikut disensor. */
+  N.describe = function (entry) {
+    const t = A.t;
+    const data = A.store.data;
+    if (entry.kind === 'tx') {
+      const x = data.transactions.find((i) => i.id === entry.ref);
+      if (!x) return { icon: 'receipt', title: t('inbox.gone'), lines: [], record: null };
+      const details = [x.merchant || x.note || A.categoryInfo(x.category, x.type, data.settings).name, A.accountRoute(x, data.settings)];
+      return {
+        icon: x.type === 'pemasukan' ? 'inbox' : x.type === 'pindah' ? 'swap' : 'send',
+        title: t('inbox.tx.' + x.type, { amount: A.money(A.cents(x.amount), A.currencyOf(x)) }),
+        lines: [details.filter(Boolean).join(', ')], flag: x.review ? t('tx.needsReview') : '', record: x
+      };
+    }
+    const r = data.reminders.find((i) => i.id === entry.ref);
+    if (!r) return { icon: 'navReminder', title: t('inbox.gone'), lines: [], record: null };
+    const due = A.fmtDate(entry.due, { day: 'numeric', month: 'short' });
+    const text = entry.detail === 'lewat' ? t('inbox.overdue', { date: due })
+      : entry.detail === '0' ? t('inbox.dueDay', { date: due }) : t('inbox.before', { n: entry.detail, date: due });
+    return { icon: 'navReminder', title: r.title, lines: [text], record: r };
+  };
+
+  N.open = function (entry) {
+    const found = N.describe(entry);
+    if (!entry.read) read([entry.id]);
+    if (!found.record) return A.ui.toast(A.t(entry.kind === 'tx' ? 'open.txGone' : 'open.remGone'), 'info');
+    if (entry.kind === 'tx') A.openTxForm({ tx: found.record });
+    else A.openReminderForm({ reminder: found.record });
+  };
+
+  function row(entry) {
+    const d = N.describe(entry);
+    return el('li', null, el('button', {
+      type: 'button', class: 'notif-row' + (entry.read ? '' : ' unread'), dataset: { id: entry.id, kind: entry.kind }, onclick: () => N.open(entry)
+    },
+    el('span', { class: 'tx-icon' }, A.icon(d.icon)),
+    el('span', { class: 'tx-main' },
+      el('span', { class: 'notif-title' }, d.title),
+      d.lines.map((line) => el('span', { class: 'notif-line' }, line)),
+      el('span', { class: 'notif-when' }, N.when(entry.at), d.flag ? el('em', { class: 'badge warn' }, d.flag) : null)),
+    entry.read ? null : el('span', { class: 'notif-dot', role: 'img', 'aria-label': A.t('inbox.unreadOne') })));
+  }
+
+  A.pages.notif = {
+    render: function (root) {
+      const t = A.t;
+      const all = N.list();
+      const unread = N.unread();
+      const shown = filter === 'unread' ? unread : all;
+      const tabs = A.ui.segmented([
+        { value: 'unread', label: t('inbox.unread') + (unread.length ? ' (' + unread.length + ')' : '') },
+        { value: 'all', label: t('inbox.all') }
+      ], filter, (v) => { filter = v; A.refresh(); }, t('inbox.title'));
+      root.replaceChildren(...[
+        A.pageHead(t('inbox.title'), A.eyeButton()),
+        tabs,
+        unread.length ? el('button', { type: 'button', class: 'text-btn notif-all', onclick: () => { N.readAll(); A.refresh(); } }, t('inbox.readAll')) : null,
+        shown.length ? el('ul', { class: 'list notifs' }, shown.map(row))
+          : A.ui.empty('bell', t(filter === 'unread' ? 'inbox.noneUnread' : 'inbox.none'), t('inbox.noneText')),
+        el('p', { class: 'footnote' }, t('inbox.note'))
+      ].filter(Boolean));
+    }
+  };
+})();

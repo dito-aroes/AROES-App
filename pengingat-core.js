@@ -84,6 +84,41 @@
   };
 
   /* Yang sedang ditunda (On Hold) tidak dimajukan: tanggal barunya ditagih. */
+  /* Tanggal kejadian satu pengingat di antara dua tanggal. Yang berulang
+     diperkirakan ke depan; yang ditunda atau sudah ditutup hanya satu. */
+  R.occurrences = function (r, from, to) {
+    if (!isDate(r.dueDate)) return [];
+    const out = r.dueDate >= from && r.dueDate <= to ? [{ date: r.dueDate, projected: false }] : [];
+    if (!R.isOpen(r) || r.status === 'tunda' || !(r.repeatEvery > 0)) return out;
+    const anchor = R.anchorOf(r);
+    let after = R.addInterval(r.dueDate, 1, 'hari');
+    if (after < from) after = from;
+    for (let i = 0; i < 62 && after <= to; i++) {
+      const next = R.nextFrom(anchor, r.repeatEvery, r.repeatUnit, after);
+      if (next > to) break;
+      out.push({ date: next, projected: true });
+      after = R.addInterval(next, 1, 'hari');
+    }
+    return out;
+  };
+
+  /* ---------- Kelompok tagihan rutin ---------- */
+  R.ROUTINES = ['d1', 'w1', 'w2', 'm1', 'm3', 'm6', 'y1', 'other'];
+  const spanOf = (r) => (r.repeatUnit === 'hari' ? { days: r.repeatEvery } : r.repeatUnit === 'minggu' ? { days: r.repeatEvery * 7 }
+    : { months: r.repeatEvery * (r.repeatUnit === 'tahun' ? 12 : 1) });
+  R.routineOf = function (r) {
+    if (!(r.repeatEvery > 0)) return '';
+    const span = spanOf(r);
+    if (span.days) return { 1: 'd1', 7: 'w1', 14: 'w2' }[span.days] || 'other';
+    return { 1: 'm1', 3: 'm3', 6: 'm6', 12: 'y1' }[span.months] || 'other';
+  };
+  /* Perkiraan biaya disetarakan per bulan. */
+  R.perMonth = function (r) {
+    if (!(r.repeatEvery > 0) || !(r.estCost > 0)) return 0;
+    const span = spanOf(r);
+    return Math.round((span.days ? (r.estCost * (365.25 / 12)) / span.days : r.estCost / span.months) * 100) / 100;
+  };
+
   R.isFixed = (r) => !!(r.autoNext && r.repeatEvery > 0 && R.isOpen(r) && r.status !== 'tunda' && isDate(r.dueDate));
 
   /* Jadwal tetap yang harinya sudah lewat pindah sendiri ke jadwal berikutnya. */

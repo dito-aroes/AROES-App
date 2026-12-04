@@ -1,9 +1,9 @@
 /* =====================================================================
  * AROES - APLIKASI WEB
  * File   : app.js
- * Fungsi : Kerangka aplikasi: layar sambungan, bilah atas (riwayat dan
- *          pengaturan), navigasi bawah dengan tombol Tambah Transaksi di
- *          tengah, dan pemasangan service worker.
+ * Fungsi : Kerangka aplikasi: layar sambungan, bilah atas (notifikasi,
+ *          riwayat, pengaturan), navigasi bawah dengan tombol Tambah
+ *          Transaksi di tengah, dan pemasangan service worker.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -14,13 +14,16 @@
   /* Dua menu di kiri dan dua di kanan tombol Tambah. */
   const NAV = [
     ['beranda', 'navHome', 'nav.home'], ['dana', 'wallet', 'nav.funds'],
-    ['grafik', 'navChart', 'nav.charts'], ['pengingat', 'navBell', 'nav.reminders']
+    ['grafik', 'navChart', 'nav.charts'], ['pengingat', 'navReminder', 'nav.reminders']
   ];
-  /* Riwayat dan Pengaturan dibuka lewat tombol di bilah atas. */
-  const ROUTES = NAV.map((n) => n[0]).concat('riwayat', 'atur');
+  /* Riwayat, Notifikasi, dan Pengaturan dibuka lewat tombol di bilah atas. */
+  const ROUTES = NAV.map((n) => n[0]).concat('riwayat', 'notif', 'atur');
+  /* Halaman yang tampil penuh: tanpa bilah atas dan navigasi, dengan tombol kembali. */
+  const FOCUS = ['notif', 'atur'];
   const host = document.getElementById('app');
   const draft = { url: '', token: '' };
   let route = 'beranda';
+  let lastMain = 'beranda';
   let shell = null;
   let connecting = false;
   let signature = '';
@@ -47,6 +50,7 @@
   function parseHash() {
     const parts = location.hash.replace(/^#/, '').split('/');
     route = ROUTES.includes(parts[0]) ? parts[0] : 'beranda';
+    if (!FOCUS.includes(route)) lastMain = route;
     if ((route === 'pengingat' || route === 'riwayat') && parts[1]) setPending(route, parts[1]);
   }
   A.go = function (name) {
@@ -58,6 +62,11 @@
       location.hash = name;
     }
   };
+
+  A.back = () => A.go(lastMain);
+  A.pageHead = (title, action) => el('div', { class: 'page-head with-back' },
+    el('button', { type: 'button', class: 'back-btn', 'aria-label': A.t('common.back'), onclick: A.back }, A.icon('back')),
+    el('h1', null, title), action || null);
 
   /* Membuka transaksi atau pengingat yang diketuk dari notifikasi. */
   function setPending(kind, id) {
@@ -79,8 +88,27 @@
     if (!found) return;
     pending = null;
     history.replaceState(null, '', '#' + want.kind);
+    /* Panel lain ditutup dulu supaya yang diketuk tampil paling depan. */
+    A.ui.closeAll();
     if (want.kind === 'riwayat') A.openTxForm({ tx: found });
     else A.openReminderForm({ reminder: found });
+  }
+
+  function openTarget(target) {
+    if (!target) return;
+    if (location.hash === '#' + target) {
+      parseHash();
+      openPending();
+    } else {
+      location.hash = target;
+    }
+  }
+  /* Titipan dari service worker, dibaca sekali lagi sesaat kemudian karena
+     penulisannya bisa selesai sesudah aplikasi tampil. */
+  function checkTapped() {
+    const take = () => A.push.takePending().then((target) => { if (target) openTarget(target); });
+    take();
+    setTimeout(take, 900);
   }
 
   /* Yang lewat jatuh tempo ditagih setiap kali aplikasi dibuka lagi. */
@@ -96,9 +124,28 @@
     A.openActionSheet();
   }
 
+  /* Susunan berganti saat jendela laptop melebar atau menyempit; grafik juga
+     digambar ulang karena lebarnya dihitung saat digambar. */
+  function watchWidth() {
+    let width = window.innerWidth;
+    let timer = 0;
+    A.onWideChange(() => { width = window.innerWidth; if (shell) A.refresh(); });
+    window.addEventListener('resize', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (window.innerWidth === width) return;
+        width = window.innerWidth;
+        if (shell && route === 'grafik') scheduleView();
+      }, 200);
+    });
+  }
+  watchWidth();
+
   /* ---------- Layar sambungan ---------- */
   function connectScreen() {
     shell = null;
+    host.dataset.focus = '';
+    host.dataset.shell = '';
     const t = A.t;
     const url = el('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://script.google.com/macros/s/…/exec', value: draft.url });
     const token = el('input', { type: 'password', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', value: draft.token });
@@ -147,7 +194,9 @@
     const t = A.t;
     const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else S.sync(); } });
     const history = el('button', { type: 'button', class: 'gear history', 'aria-label': t('nav.history'), onclick: () => A.go('riwayat') }, A.icon('history'));
-    const gear = el('button', { type: 'button', class: 'gear', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
+    const gear = el('button', { type: 'button', class: 'gear settings', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
+    const count = el('span', { class: 'nav-badge', hidden: true });
+    const bell = el('button', { type: 'button', class: 'gear bell', 'aria-label': t('inbox.title'), onclick: () => A.go('notif') }, A.icon('bell'), count);
     const banner = el('div', { class: 'banner', role: 'status', hidden: true });
     const view = el('main', { class: 'view' });
     const links = NAV.map(([name, icon, key]) => {
@@ -161,10 +210,11 @@
     const items = links.map((l) => l.link);
     items.splice(2, 0, add);
     host.replaceChildren(
-      el('header', { class: 'top' }, A.brand(), sync, history, gear),
+      el('header', { class: 'top' }, A.brand(), sync, bell, history, gear),
       banner, view,
       el('nav', { class: 'nav' }, items));
-    shell = { sync: sync, history: history, gear: gear, banner: banner, view: view, links: links };
+    host.dataset.shell = '1';
+    shell = { sync: sync, history: history, gear: gear, bell: bell, count: count, banner: banner, view: view, links: links };
     signature = '';
   }
 
@@ -187,6 +237,10 @@
     const current = (node, on) => (on ? node.setAttribute('aria-current', 'page') : node.removeAttribute('aria-current'));
     current(shell.gear, route === 'atur');
     current(shell.history, route === 'riwayat');
+    const unread = A.inbox.unread().length;
+    shell.count.hidden = !unread;
+    shell.count.textContent = unread > 9 ? '9+' : String(unread);
+    shell.bell.setAttribute('aria-label', unread ? t('inbox.titleCount', { n: unread }) : t('inbox.title'));
 
     const count = R.attentionCount(S.data.reminders, A.today());
     shell.links.forEach((l) => {
@@ -206,7 +260,7 @@
   }
 
   const isLoading = () => S.status === 'syncing' && !S.lastSync && !S.data.transactions.length && !S.data.reminders.length;
-  const sign = () => JSON.stringify([S.data, A.privacy.hidden, A.lang, A.today(), A.push.isOn(), isLoading(), route]);
+  const sign = () => JSON.stringify([S.data, A.privacy.hidden, A.lang, A.today(), A.profile.slot(new Date().getHours()), A.push.isOn(), isLoading(), route]);
 
   function renderView() {
     if (!shell) return;
@@ -218,6 +272,7 @@
       A.pages[route].render(shell.view);
     }
     shell.view.dataset.route = route;
+    host.dataset.focus = FOCUS.includes(route) ? '1' : '';
     signature = sign();
   }
 
@@ -280,6 +335,7 @@
     A.refresh();
     updateDevice();
     openPending();
+    checkTapped();
   }
 
   A.setLanguage = function (lang) {
@@ -318,6 +374,7 @@
       S.roll();
       if (sign() !== signature) { scheduleView(); updateDevice(); }
       S.sync();
+      checkTapped();
     }
   });
   setInterval(() => { if (shell && document.visibilityState === 'visible') S.sync(); }, 90000);
@@ -328,15 +385,12 @@
       .then((registration) => A.push.init(registration))
       .catch((e) => console.warn(e));
     navigator.serviceWorker.addEventListener('message', (event) => {
-      if (event.data && event.data.type === 'arus-sync') S.sync();
+      if (event.data && event.data.type === 'arus-sync') { A.log('push', 'diterima saat aplikasi terbuka'); S.sync(); }
       if (!event.data || event.data.type !== 'arus-open') return;
-      const target = String(event.data.url).split('#')[1] || 'beranda';
-      if (location.hash === '#' + target) {
-        parseHash();
-        openPending();
-      } else {
-        location.hash = target;
-      }
+      /* Pesannya sampai, jadi titipannya tidak perlu dipakai lagi. */
+      A.push.takePending();
+      A.log('ketuk', 'notifikasi membuka ' + (String(event.data.url).split('#')[1] || 'beranda'));
+      openTarget(String(event.data.url).split('#')[1] || 'beranda');
     });
   }
 
