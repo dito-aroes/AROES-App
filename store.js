@@ -1,0 +1,259 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : store.js
+ * Fungsi : Data di HP, antrean saat offline, dan sinkronisasi dengan
+ *          server Google Apps Script.
+ * Keamanan: alamat server dan kode rahasia hanya disimpan di
+ *          penyimpanan lokal perangkat ini.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const KEY = { config: 'arus.config', data: 'arus.data', outbox: 'arus.outbox', prefs: 'arus.prefs' };
+
+  const defaultSettings = () => ({
+    lang: 'id',
+    accounts: A.fullAccounts([]),
+    cashAsExpense: false,
+    askFee: false,
+    ownKeywords: [],
+    customCategories: [],
+    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true }
+  });
+  const emptyData = () => ({
+    transactions: [], reminders: [], reminderLog: [], settings: defaultSettings(),
+    push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
+  });
+
+  /* Perubahan satu sumber dana (sama dengan yang dilakukan server). */
+  function mergeAccounts(list, patch) {
+    const out = A.fullAccounts(list);
+    const change = patch.account;
+    if (change) {
+      const i = out.findIndex((a) => a.id === change.id);
+      const next = Object.assign(i < 0 ? A.blankAccount(change.id) : Object.assign({}, out[i]), change);
+      if (change.opening === null) Object.assign(next, { openingDate: '', openingAt: '' });
+      if (i < 0) out.push(next);
+      else out[i] = next;
+    }
+    return patch.removeAccount ? out.filter((a) => a.id !== patch.removeAccount || A.isBuiltInAccount(a.id)) : out;
+  }
+
+  function mergeSettings(base, patch) {
+    const p = patch || {};
+    const out = Object.assign({}, base, p);
+    out.accounts = mergeAccounts(p.accounts || base.accounts, p);
+    out.notify = Object.assign({}, base.notify, p.notify || {});
+    delete out.account;
+    delete out.removeAccount;
+    return out;
+  }
+
+  function normalize(data) {
+    const d = Object.assign(emptyData(), data || {});
+    d.settings = mergeSettings(defaultSettings(), d.settings);
+    for (const key of ['transactions', 'reminders', 'reminderLog']) if (!Array.isArray(d[key])) d[key] = [];
+    return d;
+  }
+
+  function upsert(list, item) {
+    const i = list.findIndex((x) => x.id === item.id);
+    if (i < 0) list.push(Object.assign({}, item));
+    else list[i] = Object.assign({}, list[i], item);
+  }
+
+  /* Menerapkan perubahan ke data lokal sebelum server menjawab. */
+  function applyOp(d, op) {
+    switch (op.type) {
+      case 'txAdd':
+        if (!d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
+        break;
+      case 'txUpdate': upsert(d.transactions, op.tx); break;
+      case 'txDelete': d.transactions = d.transactions.filter((t) => t.id !== op.id); break;
+      case 'settings': d.settings = mergeSettings(d.settings, op.patch); break;
+      case 'remAdd':
+      case 'remUpdate': upsert(d.reminders, op.reminder); break;
+      case 'remDelete': d.reminders = d.reminders.filter((r) => r.id !== op.id); break;
+      case 'remComplete': {
+        const rem = d.reminders.find((r) => r.id === op.id);
+        if (op.tx && !d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
+        if (!d.reminderLog.some((x) => x.id === op.entry.id)) {
+          d.reminderLog.push(Object.assign({
+            reminderId: op.id, title: rem ? rem.title : '', dueDate: rem ? rem.dueDate : '', txId: op.tx ? op.tx.id : ''
+          }, op.entry));
+          if (rem) {
+            if (op.nextDue) { rem.dueDate = op.nextDue; rem.anchor = op.nextAnchor || ''; rem.status = 'aktif'; }
+            else rem.status = 'selesai';
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  const S = (A.store = {
+    config: A.load(KEY.config, null),
+    data: normalize(A.load(KEY.data, null)),
+    outbox: A.load(KEY.outbox, []) || [],
+    status: 'idle',
+    errorCode: '',
+    lastSync: 0,
+    onBackgroundError: null
+  });
+  S.applyOp = applyOp;
+  /* Jadwal tetap yang sudah lewat dimajukan (server melakukan hal yang sama). */
+  S.roll = () => { S.data.reminders = window.ArusReminder.rolled(S.data.reminders, A.today()); };
+  S.roll();
+
+  A.prefs = Object.assign({ lang: '', hideOnOpen: true, hidden: true, period: 'month', from: '', to: '', account: '', pushEndpoint: '' }, A.load(KEY.prefs, {}));
+  A.savePrefs = () => A.save(KEY.prefs, A.prefs);
+
+  const listeners = [];
+  S.subscribe = (fn) => listeners.push(fn);
+  S.emit = () => listeners.forEach((fn) => fn());
+  S.persist = () => {
+    S.roll();
+    A.save(KEY.data, S.data);
+    A.save(KEY.outbox, S.outbox);
+  };
+
+  /* ---------- Panggilan server ---------- */
+  class ApiError extends Error {
+    constructor(code, message) {
+      super(message || code);
+      this.code = code;
+    }
+  }
+  A.ApiError = ApiError;
+
+  A.api = async function (action, payload, config, timeout) {
+    const cfg = config || S.config;
+    if (!cfg) throw new ApiError('not_connected');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout || 45000);
+    let text;
+    try {
+      const response = await fetch(cfg.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({}, payload, { token: cfg.token, action: action })),
+        signal: controller.signal,
+        redirect: 'follow',
+        cache: 'no-store'
+      });
+      text = await response.text();
+    } catch (e) {
+      throw new ApiError(navigator.onLine === false ? 'offline' : 'network');
+    } finally {
+      clearTimeout(timer);
+    }
+    let json;
+    try { json = JSON.parse(text); } catch (e) { throw new ApiError('bad_response'); }
+    if (!json || !json.ok) throw new ApiError((json && json.error) || 'server_error', json && json.message);
+    return json;
+  };
+
+  /* ---------- Sinkronisasi ---------- */
+  const waiting = new Map();
+  let running = null;
+  let again = false;
+
+  function settle(op, result) {
+    const resolve = waiting.get(op.opId);
+    if (resolve) {
+      waiting.delete(op.opId);
+      resolve(result);
+    } else if (!result.ok && !result.queued && S.onBackgroundError) {
+      S.onBackgroundError(result);
+    }
+  }
+
+  async function loop() {
+    do {
+      again = false;
+      const config = S.config;
+      const batch = S.outbox.slice(0, 100);
+      S.status = 'syncing';
+      S.emit();
+      try {
+        const res = await A.api('sync', { ops: batch });
+        if (S.config !== config) return;
+        const done = new Map((res.results || []).map((r) => [r.opId, r]));
+        S.outbox = S.outbox.filter((op) => !done.has(op.opId));
+        const next = normalize(res.data);
+        S.outbox.forEach((op) => applyOp(next, op));
+        S.data = next;
+        S.status = 'ok';
+        S.errorCode = '';
+        S.lastSync = Date.now();
+        S.persist();
+        S.emit();
+        batch.forEach((op) => {
+          const r = done.get(op.opId);
+          if (r) settle(op, r.ok ? { ok: true } : { ok: false, error: r.error });
+        });
+        if (S.outbox.length && done.size) again = true;
+      } catch (err) {
+        if (S.config !== config) return;
+        const code = err.code || 'server_error';
+        S.status = code === 'offline' || code === 'network' ? 'offline' : code === 'unauthorized' ? 'auth' : 'error';
+        S.errorCode = code;
+        S.persist();
+        S.emit();
+        S.outbox.forEach((op) => settle(op, { ok: false, queued: true, error: code }));
+        again = false;
+      }
+    } while (again && S.config);
+  }
+
+  S.sync = function () {
+    if (!S.config) return Promise.resolve();
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = loop().finally(() => { running = null; });
+    return running;
+  };
+
+  /* Menyimpan perubahan: langsung tampil, lalu dikirim ke server. */
+  S.enqueueMany = function (ops) {
+    const results = ops.map((op) => {
+      op.opId = A.uid();
+      applyOp(S.data, op);
+      S.outbox.push(op);
+      return new Promise((resolve) => waiting.set(op.opId, resolve));
+    });
+    S.persist();
+    S.emit();
+    S.sync();
+    /* Satu hasil untuk semuanya: kegagalan paling serius yang dilaporkan. */
+    return Promise.all(results).then((list) => list.find((r) => !r.ok && !r.queued) || list.find((r) => !r.ok) || { ok: true });
+  };
+  S.enqueue = (op) => S.enqueueMany([op]);
+
+  A.isServerUrl = (url) => /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url);
+
+  S.connect = async function (url, token) {
+    const config = { url: String(url || '').trim(), token: String(token || '').trim() };
+    if (!A.isServerUrl(config.url)) throw new ApiError('bad_url');
+    await A.api('ping', {}, config);
+    S.config = config;
+    A.save(KEY.config, config);
+    S.data = emptyData();
+    S.outbox = [];
+    S.persist();
+    await S.sync();
+  };
+
+  S.disconnect = function () {
+    S.config = null;
+    S.data = emptyData();
+    S.outbox = [];
+    S.status = 'idle';
+    A.save(KEY.config, null);
+    A.save(KEY.data, null);
+    A.save(KEY.outbox, null);
+    S.emit();
+  };
+})();

@@ -1,0 +1,525 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : foto.js
+ * Fungsi : Mencatat dari foto: nota belanja (centang item milikmu, bisa
+ *          split bill), bukti transaksi, daftar mutasi, dan layar saldo.
+ * Aturan : hasil baca hanya usulan. Tidak ada yang disimpan sebelum
+ *          kamu memeriksanya dan menekan tombol simpan.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const S = A.store;
+  const el = A.el;
+  const KINDS = ['receipt', 'transaction', 'list', 'balance'];
+  const SCAN_SIDE = 2400;
+  const SCAN_CHARS = 2600000;
+
+  /* ---------- Hitungan nota (fungsi murni, mudah diuji) ---------- */
+  const itemSum = (s) => A.sum(s.items, (i) => i.amount);
+  const extraSum = (s) => s.tax + s.service + s.other - s.discount + s.rounding;
+  A.receiptTotal = (s) => s.total || Math.max(0, itemSum(s) + extraSum(s));
+
+  /* Bagianmu: item yang dicentang, ditambah pajak, service, dan diskon
+     sesuai porsinya. Bila semua item milikmu penuh, sama dengan total. */
+  A.receiptShare = function (s) {
+    if (!s.items.length) return A.receiptTotal(s);
+    const picked = s.items.filter((i) => i.mine);
+    if (!picked.length) return 0;
+    if (picked.length === s.items.length && picked.every((i) => i.portion === 1)) return A.receiptTotal(s);
+    const all = itemSum(s);
+    if (!all) return 0;
+    const own = A.sum(picked, (i) => i.amount / i.portion);
+    return Math.max(0, Math.round(own + extraSum(s) * own / all));
+  };
+
+  /* Dari nota yang sudah diperiksa menjadi daftar perubahan. */
+  A.receiptOps = function (s, existing, time) {
+    const mine = A.receiptShare(s);
+    const others = s.payAll ? Math.max(0, A.receiptTotal(s) - mine) : 0;
+    const now = new Date().toISOString();
+    const note = s.items.filter((i) => i.mine && i.name.trim())
+      .map((i) => i.name.trim() + (i.portion > 1 ? ' (1/' + i.portion + ')' : '')).join(', ').slice(0, 500);
+    const merchant = s.merchant.trim().slice(0, 60);
+    const expense = existing
+      ? Object.assign({}, existing, { amount: mine, category: s.category, note: note || existing.note, account: s.account, merchant: existing.merchant || merchant, review: false, updatedAt: now })
+      : {
+        id: A.uid(), date: s.date, time: time || (s.date === A.today() ? A.timeNow() : ''), type: 'pengeluaran', amount: mine, fee: 0,
+        category: s.category, account: s.account, toAccount: '', note: note, source: 'foto', merchant: merchant, review: false,
+        createdAt: now, updatedAt: now, raw: ''
+      };
+    delete expense.attachments;
+    const ops = [{ type: existing ? 'txUpdate' : 'txAdd', tx: expense }];
+    if (others > 0) {
+      /* Waktu catat disamakan dengan pengeluarannya, supaya aturan saldo awal sama. */
+      ops.push({
+        type: 'txAdd',
+        tx: {
+          id: A.uid(), date: expense.date, time: expense.time || '', type: 'pindah', amount: others, fee: 0, category: 'antar_rekening',
+          account: s.account, toAccount: 'talangan', note: A.t('scan.owedNote', { name: expense.merchant || A.t('scan.receipt') }),
+          source: 'foto', merchant: '', review: false, createdAt: expense.createdAt || now, updatedAt: now, raw: ''
+        }
+      });
+    }
+    return { ops: ops, expense: expense, others: others };
+  };
+
+  /* Transaksi yang tampaknya sudah tercatat (nominal sama, tanggal berdekatan). */
+  A.findRecorded = function (amount, date, types, account, used) {
+    return A.insights.sortRecent(S.data.transactions).find((x) => (!used || !used.has(x.id)) &&
+      x.amount === amount && types.includes(x.type) && Math.abs(A.daysBetween(x.date, date)) <= 1 &&
+      (!account || !x.account || A.insights.involves(x, account))) || null;
+  };
+
+  /* ---------- Bagian tampilan bersama ---------- */
+  const moneyAccounts = () => A.accountList(S.data.settings).filter((a) => A.isMoneyAccount(a.id));
+  function defaultAccount(found) {
+    const list = moneyAccounts();
+    if (found && list.some((a) => a.id === found)) return found;
+    const active = list.filter((a) => a.active);
+    return active.length === 1 ? active[0].id : '';
+  }
+
+  function describe(x) {
+    const settings = S.data.settings;
+    return [x.merchant || x.note || A.categoryInfo(x.category, x.type, settings).name, A.money(x.amount),
+      A.accountRoute(x, settings), A.fmtDate(x.date, { day: 'numeric', month: 'short' })].join(', ');
+  }
+
+  function accountPicker(labelKey, selected, onPick) {
+    const chips = el('div', { class: 'acc-chips', role: 'radiogroup', 'aria-label': A.t(labelKey) });
+    let current = selected;
+    const render = () => chips.replaceChildren(...A.orderedAccounts(S.data.settings, [current], false).map((a) => el('button', {
+      type: 'button', role: 'radio', class: 'chip' + (current === a.id ? ' on' : ''), 'aria-checked': current === a.id ? 'true' : 'false',
+      'aria-label': a.name, dataset: { account: a.id },
+      onclick: () => { current = a.id; render(); onPick(a.id); }
+    }, a.short)));
+    render();
+    return el('div', { class: 'acc-row' }, el('span', { class: 'acc-label' }, A.t(labelKey)), chips);
+  }
+
+  function footer(onSave) {
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const submit = el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => onSave() });
+    return {
+      error: error, submit: submit, nodes: [error, submit],
+      fail: (message, node) => { error.textContent = message; if (node) A.ui.shake(node); }
+    };
+  }
+
+  const checkbox = (checked, label, onChange) => {
+    const box = el('input', { type: 'checkbox', checked: checked, 'aria-label': label });
+    box.addEventListener('change', () => onChange(box.checked));
+    return el('label', { class: 'item-check' }, box);
+  };
+
+  /* ---------- Nota belanja ---------- */
+  function receiptView(ctx, close) {
+    const t = A.t;
+    const read = ctx.result.receipt;
+    const s = ctx.state.receipt || (ctx.state.receipt = {
+      merchant: read.merchant || '', date: ctx.result.date,
+      items: read.items.map((i) => ({ name: i.name + (i.qty > 1 ? ' x' + i.qty : ''), amount: i.amount, mine: false, portion: 1 })),
+      tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
+      total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
+      account: defaultAccount(ctx.account || ctx.result.account), payAll: true, keep: !!ctx.image, duplicate: 'update'
+    });
+    const foot = footer(save);
+    const list = el('ul', { class: 'items' });
+    const empty = el('p', { class: 'notice info' }, t('scan.noItems'));
+    const mismatch = el('p', { class: 'notice warn', role: 'status' });
+    const shareValue = el('strong', { class: 'share-value' });
+    const shareBox = el('div', { class: 'share-box' }, el('span', null, t('scan.yourShare')), shareValue);
+    const payHint = el('p', { class: 'field-hint' });
+    const payBox = el('div', { class: 'pay-box' }, A.ui.toggle(t('scan.payAll'), '', s.payAll, (v) => { s.payAll = v; update(); }), payHint);
+    const dupBox = el('div', { class: 'dup' });
+    const paid = () => (s.payAll ? Math.max(A.receiptTotal(s), A.receiptShare(s)) : A.receiptShare(s));
+    const recorded = () => (A.receiptShare(s) > 0 ? A.findRecorded(paid(), s.date, ['pengeluaran'], '') : null);
+
+    const totalInput = A.ui.moneyInput(s.total, { 'aria-label': t('scan.total') });
+    totalInput.addEventListener('input', () => { s.total = totalInput.amount(); update(); });
+    const numberRow = (labelKey, key) => {
+      const input = A.ui.moneyInput(s[key], { 'aria-label': t(labelKey) });
+      input.addEventListener('input', () => { s[key] = input.amount(); update(); });
+      return el('label', { class: 'sum-row' }, el('span', null, t(labelKey)), input);
+    };
+
+    function itemRow(item) {
+      const row = el('li', { class: 'item' });
+      const name = el('input', { type: 'text', maxlength: '60', value: item.name, placeholder: t('scan.itemName'), 'aria-label': t('scan.itemName') });
+      const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('charts.amount') });
+      const portion = el('select', { value: String(item.portion), 'aria-label': t('scan.portion') },
+        Array.from({ length: 10 }, (_, i) => el('option', { value: String(i + 1) }, i ? t('scan.splitBy', { n: i + 1 }) : t('scan.full'))));
+      const own = el('span', { class: 'item-own' });
+      const extra = el('div', { class: 'item-extra' }, portion, own);
+      const sync = () => {
+        row.classList.toggle('mine', item.mine);
+        extra.hidden = !item.mine;
+        own.textContent = item.portion > 1 ? A.fmtRp(Math.round(item.amount / item.portion)) : '';
+      };
+      name.addEventListener('input', () => { item.name = name.value; });
+      amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); });
+      portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
+      row.append(
+        checkbox(item.mine, t('scan.mine', { name: item.name || t('scan.item') }), (v) => { item.mine = v; sync(); update(); }),
+        name, amount,
+        el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: item.name || t('scan.item') }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
+        extra);
+      sync();
+      return row;
+    }
+
+    function draw() {
+      list.replaceChildren(...s.items.map(itemRow));
+      list.hidden = !s.items.length;
+      empty.hidden = !!s.items.length;
+      update();
+    }
+
+    function update() {
+      const mine = A.receiptShare(s);
+      const all = A.receiptTotal(s);
+      const counted = Math.max(0, itemSum(s) + extraSum(s));
+      shareValue.textContent = A.fmtRp(mine);
+      totalInput.placeholder = A.groupDigits(counted);
+      mismatch.hidden = !(s.items.length && s.total && Math.abs(counted - s.total) > 1);
+      mismatch.textContent = t('scan.mismatch', { sum: A.fmtRp(counted), total: A.fmtRp(s.total) });
+      payBox.hidden = !(mine > 0 && all > mine);
+      payHint.textContent = s.payAll ? t('scan.payAllOn', { amount: A.fmtRp(Math.max(0, all - mine)) }) : t('scan.payAllOff');
+      foot.submit.textContent = mine > 0 ? t('scan.saveShare', { amount: A.fmtRp(mine) }) : t('common.save');
+      foot.error.textContent = '';
+      const x = recorded();
+      dupBox.hidden = !x;
+      if (x) {
+        dupBox.replaceChildren(el('p', null, t('scan.dupExpense', { desc: describe(x) })),
+          A.ui.segmented([{ value: 'update', label: t('scan.dupUpdate') }, { value: 'new', label: t('scan.dupNew') }], s.duplicate, (v) => { s.duplicate = v; }, t('scan.dup')));
+      }
+    }
+
+    const merchant = el('input', { type: 'text', maxlength: '60', value: s.merchant });
+    merchant.addEventListener('input', () => { s.merchant = merchant.value; });
+    const date = el('input', { type: 'date', value: s.date });
+    date.addEventListener('change', () => { if (A.isDate(date.value)) { s.date = date.value; update(); } });
+    const categories = A.orderedCategories('pengeluaran', S.data.settings);
+    if (!categories.some((c) => c.id === s.category)) s.category = 'lainnya';
+    const category = el('select', { value: s.category }, categories.map((c) => el('option', { value: c.id }, c.name)));
+    category.addEventListener('change', () => { s.category = category.value; });
+    const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; foot.error.textContent = ''; });
+    const tickAll = (value) => { s.items.forEach((i) => { i.mine = value; if (!value) i.portion = 1; }); draw(); };
+
+    function save() {
+      const mine = A.receiptShare(s);
+      if (s.items.length && !s.items.some((i) => i.mine)) return foot.fail(t('scan.errMine'), list);
+      if (!(mine > 0)) return foot.fail(t('tx.errAmount'), shareBox);
+      if (!s.account) return foot.fail(t('acc.errFrom'), accountRow);
+      if (!A.isDate(s.date)) return foot.fail(t('tx.errDate'), date);
+      const existing = s.duplicate === 'update' ? recorded() : null;
+      const built = A.receiptOps(s, existing, ctx.result.time);
+      const photo = s.keep ? ctx.image : null;
+      close();
+      A.ui.saveFeedback(S.enqueueMany(built.ops), t(existing ? 'tx.updated' : 'scan.saved'));
+      if (photo) A.attachments.queue(built.expense.id, photo);
+    }
+
+    draw();
+    return {
+      body: [
+        el('p', { class: 'field-hint' }, t('scan.check')),
+        el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant), A.ui.field(t('tx.date'), date)),
+        el('div', { class: 'section-head' }, el('h3', null, t('scan.pickMine'))),
+        s.items.length > 1 ? el('div', { class: 'chip-row' },
+          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(true) }, t('scan.allMine')),
+          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(false) }, t('scan.noneMine'))) : null,
+        empty, list,
+        el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', amount: 0, mine: true, portion: 1 }); draw(); } }, t('scan.addItem')),
+        el('div', { class: 'sum-rows' },
+          numberRow('scan.tax', 'tax'), numberRow('scan.service', 'service'), numberRow('scan.other', 'other'), numberRow('scan.discount', 'discount'),
+          s.rounding ? el('p', { class: 'field-hint' }, t('scan.rounding', { amount: A.fmtRp(s.rounding) })) : null,
+          el('label', { class: 'sum-row total' }, el('span', null, t('scan.total')), totalInput),
+          read.taxIncluded ? el('p', { class: 'field-hint' }, t('scan.taxIncluded', { amount: A.fmtRp(read.taxIncluded) })) : null),
+        mismatch, shareBox, el('p', { class: 'field-hint' }, t('scan.shareHint')), payBox,
+        accountRow, A.ui.field(t('tx.category'), category), dupBox,
+        ctx.image ? A.ui.toggle(t('scan.keep'), t('scan.keepHint'), s.keep, (v) => { s.keep = v; }) : null
+      ],
+      footer: foot.nodes
+    };
+  }
+
+  /* ---------- Satu bukti transaksi ---------- */
+  function transactionView(ctx, close) {
+    const t = A.t;
+    const p = ctx.result.transaction;
+    const settings = S.data.settings;
+    const row = (label, value) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, value));
+    const name = (id) => (id ? A.accountInfo(id, settings).name : t('scan.notRead'));
+    const account = p.account || ctx.account;
+    const x = p.amount ? A.findRecorded(p.amount, ctx.result.date, [p.type, 'pindah'], account) : null;
+    const foot = footer(() => {
+      close();
+      A.openTxForm({
+        preset: {
+          type: p.type, account: account, toAccount: p.toAccount, amount: p.amount, fee: p.fee, category: p.type === 'pindah' ? '' : p.category,
+          date: ctx.result.date, time: ctx.result.time, merchant: p.merchant, source: 'foto', files: ctx.image ? [ctx.image] : []
+        }
+      });
+    });
+    foot.submit.textContent = t('scan.continue');
+
+    return {
+      body: [
+        el('p', { class: 'field-hint' }, t('scan.check')),
+        el('dl', { class: 'insights' },
+          row(t('xl.type'), t('type.' + p.type)),
+          row(t('tx.amount'), p.amount ? A.fmtRp(p.amount) : t('scan.notRead')),
+          p.fee ? row(t('tx.fee'), A.fmtRp(p.fee)) : null,
+          row(t(p.type === 'pindah' ? 'xl.account' : p.type === 'pemasukan' ? 'acc.into' : 'acc.source'), name(account)),
+          p.type === 'pindah' ? row(t('xl.toAccount'), name(p.toAccount)) : null,
+          row(t('tx.date'), A.fmtDate(ctx.result.date) + (ctx.result.time ? ', ' + ctx.result.time : '')),
+          p.merchant ? row(t('xl.merchant'), p.merchant) : null,
+          p.type !== 'pindah' ? row(t('tx.category'), A.categoryInfo(p.category, p.type, settings).name) : null),
+        x ? el('div', { class: 'dup' },
+          el('p', null, t('scan.dupSimilar', { desc: describe(x) })),
+          el('button', {
+            type: 'button', class: 'btn btn-secondary', onclick: () => {
+              close();
+              if (ctx.image) A.attachments.queue(x.id, ctx.image);
+              A.openTxForm({ tx: x });
+            }
+          }, t(ctx.image ? 'scan.openAndAttach' : 'scan.open'))) : null
+      ],
+      footer: foot.nodes
+    };
+  }
+
+  /* ---------- Daftar mutasi ---------- */
+  function listView(ctx, close) {
+    const t = A.t;
+    const settings = S.data.settings;
+    const s = ctx.state.list || (ctx.state.list = {
+      account: defaultAccount(ctx.account || ctx.result.account),
+      rows: ctx.result.list.map((r) => ({ date: r.date, type: r.type, amount: r.amount, merchant: r.merchant || '', category: r.category, on: true, touched: false }))
+    });
+    if (!s.rows.length) return { body: [el('p', { class: 'notice info' }, t('scan.noList'))], footer: [] };
+    const foot = footer(save);
+    const list = el('ul', { class: 'items' });
+    const hint = el('p', { class: 'notice info' });
+    const categoryOf = (row) => (A.categoryList(row.type, settings).some((c) => c.id === row.category) ? row.category : 'lainnya');
+    const accountRow = accountPicker('scan.from', s.account, (id) => { s.account = id; draw(); });
+
+    function draw() {
+      const used = new Set();
+      s.rows.forEach((row) => {
+        const x = A.findRecorded(row.amount, row.date, [row.type, 'pindah'], s.account, used);
+        row.recorded = !!x;
+        if (x) used.add(x.id);
+        if (!row.touched) row.on = !x;
+      });
+      list.replaceChildren(...s.rows.map((row) => {
+        const title = row.merchant || A.categoryInfo(categoryOf(row), row.type, settings).name;
+        return el('li', { class: 'mut' },
+          checkbox(row.on, title, (v) => { row.on = v; row.touched = true; update(); }),
+          el('span', { class: 'tx-main' },
+            el('span', { class: 'tx-title' }, title),
+            el('span', { class: 'tx-sub' }, row.recorded ? el('span', { class: 'badge' }, t('scan.already')) : null,
+              el('span', null, A.fmtDate(row.date, { day: 'numeric', month: 'short' })))),
+          el('span', { class: 'tx-side' },
+            el('span', { class: 'tx-amount ' + row.type }, (row.type === 'pemasukan' ? '+' : '−') + A.fmtRp(row.amount)),
+            el('button', {
+              type: 'button', class: 'chip dir', 'aria-label': t('scan.flip'), onclick: () => {
+                row.type = row.type === 'pemasukan' ? 'pengeluaran' : 'pemasukan';
+                draw();
+              }
+            }, t(row.type === 'pemasukan' ? 'scan.in' : 'scan.out'))));
+      }));
+      update();
+    }
+
+    function update() {
+      foot.submit.textContent = t('scan.saveMany', { n: s.rows.filter((r) => r.on).length });
+      foot.error.textContent = '';
+      const account = s.account ? A.accountInfo(s.account, settings) : null;
+      const old = !!account && account.opening !== null && s.rows.some((r) => r.on && r.date <= account.openingDate);
+      hint.hidden = !old;
+      hint.textContent = old ? t('scan.beforeOpening', { name: account.name, date: A.fmtDate(account.openingDate) }) : '';
+    }
+
+    function save() {
+      const rows = s.rows.filter((r) => r.on);
+      if (!rows.length) return foot.fail(t('scan.errRows'), list);
+      if (!s.account) return foot.fail(t('acc.errFrom'), accountRow);
+      const now = Date.now();
+      const ops = rows.map((row, i) => {
+        const stamp = new Date(now - i).toISOString();
+        return {
+          type: 'txAdd',
+          tx: {
+            id: A.uid(), date: row.date, time: '', type: row.type, amount: row.amount, fee: 0, category: categoryOf(row), account: s.account,
+            toAccount: '', note: '', source: 'foto', merchant: row.merchant.slice(0, 60), review: false, createdAt: stamp, updatedAt: stamp, raw: ''
+          }
+        };
+      });
+      close();
+      A.ui.saveFeedback(S.enqueueMany(ops), t('scan.savedMany', { n: ops.length }));
+    }
+
+    draw();
+    return { body: [el('p', { class: 'field-hint' }, t('scan.check')), accountRow, list, hint], footer: foot.nodes };
+  }
+
+  /* ---------- Layar saldo ---------- */
+  function balanceRows(ctx) {
+    const found = ctx.result.balances.length ? ctx.result.balances : [{ amount: 0, account: '' }];
+    const rows = found.map((b) => ({ account: b.account || '', amount: b.amount, filled: b.amount > 0, on: !!b.account || found.length === 1 }));
+    if (ctx.account) {
+      if (rows.length === 1) rows[0].account = ctx.account;
+      rows.forEach((r) => { r.on = r.account === ctx.account; });
+      if (!rows.some((r) => r.on)) Object.assign(rows[0], { account: ctx.account, on: true });
+    }
+    return rows;
+  }
+
+  function balanceView(ctx, close) {
+    const t = A.t;
+    const s = ctx.state.balance || (ctx.state.balance = { rows: balanceRows(ctx) });
+    const foot = footer(save);
+    const list = el('ul', { class: 'items' });
+    foot.submit.textContent = t('scan.saveBalance');
+
+    function draw() {
+      list.replaceChildren(...s.rows.map((row, index) => {
+        const label = t('scan.row') + ' ' + (index + 1);
+        const select = el('select', { value: row.account, 'aria-label': t('acc.title') },
+          el('option', { value: '' }, t('acc.choose')), moneyAccounts().map((a) => el('option', { value: a.id }, a.name)));
+        const amount = A.ui.moneyInput(row.amount, { class: 'item-amount', 'aria-label': t('acc.balance') });
+        if (row.filled && !row.amount) amount.value = '0';
+        const now = el('p', { class: 'field-hint' });
+        const showNow = () => {
+          const account = row.account ? A.accountInfo(row.account, S.data.settings) : null;
+          now.hidden = !account;
+          now.textContent = account ? t('scan.nowInApp', { amount: A.money(A.insights.balanceOf(S.data.transactions, account)) }) : '';
+        };
+        select.addEventListener('change', () => { row.account = select.value; foot.error.textContent = ''; showNow(); });
+        amount.addEventListener('input', () => { row.amount = amount.amount(); row.filled = amount.value !== ''; foot.error.textContent = ''; });
+        showNow();
+        return el('li', { class: 'bal' }, checkbox(row.on, label, (v) => { row.on = v; foot.error.textContent = ''; }), select, amount, now);
+      }));
+    }
+
+    function save() {
+      const rows = s.rows.filter((r) => r.on);
+      if (!rows.length) return foot.fail(t('scan.errRows'), list);
+      if (rows.some((r) => !r.account)) return foot.fail(t('scan.errAccount'), list);
+      if (rows.some((r) => !r.filled)) return foot.fail(t('scan.errValue'), list);
+      if (new Set(rows.map((r) => r.account)).size !== rows.length) return foot.fail(t('scan.errSame'), list);
+      const now = new Date().toISOString();
+      const ops = rows.map((r) => ({ type: 'settings', patch: { account: { id: r.account, opening: r.amount, openingDate: A.today(), openingAt: now, active: true } } }));
+      close();
+      A.ui.saveFeedback(S.enqueueMany(ops), t('scan.balanceSaved'));
+    }
+
+    draw();
+    return {
+      body: [
+        el('p', { class: 'field-hint' }, t('scan.check')),
+        ctx.result.dateFound && ctx.result.date < A.today() ? el('p', { class: 'notice warn' }, t('scan.balanceDate', { date: A.fmtDate(ctx.result.date) })) : null,
+        list,
+        el('button', { type: 'button', class: 'text-btn', onclick: () => { s.rows.push({ account: '', amount: 0, filled: false, on: true }); draw(); } }, t('scan.addRow'))
+      ],
+      footer: foot.nodes
+    };
+  }
+
+  const VIEWS = { receipt: receiptView, transaction: transactionView, list: listView, balance: balanceView };
+
+  /* ---------- Panel "Catat dari foto" ---------- */
+  A.openScan = function (options) {
+    const t = A.t;
+    const opts = options || {};
+    const ctx = { result: null, image: null, kind: '', account: opts.account || '', state: {} };
+    const foot = el('div', { class: 'scan-foot' });
+    let sheet = null;
+    let ticket = 0;
+
+    const input = el('input', { type: 'file', accept: 'image/*', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (file) readFile(file);
+    });
+
+    function paint(body, actions) {
+      sheet.body.replaceChildren(input, ...body.filter(Boolean));
+      foot.replaceChildren(...(actions || []));
+      foot.parentElement.hidden = !foot.childNodes.length;
+    }
+
+    function pickView(message) {
+      const pasted = el('textarea', { rows: '5', maxlength: '8000', placeholder: t('scan.pastePh'), 'aria-label': t('scan.paste') });
+      paint([
+        message ? el('p', { class: 'notice warn', role: 'alert' }, message) : null,
+        el('p', { class: 'scan-lead' }, t(opts.kind === 'balance' ? 'scan.introBalance' : 'scan.intro')),
+        el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => input.click() }, A.icon('camera'), t('scan.choose')),
+        el('p', { class: 'field-hint' }, t('scan.privacy')),
+        el('details', { class: 'filters' }, el('summary', null, t('scan.paste')),
+          el('div', { class: 'paste-box' }, pasted,
+            el('button', {
+              type: 'button', class: 'btn btn-secondary', onclick: () => {
+                const value = pasted.value.trim();
+                if (!value) return A.ui.shake(pasted);
+                read({ text: value }, null);
+              }
+            }, t('scan.readText'))))
+      ]);
+    }
+
+    function loadingView() {
+      paint([el('div', { class: 'scan-wait', role: 'status' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        el('p', null, t('scan.reading')), el('p', { class: 'field-hint' }, t('scan.readingHint')))]);
+    }
+
+    const alive = (mine) => mine === ticket && sheet.wrap.isConnected;
+
+    async function readFile(file) {
+      const mine = ++ticket;
+      loadingView();
+      let data;
+      try {
+        data = await A.attachments.shrink(file, SCAN_SIDE, SCAN_CHARS);
+      } catch (err) {
+        if (alive(mine)) pickView(A.errorText(err.code || 'invalid_image'));
+        return;
+      }
+      if (alive(mine)) read({ image: data, mime: 'image/jpeg' }, A.attachments.item(data, 'foto ' + A.today(), 'image/jpeg'));
+    }
+
+    async function read(payload, image) {
+      const mine = ++ticket;
+      loadingView();
+      try {
+        const result = await A.api('scan', payload, null, 90000);
+        if (!alive(mine)) return;
+        ctx.result = result;
+        ctx.image = image;
+        ctx.state = {};
+        ctx.kind = opts.kind || (KINDS.includes(result.kind) ? result.kind : '');
+        review();
+      } catch (err) {
+        if (alive(mine)) pickView(A.errorText(err.code));
+      }
+    }
+
+    function review() {
+      const view = ctx.kind ? VIEWS[ctx.kind](ctx, sheet.close) : { body: [el('p', { class: 'notice warn' }, t('scan.unknown'))], footer: [] };
+      paint([
+        A.ui.segmented(KINDS.map((k) => ({ value: k, label: t('scan.kind.' + k) })), ctx.kind, (k) => { ctx.kind = k; review(); }, t('scan.kind')),
+        ...view.body,
+        ctx.result.text ? el('details', { class: 'filters' }, el('summary', null, t('scan.seeText')), el('pre', { class: 'scan-text' }, ctx.result.text)) : null,
+        el('button', { type: 'button', class: 'text-btn', onclick: () => pickView() }, t('scan.again'))
+      ], view.footer);
+      sheet.body.scrollTop = 0;
+    }
+
+    sheet = A.ui.sheet({ title: t('scan.title'), className: 'sheet-scan', body: [], footer: foot, onClose: () => { ticket++; } });
+    pickView();
+  };
+})();

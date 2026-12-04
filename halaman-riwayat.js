@@ -1,0 +1,133 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : halaman-riwayat.js
+ * Fungsi : Daftar transaksi dengan pencarian, filter jenis, sumber dana,
+ *          kategori, tanggal, dan ekspor Excel.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const el = A.el;
+  const blank = () => ({ q: '', type: 'all', account: '', category: '', from: '', to: '', limit: 60, open: false });
+  let filter = blank();
+
+  /* Membuka Riwayat dengan filter tertentu (dipakai dari halaman lain). */
+  A.showHistory = function (preset) {
+    filter = Object.assign(blank(), preset);
+    filter.open = !!(filter.account || filter.category || filter.from || filter.to);
+    A.go('riwayat');
+  };
+
+  function matches(tx, settings) {
+    if (filter.type === 'review' && !tx.review) return false;
+    if (filter.type === 'fee' && !(tx.fee > 0)) return false;
+    if (['pengeluaran', 'pemasukan', 'pindah'].includes(filter.type) && tx.type !== filter.type) return false;
+    if (filter.account === 'none') {
+      if (!A.insights.unassigned(tx)) return false;
+    } else if (filter.account && !A.insights.involves(tx, filter.account)) return false;
+    if (filter.category) {
+      const feeMatch = filter.category === 'biaya' && tx.fee > 0;
+      if (tx.category !== filter.category && !feeMatch) return false;
+    }
+    if (filter.from && tx.date < filter.from) return false;
+    if (filter.to && tx.date > filter.to) return false;
+    const q = filter.q.trim().toLowerCase();
+    if (!q) return true;
+    const info = A.categoryInfo(tx.category, tx.type, settings);
+    const accounts = [tx.account, tx.toAccount].filter(Boolean).map((id) => A.accountInfo(id, settings).name);
+    const text = [tx.note, tx.merchant, info.name, tx.source, ...accounts, A.t('type.' + tx.type), String(tx.amount), A.groupDigits(tx.amount), A.fmtDate(tx.date)]
+      .join(' ').toLowerCase();
+    return q.split(/\s+/).every((word) => text.includes(word));
+  }
+
+  function dayTitle(date) {
+    const today = A.today();
+    if (date === today) return A.t('common.today');
+    if (date === A.addDays(today, -1)) return A.t('common.yesterday');
+    return A.fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
+  }
+
+  A.pages.riwayat = {
+    render: function (root) {
+      const t = A.t;
+      const data = A.store.data;
+      const settings = data.settings;
+      const list = el('div', { class: 'history-list' });
+      const count = el('span', { class: 'muted' });
+
+      function update() {
+        const found = A.insights.sortRecent(data.transactions).filter((x) => matches(x, settings));
+        count.textContent = t('history.count', { n: found.length });
+        if (!found.length) {
+          list.replaceChildren(A.ui.empty('search', data.transactions.length ? t('history.emptyFiltered') : t('nav.history'),
+            data.transactions.length ? '' : t('history.empty'),
+            data.transactions.length ? el('button', { type: 'button', class: 'btn btn-secondary', onclick: clear }, t('history.clear')) : null));
+          return;
+        }
+        const groups = [];
+        for (const tx of found.slice(0, filter.limit)) {
+          if (!groups.length || groups[groups.length - 1].date !== tx.date) groups.push({ date: tx.date, items: [] });
+          groups[groups.length - 1].items.push(tx);
+        }
+        const nodes = groups.map((g) => {
+          const spent = A.sum(found.filter((x) => x.date === g.date), A.insights.expenseOf);
+          return el('section', { class: 'day' },
+            el('div', { class: 'day-head' }, el('h3', null, dayTitle(g.date)), spent ? el('span', null, '−' + A.money(spent)) : null),
+            el('ul', { class: 'list' }, g.items.map((x) => A.txRow(x, false))));
+        });
+        if (found.length > filter.limit) {
+          nodes.push(el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { filter.limit += 60; update(); } }, t('history.more')));
+        }
+        list.replaceChildren(...nodes);
+      }
+
+      function clear() {
+        filter = blank();
+        A.refresh(true);
+      }
+
+      const search = el('input', { type: 'search', placeholder: t('history.search'), 'aria-label': t('history.search'), value: filter.q, enterkeyhint: 'search' });
+      search.addEventListener('input', () => { filter.q = search.value; filter.limit = 60; update(); });
+      search.addEventListener('keydown', (e) => { if (e.key === 'Enter') search.blur(); });
+
+      const chips = el('div', { class: 'chip-scroll', role: 'radiogroup', 'aria-label': t('history.filters') });
+      const types = [['all', 'history.all'], ['pengeluaran', 'type.pengeluaran'], ['pemasukan', 'type.pemasukan'], ['pindah', 'type.pindah'], ['review', 'history.review'], ['fee', 'history.fee']];
+      const renderChips = () => chips.replaceChildren(...types.map(([value, key]) => el('button', {
+        type: 'button', role: 'radio', class: 'chip' + (filter.type === value ? ' on' : ''), 'aria-checked': filter.type === value ? 'true' : 'false',
+        onclick: () => { filter.type = value; filter.limit = 60; renderChips(); update(); }
+      }, t(key))));
+      renderChips();
+
+      const categories = new Map();
+      ['pengeluaran', 'pemasukan', 'pindah'].forEach((type) => A.categoryList(type, settings).forEach((c) => { if (!categories.has(c.id)) categories.set(c.id, c.name); }));
+      const select = el('select', { value: filter.category }, el('option', { value: '' }, t('history.allCategories')),
+        Array.from(categories, ([id, name]) => el('option', { value: id }, name)));
+      select.addEventListener('change', () => { filter.category = select.value; filter.limit = 60; update(); });
+      const sources = el('select', { value: filter.account }, el('option', { value: '' }, t('history.allAccounts')),
+        A.accountList(settings).filter((a) => a.active || data.transactions.some((x) => A.insights.involves(x, a.id)))
+          .map((a) => el('option', { value: a.id }, a.name)),
+        el('option', { value: 'none' }, t('history.noAccount')));
+      sources.addEventListener('change', () => { filter.account = sources.value; filter.limit = 60; update(); });
+      const dateInput = (key) => {
+        const input = el('input', { type: 'date', value: filter[key] });
+        input.addEventListener('change', () => { filter[key] = input.value; filter.limit = 60; update(); });
+        return input;
+      };
+      const more = el('details', { class: 'filters', open: filter.open },
+        el('summary', null, t('history.filters')),
+        el('div', { class: 'filter-grid' },
+          A.ui.field(t('acc.title'), sources),
+          A.ui.field(t('charts.category'), select),
+          el('div', { class: 'two-cols' }, A.ui.field(t('period.from'), dateInput('from')), A.ui.field(t('period.to'), dateInput('to'))),
+          A.linkButton(t('history.clear'), clear)));
+      more.addEventListener('toggle', () => { filter.open = more.open; });
+
+      root.replaceChildren(
+        el('div', { class: 'search' }, A.icon('search'), search),
+        chips, more,
+        el('div', { class: 'list-head' }, count, el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.excel.export() }, A.icon('download'), t('history.export'))),
+        list);
+      update();
+    }
+  };
+})();

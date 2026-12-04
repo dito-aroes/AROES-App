@@ -1,0 +1,299 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : halaman-atur.js
+ * Fungsi : Pengaturan: bahasa, kunci aplikasi, privasi, pencatatan
+ *          otomatis, kategori, notifikasi, data, dan sambungan.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const R = window.ArusReminder;
+  const el = A.el;
+  const APPS = ['myBCA', "Livin' by Mandiri", 'BRImo', 'Jenius', 'GoPay', 'OVO', 'DANA', 'ShopeePay'];
+  /* Isian yang belum disimpan tidak boleh hilang saat layar digambar ulang. */
+  const draft = { own: '', catName: '', catType: 'pengeluaran', parser: { app: 'myBCA', title: '', body: '' } };
+
+  function save(patch) {
+    return A.ui.saveFeedback(A.store.enqueue({ type: 'settings', patch: patch }), A.t('set.saved'));
+  }
+
+  const group = (title, ...rows) => el('section', { class: 'section' }, el('div', { class: 'section-head' }, el('h2', null, title)), el('div', { class: 'card' }, rows));
+  const block = (title, hint, ...content) => el('div', { class: 'row-block' },
+    title ? el('span', { class: 'row-title' }, title) : null, hint ? el('span', { class: 'row-hint' }, hint) : null, content);
+  const button = (label, onClick, style, icon) => el('button', { type: 'button', class: 'btn ' + (style || 'btn-secondary'), onclick: onClick }, icon ? A.icon(icon) : null, label);
+  const removable = (label, sub, onRemove) => el('li', { class: 'removable' },
+    el('span', null, label, sub ? el('small', null, sub) : null),
+    el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.remove') + ' ' + label, onclick: onRemove }, A.icon('close')));
+
+  function addRow(controls, onAdd) {
+    const form = el('form', { class: 'add-row', novalidate: true }, controls, el('button', { type: 'submit', class: 'btn btn-secondary' }, A.t('common.add')));
+    form.addEventListener('submit', (e) => { e.preventDefault(); onAdd(); });
+    return form;
+  }
+
+  function ownKeywords(settings) {
+    const t = A.t;
+    const input = el('input', { type: 'text', maxlength: '40', placeholder: t('set.ownPh'), 'aria-label': t('set.ownPh'), value: draft.own, autocapitalize: 'off', autocorrect: 'off' });
+    input.addEventListener('input', () => { draft.own = input.value; });
+    return block(t('set.own'), t('set.ownHint'),
+      settings.ownKeywords.length ? el('ul', { class: 'plain-list' }, settings.ownKeywords.map((word, i) => removable(word, '', () => {
+        save({ ownKeywords: settings.ownKeywords.filter((_, j) => j !== i) });
+        A.refresh();
+      }))) : null,
+      addRow([input], () => {
+        const value = input.value.trim();
+        if (value.length < 3) { A.ui.toast(t('set.ownErr'), 'error'); return A.ui.shake(input); }
+        draft.own = '';
+        input.blur();
+        save({ ownKeywords: settings.ownKeywords.filter((w) => w.toLowerCase() !== value.toLowerCase()).concat(value) });
+        A.refresh();
+      }));
+  }
+
+  function customCategories(settings) {
+    const t = A.t;
+    const name = el('input', { type: 'text', maxlength: '24', placeholder: t('set.catName'), 'aria-label': t('set.catName'), value: draft.catName });
+    name.addEventListener('input', () => { draft.catName = name.value; });
+    const type = el('select', { value: draft.catType, 'aria-label': t('xl.type') },
+      ['pengeluaran', 'pemasukan'].map((v) => el('option', { value: v }, t('type.' + v))));
+    type.addEventListener('change', () => { draft.catType = type.value; });
+    const list = settings.customCategories;
+    return [
+      list.length ? el('ul', { class: 'plain-list' }, list.map((c) => removable(c.name, t('type.' + c.type), async () => {
+        const yes = await A.ui.confirm({ title: t('set.catDeleteTitle', { name: c.name }), text: t('set.catDeleteText') });
+        if (!yes) return;
+        save({ customCategories: A.store.data.settings.customCategories.filter((x) => x.id !== c.id) });
+        A.refresh();
+      }))) : el('p', { class: 'muted' }, t('set.catNone')),
+      addRow([name, type], () => {
+        const value = name.value.trim();
+        if (!value) { A.ui.toast(t('set.catErr'), 'error'); return A.ui.shake(name); }
+        const id = 'c_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
+        draft.catName = '';
+        name.blur();
+        save({ customCategories: list.concat({ id: id, name: value, type: type.value }) });
+        A.refresh();
+      })
+    ];
+  }
+
+  async function runTest() {
+    const t = A.t;
+    const toast = A.ui.toast(t('set.testing'), 'loading');
+    try {
+      const res = await A.push.sendTest();
+      const push = res.push || {};
+      const tx = res.tx;
+      const mail = res.email || {};
+      const parts = [];
+      const pushFailed = !!push.devices && (!push.ok || !!(tx && tx.failed));
+      if (!push.devices) parts.push(t('set.testPushNone'));
+      else if (!pushFailed) parts.push(t('set.testPushOk'));
+      else parts.push(t('set.testPushFail', { error: (push.errors || []).concat((tx && tx.errors) || []).join(', ') || '?' }));
+      if (tx && !tx.devices && push.devices) parts.push(t('set.testTxNoKey'));
+      if (mail.ok) parts.push(t('set.testEmailOk', { email: mail.to }));
+      else parts.push(t(mail.error === 'off' ? 'set.testEmailOff' : 'set.testEmailFail'));
+      const good = (push.ok > 0 || mail.ok) && !pushFailed && !(mail.error && mail.error !== 'off');
+      toast.update(t('set.testResult', { detail: parts.join(', ') }), good ? 'success' : 'error', 9000);
+    } catch (e) {
+      toast.update(A.errorText(e.code), 'error');
+    }
+  }
+
+  function notifications(settings) {
+    const t = A.t;
+    const info = A.store.data.push;
+    const notify = settings.notify;
+    const on = A.push.isOn();
+
+    const email = el('input', { type: 'email', inputmode: 'email', autocapitalize: 'off', autocorrect: 'off', maxlength: '100', value: notify.email || '' });
+    email.addEventListener('change', () => {
+      const value = email.value.trim();
+      if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { A.ui.toast(A.errorText('invalid_email'), 'error'); return A.ui.shake(email); }
+      if (value !== notify.email) save({ notify: { email: value } });
+    });
+    const hour = el('select', { value: String(notify.hour) },
+      Array.from({ length: 17 }, (_, i) => i + 5).map((h) => el('option', { value: String(h) }, String(h).padStart(2, '0') + '.00 WIB')));
+    hour.addEventListener('change', () => save({ notify: { hour: Number(hour.value) } }));
+
+    const offsets = new Set((notify.defaultOffsets || []).map(Number));
+    const chips = el('div', { class: 'chip-row' },
+      R.OFFSETS.map((n) => el('button', {
+        type: 'button', class: 'chip' + (offsets.has(n) ? ' on' : ''), 'aria-pressed': offsets.has(n) ? 'true' : 'false',
+        onclick: () => {
+          if (offsets.has(n)) offsets.delete(n); else offsets.add(n);
+          save({ notify: { defaultOffsets: R.OFFSETS.filter((x) => offsets.has(x)) } });
+          A.refresh();
+        }
+      }, offsets.has(n) ? A.icon('check') : null, 'H-' + n)),
+      el('span', { class: 'chip on locked' }, A.icon('check'), t('rem.dayH')));
+
+    const emailField = A.ui.field(t('set.emailAddress'), email);
+    emailField.hidden = !notify.emailOn;
+
+    const txPush = el('select', { value: notify.txPush || 'all' },
+      ['all', 'auto', 'off'].map((v) => el('option', { value: v }, t('set.txPush.' + v))));
+    txPush.addEventListener('change', () => { save({ notify: { txPush: txPush.value } }); A.refresh(); });
+
+    return [
+      group(t('set.notifications'),
+        el('div', { class: 'row' },
+          el('div', { class: 'row-text' },
+            el('span', { class: 'row-title' }, t('set.push')),
+            el('span', { class: 'row-hint' }, t(on ? 'set.pushOn' : 'set.pushOff') + '. ' + t('set.devices', { n: info.devices || 0 }))),
+          on
+            ? button(t('set.pushDisable'), () => A.push.disable().then(() => A.ui.toast(t('set.pushDisabled'), 'success'), () => A.ui.toast(A.errorText('network'), 'error')), 'btn-small btn-secondary')
+            : button(t('set.pushEnable'), A.enablePush, 'btn-small btn-primary')),
+        info.lastError ? el('p', { class: 'form-error row-block' }, t('set.lastPushError', { error: info.lastError })) : null,
+        el('div', { class: 'row-block' }, button(t('set.test'), runTest, 'btn-secondary btn-block', 'bell'))),
+      group(t('set.txNotify'),
+        el('div', { class: 'row-block' }, A.ui.field(t('set.txPushLabel'), txPush, t('set.txPushHint'))),
+        notify.txPush === 'off' ? null : A.ui.toggle(t('set.txAmount'), t('set.txAmountHint'), notify.txAmount !== false, (v) => save({ notify: { txAmount: v } })),
+        notify.txPush === 'off' ? null : el('p', { class: 'row-block row-hint' }, t('set.previewHint'))),
+      group(t('set.notify'),
+        A.ui.toggle(t('set.email'), t('set.emailHint'), !!notify.emailOn, (v) => { emailField.hidden = !v; save({ notify: { emailOn: v } }); }),
+        el('div', { class: 'row-block' }, emailField),
+        el('div', { class: 'row-block' }, A.ui.field(t('set.hour'), hour, t('set.hourHint'))),
+        block(t('set.defaultOffsets'), t('rem.dayHNote'), chips))
+    ];
+  }
+
+  async function openLog() {
+    const t = A.t;
+    const holder = el('div', null, el('p', { class: 'loading-line' }, el('span', { class: 'spinner' }), t('set.logLoading')));
+    A.ui.sheet({ title: t('set.log'), className: 'sheet-form', body: holder });
+    try {
+      const res = await A.api('log', {});
+      if (!res.rows.length) return holder.replaceChildren(A.ui.empty('inbox', t('set.log'), t('set.logEmpty')));
+      holder.replaceChildren(el('ul', { class: 'log-list' }, res.rows.map((row) => {
+        const recorded = row.status === 'tercatat';
+        const when = A.isDate(row.at.slice(0, 10)) ? A.fmtDate(row.at.slice(0, 10), { day: 'numeric', month: 'short' }) + ' ' + row.at.slice(11, 16) : row.at;
+        const note = [row.reason ? t('reason.' + row.reason) : '', row.amount ? A.money(row.amount) : ''].filter(Boolean).join(', ');
+        return el('li', null,
+          el('div', { class: 'log-head' }, el('strong', null, row.app), el('span', { class: 'badge ' + (recorded ? 'ok' : 'plain') }, t(recorded ? 'log.recorded' : 'log.ignored')), el('time', null, when)),
+          note ? el('p', { class: 'log-reason' }, note) : null,
+          el('p', { class: 'raw' }, A.maskText(row.text)));
+      })));
+    } catch (e) {
+      holder.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code)));
+    }
+  }
+
+  function openParserTest() {
+    const t = A.t;
+    const d = draft.parser;
+    const app = el('select', { value: d.app }, APPS.map((name) => el('option', { value: name }, name)));
+    const title = el('input', { type: 'text', maxlength: '300', value: d.title });
+    const body = el('textarea', { rows: '4', maxlength: '1000', value: d.body });
+    app.addEventListener('change', () => { d.app = app.value; });
+    title.addEventListener('input', () => { d.title = title.value; });
+    body.addEventListener('input', () => { d.body = body.value; });
+    const result = el('div', { 'aria-live': 'polite' });
+    const run = button(t('set.parserRun'), async () => {
+      if (!(title.value.trim() || body.value.trim())) { A.ui.shake(body); return result.replaceChildren(el('p', { class: 'form-error' }, t('set.parserEmpty'))); }
+      run.disabled = true;
+      result.replaceChildren(el('p', { class: 'loading-line' }, el('span', { class: 'spinner' }), t('set.logLoading')));
+      try {
+        const r = (await A.api('parseTest', { app: app.value, title: title.value, body: body.value })).result;
+        if (r.status !== 'ok') {
+          result.replaceChildren(el('p', { class: 'parse-ignored' }, t('set.parserIgnored', { reason: t('reason.' + r.reason) })));
+        } else {
+          const rows = [
+            [t('xl.type'), t('type.' + r.type)],
+            [t('tx.amount'), A.fmtRp(r.amount)],
+            [t('tx.fee'), A.fmtRp(r.fee || 0)],
+            [t('acc.title'), A.accountRoute(r, A.store.data.settings)],
+            [t('tx.category'), A.categoryInfo(r.category, r.type, A.store.data.settings).name],
+            [t('xl.merchant'), r.merchant || '-'],
+            [t('tx.needsReview'), r.review ? t('xl.yes') : '-']
+          ];
+          result.replaceChildren(el('dl', { class: 'insights' }, rows.map((x) => el('div', { class: 'insight' }, el('dt', null, x[0]), el('dd', null, x[1])))));
+        }
+      } catch (e) {
+        result.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code)));
+      }
+      run.disabled = false;
+    }, 'btn-primary btn-block');
+    A.ui.sheet({
+      title: t('set.parser'), className: 'sheet-form',
+      body: [el('p', { class: 'field-hint' }, t('set.parserHint')), A.ui.field(t('set.parserApp'), app), A.ui.field(t('set.parserTitle'), title), A.ui.field(t('set.parserBody'), body), result],
+      footer: run
+    });
+  }
+
+  async function syncNow() {
+    const toast = A.ui.toast(A.t('sync.syncing'), 'loading');
+    await A.store.sync();
+    if (A.store.status === 'ok') toast.update(A.t('sync.ok'), 'success');
+    else toast.update(A.errorText(A.store.errorCode), 'error');
+  }
+
+  async function disconnect() {
+    const t = A.t;
+    const yes = await A.ui.confirm({ title: t('set.disconnectTitle'), text: t('set.disconnectText'), confirmLabel: t('set.disconnect') });
+    if (yes) await A.forgetDevice();
+  }
+
+  /* Menghapus semua yang tersimpan di HP ini. Data di Google Sheet tetap ada. */
+  A.forgetDevice = async function () {
+    /* Gagal membersihkan notifikasi (misalnya offline) tidak boleh membatalkan penghapusan. */
+    const patient = (work) => Promise.race([work, new Promise((resolve) => setTimeout(resolve, 4000))]);
+    try { await patient(A.push.disable()); } catch (e) { console.warn(e); }
+    try { await patient(A.push.clearSnapshot()); } catch (e) { console.warn(e); }
+    A.push.updateBadge(0);
+    A.store.disconnect();
+  };
+
+  function lockSettings() {
+    const t = A.t;
+    const L = A.lock;
+    if (!L.supported()) return group(t('lock.group'), el('p', { class: 'row-block row-hint' }, t('lock.unsupported')));
+    const on = L.isOn();
+    /* Permintaan Face ID harus dipanggil langsung dari ketukan (aturan Safari). */
+    const flip = (next) => {
+      const work = next ? L.enable() : L.disable();
+      work.then(() => A.ui.toast(t(next ? 'lock.enabled' : 'lock.disabled'), 'success'),
+        (e) => A.ui.toast(L.reason(e), 'error'))
+        .finally(() => A.refresh());
+    };
+    return group(t('lock.group'),
+      A.ui.toggle(t('lock.toggle'), t('lock.toggleHint'), on, flip),
+      on ? block(t('lock.grace'), t('lock.graceHint'),
+        A.ui.segmented(L.GRACE.map((s) => ({ value: String(s), label: t('lock.grace.' + s) })), String(L.grace()), (v) => L.setGrace(Number(v)), t('lock.grace'))) : null,
+      el('p', { class: 'row-block row-hint' }, t('lock.note')));
+  }
+
+  A.pages.atur = {
+    render: function (root) {
+      const t = A.t;
+      const S = A.store;
+      const settings = S.data.settings;
+      const sheetUrl = /^https:\/\/docs\.google\.com\//.test(S.data.sheetUrl || '') ? S.data.sheetUrl : '';
+
+      root.replaceChildren(
+        el('div', { class: 'page-head' }, el('h1', null, t('set.title'))),
+        group(t('set.language'), el('div', { class: 'row-block' },
+          A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),
+        lockSettings(),
+        group(t('set.privacy'),
+          A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
+          el('p', { class: 'row-block row-hint' }, t('set.privacyNote'))),
+        group(t('set.recording'),
+          A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
+          A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v }))),
+        group(t('set.auto'),
+          block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
+          ownKeywords(settings),
+          el('div', { class: 'row-block stack' }, button(t('set.log'), openLog, 'btn-secondary btn-block', 'navList'), button(t('set.parser'), openParserTest, 'btn-secondary btn-block', 'search'))),
+        group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings))),
+        ...notifications(settings),
+        group(t('set.data'), el('div', { class: 'row-block stack' },
+          button(t('set.export'), () => A.excel.export(), 'btn-primary btn-block', 'download'),
+          button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
+          sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
+          button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
+        el('p', { class: 'footnote' }, t('set.install')),
+        el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote' }, t('set.version', { v: A.VERSION }))));
+    }
+  };
+})();

@@ -1,0 +1,335 @@
+/* =====================================================================
+ * AROES - APLIKASI WEB
+ * File   : app.js
+ * Fungsi : Kerangka aplikasi: layar sambungan, bilah atas dengan tombol
+ *          sensor nominal, navigasi bawah, tombol Tambah Transaksi,
+ *          dan pemasangan service worker.
+ * ===================================================================== */
+(function () {
+  'use strict';
+  const A = window.Arus;
+  const S = A.store;
+  const R = window.ArusReminder;
+  const el = A.el;
+  const NAV = [
+    ['beranda', 'navHome', 'nav.home'], ['dana', 'wallet', 'nav.funds'], ['grafik', 'navChart', 'nav.charts'],
+    ['riwayat', 'navList', 'nav.history'], ['pengingat', 'navBell', 'nav.reminders']
+  ];
+  /* Pengaturan dibuka lewat tombol gerigi di bilah atas. */
+  const ROUTES = NAV.map((n) => n[0]).concat('atur');
+  const host = document.getElementById('app');
+  const draft = { url: '', token: '' };
+  let route = 'beranda';
+  let shell = null;
+  let connecting = false;
+  let signature = '';
+  let waitingFocus = false;
+  let pending = null;
+  let deviceTimer = 0;
+  let refreshedAt = 0;
+
+  A.lang = A.prefs.lang || 'id';
+  A.privacy.hidden = A.prefs.hideOnOpen ? true : !!A.prefs.hidden;
+  document.documentElement.lang = A.lang;
+
+  /* ---------- Sensor nominal ---------- */
+  function setHidden(value) {
+    A.privacy.hidden = value;
+    A.prefs.hidden = value;
+    A.savePrefs();
+    if (shell) A.refresh();
+    document.dispatchEvent(new Event('arus-privacy'));
+  }
+  A.togglePrivacy = () => setHidden(!A.privacy.hidden);
+
+  /* ---------- Rute ---------- */
+  function parseHash() {
+    const parts = location.hash.replace(/^#/, '').split('/');
+    route = ROUTES.includes(parts[0]) ? parts[0] : 'beranda';
+    if ((route === 'pengingat' || route === 'riwayat') && parts[1]) setPending(route, parts[1]);
+  }
+  A.go = function (name) {
+    if (location.hash === '#' + name) {
+      route = name;
+      A.refresh();
+      window.scrollTo(0, 0);
+    } else {
+      location.hash = name;
+    }
+  };
+
+  /* Membuka transaksi atau pengingat yang diketuk dari notifikasi. */
+  function setPending(kind, id) {
+    const want = { kind: kind, id: id };
+    pending = want;
+    S.sync().then(() => {
+      openPending();
+      if (pending === want && shell && S.status === 'ok') {
+        pending = null;
+        history.replaceState(null, '', '#' + kind);
+        A.ui.toast(A.t(kind === 'riwayat' ? 'open.txGone' : 'open.remGone'), 'info');
+      }
+    });
+  }
+  function openPending() {
+    if (!pending || !shell) return;
+    const want = pending;
+    const found = (want.kind === 'riwayat' ? S.data.transactions : S.data.reminders).find((x) => x.id === want.id);
+    if (!found) return;
+    pending = null;
+    history.replaceState(null, '', '#' + want.kind);
+    if (want.kind === 'riwayat') A.openTxForm({ tx: found });
+    else A.openReminderForm({ reminder: found });
+  }
+
+  /* ---------- Layar sambungan ---------- */
+  function connectScreen() {
+    shell = null;
+    const t = A.t;
+    const url = el('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://script.google.com/macros/s/…/exec', value: draft.url });
+    const token = el('input', { type: 'password', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', value: draft.token });
+    url.addEventListener('input', () => { draft.url = url.value; });
+    token.addEventListener('input', () => { draft.token = token.value; });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, t('connect.button'));
+    const form = el('form', { class: 'connect-form', novalidate: true },
+      A.ui.field(t('connect.url'), url, t('connect.urlHint')), A.ui.field(t('connect.token'), token), error, submit);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (connecting) return;
+      connecting = true;
+      submit.disabled = true;
+      error.textContent = '';
+      submit.textContent = t('connect.connecting');
+      try {
+        await S.connect(url.value, token.value);
+        connecting = false;
+        draft.url = '';
+        draft.token = '';
+        start();
+        A.ui.toast(A.t('connect.done'), 'success');
+        if (S.status === 'ok' && S.data.settings.lang !== A.lang) S.enqueue({ type: 'settings', patch: { lang: A.lang } });
+      } catch (err) {
+        connecting = false;
+        submit.disabled = false;
+        submit.textContent = t('connect.button');
+        error.textContent = A.errorText(err.code);
+        A.ui.shake(form);
+      }
+    });
+    host.replaceChildren(el('main', { class: 'connect' },
+      A.brand(true),
+      el('h1', null, t('connect.title')),
+      el('p', { class: 'muted' }, t('connect.intro')),
+      A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')),
+      form,
+      el('p', { class: 'field-hint' }, t('connect.iosNote'))));
+  }
+
+  /* ---------- Kerangka utama ---------- */
+  function buildShell() {
+    const t = A.t;
+    const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else S.sync(); } });
+    const eye = el('button', { type: 'button', class: 'eye', onclick: () => A.togglePrivacy() });
+    const gear = el('button', { type: 'button', class: 'gear', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
+    const banner = el('div', { class: 'banner', role: 'status', hidden: true });
+    const view = el('main', { class: 'view' });
+    const links = NAV.map(([name, icon, key]) => {
+      const badge = name === 'pengingat' ? el('span', { class: 'nav-badge', hidden: true }) : null;
+      const link = el('a', { href: '#' + name, class: 'nav-item', onclick: () => { if (route === name) window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+        el('span', { class: 'nav-icon' }, A.icon(icon), badge), el('span', null, t(key)));
+      return { name: name, link: link, badge: badge };
+    });
+    const fab = el('button', { type: 'button', class: 'fab', 'aria-label': t('fab.add'), onclick: () => A.openTxForm({}) },
+      A.icon('plus'), el('span', null, t('fab.add')));
+    host.replaceChildren(
+      el('header', { class: 'top' }, A.brand(), sync, gear, eye),
+      banner, view, fab,
+      el('nav', { class: 'nav' }, links.map((l) => l.link)));
+    shell = { sync: sync, eye: eye, gear: gear, banner: banner, view: view, links: links, fab: fab };
+    signature = '';
+  }
+
+  function updateChrome() {
+    if (!shell) return;
+    const t = A.t;
+    const waiting = S.outbox.length;
+    let state = S.status;
+    let text = '';
+    if (state === 'syncing') text = t('sync.syncing');
+    else if (state === 'auth') text = t('sync.auth');
+    else if (waiting) { text = t('sync.pending', { n: waiting }); state = 'pending'; }
+    else if (state === 'ok') text = t('sync.ok');
+    else if (state === 'offline') text = t('sync.offline');
+    else if (state === 'error') text = t('sync.error');
+    shell.sync.className = 'sync sync-' + state;
+    shell.sync.replaceChildren(el('span', { class: 'sync-dot' }), el('span', null, text));
+    shell.sync.hidden = !text;
+
+    const hidden = A.privacy.hidden;
+    shell.eye.className = 'eye' + (hidden ? '' : ' open');
+    shell.eye.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    shell.eye.setAttribute('aria-label', t(hidden ? 'privacy.show' : 'privacy.hide'));
+    shell.eye.replaceChildren(A.icon(hidden ? 'eyeOff' : 'eye'));
+
+    if (route === 'atur') shell.gear.setAttribute('aria-current', 'page');
+    else shell.gear.removeAttribute('aria-current');
+
+    const count = R.attentionCount(S.data.reminders, A.today());
+    shell.links.forEach((l) => {
+      if (l.name === route) l.link.setAttribute('aria-current', 'page');
+      else l.link.removeAttribute('aria-current');
+      if (l.badge) {
+        l.badge.hidden = !count;
+        l.badge.textContent = count > 9 ? '9+' : String(count);
+      }
+    });
+
+    let message = '';
+    if (S.status === 'auth') message = t('banner.auth');
+    else if (S.status === 'error') message = A.errorText(S.errorCode);
+    shell.banner.textContent = message;
+    shell.banner.hidden = !message;
+  }
+
+  const isLoading = () => S.status === 'syncing' && !S.lastSync && !S.data.transactions.length && !S.data.reminders.length;
+  const sign = () => JSON.stringify([S.data, A.privacy.hidden, A.lang, A.today(), A.push.isOn(), isLoading(), route]);
+
+  function renderView() {
+    if (!shell) return;
+    S.roll();
+    if (isLoading() && route !== 'atur') {
+      shell.view.replaceChildren(el('div', { class: 'skeletons', 'aria-label': A.t('app.loading') },
+        el('div', { class: 'skeleton tall' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' })));
+    } else {
+      A.pages[route].render(shell.view);
+    }
+    shell.view.dataset.route = route;
+    signature = sign();
+  }
+
+  /* Gambar ulang ditunda bila pengguna sedang mengetik di layar. */
+  function scheduleView() {
+    if (!shell) return;
+    const active = document.activeElement;
+    if (active && shell.view.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && shell.view.dataset.route === route) {
+      if (waitingFocus) return;
+      waitingFocus = true;
+      active.addEventListener('blur', () => setTimeout(() => {
+        waitingFocus = false;
+        if (shell && sign() !== signature) scheduleView();
+      }, 400), { once: true });
+      return;
+    }
+    renderView();
+  }
+
+  A.refresh = function () {
+    renderView();
+    updateChrome();
+  };
+
+  function updateDevice() {
+    clearTimeout(deviceTimer);
+    deviceTimer = setTimeout(() => {
+      if (!S.config) return;
+      A.push.updateBadge(R.attentionCount(S.data.reminders, A.today()));
+      A.push.writeSnapshot();
+    }, 500);
+  }
+
+  function onStore() {
+    if (connecting) return;
+    if (!S.config) {
+      if (shell) {
+        A.ui.closeAll();
+        connectScreen();
+      }
+      return;
+    }
+    if (!shell) return;
+    S.roll();
+    updateChrome();
+    if (sign() !== signature) {
+      scheduleView();
+      updateDevice();
+    }
+    if (S.status === 'ok' && S.lastSync !== refreshedAt) {
+      refreshedAt = S.lastSync;
+      A.push.refresh();
+    }
+    openPending();
+  }
+
+  function start() {
+    buildShell();
+    A.refresh();
+    updateDevice();
+    openPending();
+  }
+
+  A.setLanguage = function (lang) {
+    A.lang = lang;
+    A.prefs.lang = lang;
+    A.savePrefs();
+    document.documentElement.lang = lang;
+    A.lock.relabel();
+    if (!shell) return connectScreen();
+    buildShell();
+    A.refresh();
+    updateDevice();
+    S.enqueue({ type: 'settings', patch: { lang: lang } });
+  };
+
+  /* ---------- Peristiwa ---------- */
+  S.subscribe(onStore);
+  S.onBackgroundError = (result) => A.ui.toast(A.t('save.failed', { reason: A.errorText(result.error) }), 'error');
+
+  window.addEventListener('hashchange', () => {
+    parseHash();
+    if (!shell) return;
+    A.refresh();
+    window.scrollTo(0, 0);
+    openPending();
+  });
+  window.addEventListener('scroll', () => { if (shell) shell.fab.classList.toggle('compact', window.scrollY > 90); }, { passive: true });
+  window.addEventListener('online', () => S.sync());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (A.prefs.hideOnOpen && !A.privacy.hidden) setHidden(true);
+    } else if (shell) {
+      S.roll();
+      if (sign() !== signature) { scheduleView(); updateDevice(); }
+      S.sync();
+    }
+  });
+  setInterval(() => { if (shell && document.visibilityState === 'visible') S.sync(); }, 90000);
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => A.push.init(registration))
+      .catch((e) => console.warn(e));
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'arus-sync') S.sync();
+      if (!event.data || event.data.type !== 'arus-open') return;
+      const target = String(event.data.url).split('#')[1] || 'beranda';
+      if (location.hash === '#' + target) {
+        parseHash();
+        openPending();
+      } else {
+        location.hash = target;
+      }
+    });
+  }
+
+  parseHash();
+  if (S.config) {
+    /* Layar ditutup dulu supaya isinya tidak sempat terlihat. */
+    A.lock.onStart();
+    start();
+    S.sync();
+  } else {
+    connectScreen();
+  }
+})();
