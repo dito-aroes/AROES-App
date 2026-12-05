@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.12.0';
+const ARUS_VERSION = '1.13.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -132,7 +132,7 @@ function setup() {
   const savedId = props.getProperty('SHEET_ID');
   /* Salinan spreadsheet tidak boleh mewarisi kode rahasia spreadsheet asalnya. */
   if (ss && savedId && savedId !== ss.getId()) {
-    ['TOKEN', 'SAMBUNG', 'DEVICES', 'MASUK', 'VERIFIKASI'].forEach(function (k) { props.deleteProperty(k); });
+    ['TOKEN', 'SAMBUNG', 'DEVICES', 'DEVICE_SEEN', 'DICABUT', 'MASUK', 'VERIFIKASI'].forEach(function (k) { props.deleteProperty(k); });
     saveSubscriptions_([]);
   }
   if (!ss && savedId) ss = SpreadsheetApp.openById(savedId);
@@ -202,7 +202,7 @@ function doPost(e) {
     if (body.action === 'loginConfirm') return json_(selesaikanMasuk_(body));
 
     const rahasia = isTokenValid_(body.token);
-    if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: 'unauthorized' });
+    if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: kunciDicabut_(body.token) ? 'device_removed' : 'unauthorized' });
     if (rahasia && wajibVerifikasi_()) {
       if (AKSI_KODE_RAHASIA.indexOf(body.action) < 0) return json_({ ok: false, error: 'verify_device' });
       if (body.action === 'ping') return json_({ ok: true, version: ARUS_VERSION, verify: true });
@@ -227,8 +227,11 @@ function route_(body) {
     case 'attAdd': return handleAttAdd_(body);
     case 'attGet': return handleAttGet_(body);
     case 'attDelete': return withLock_(function () { return handleAttDelete_(body); });
+    case 'devices': return perangkatTerhubung_(body);
+    case 'deviceRemove': return withLock_(function () { return hapusPerangkat_(body); });
+    case 'secure': return withLock_(function () { return amankanAkun_(body); });
     case 'log': return { ok: true, rows: readNotifLog_() };
-    case 'pushSubscribe': return withLock_(function () { addSubscription_(body.endpoint, body.keys, body.app); return { ok: true, devices: getSubscriptions_().length }; });
+    case 'pushSubscribe': return withLock_(function () { addSubscription_(body.endpoint, body.keys, body.app, body.token); return { ok: true, devices: getSubscriptions_().length }; });
     case 'pushUnsubscribe': return withLock_(function () { removeSubscription_(body.endpoint); return { ok: true, devices: getSubscriptions_().length }; });
     case 'testNotif': return withLock_(function () { return kirimTes_(); });
     case 'rates': return withLock_(function () { refreshRates_(true); return { ok: true, rates: publicRates_() }; });
@@ -450,7 +453,7 @@ function snapshot_() {
     calendar: publicCalendar_(),
     settings: getSettings_(),
     rates: publicRates_(),
-    push: { publicKey: prop_('VAPID_PUBLIC') || '', devices: getSubscriptions_().length, lastError: prop_('PUSH_LAST_ERROR') || '' }
+    push: { publicKey: prop_('VAPID_PUBLIC') || '', epoch: Number(prop_('PUSH_EPOCH') || 0), devices: getSubscriptions_().length, lastError: prop_('PUSH_LAST_ERROR') || '' }
   };
 }
 

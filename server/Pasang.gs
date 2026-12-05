@@ -180,7 +180,121 @@ function daftarPerangkat_() {
 function kunciPerangkatSah_(token) {
   if (typeof token !== 'string' || !/^dev_[a-f0-9]{64}$/.test(token)) return false;
   const sidik = sidik_(token);
-  return daftarPerangkat_().some(function (d) { return d.h === sidik; });
+  const ada = daftarPerangkat_().some(function (d) { return d.h === sidik; });
+  if (ada) catatAktif_(idPerangkat_(sidik));
+  return ada;
+}
+
+/* ---------- Daftar perangkat terhubung ---------- */
+
+/* Pengenal pendek untuk aplikasi: sidik lengkapnya tidak pernah dikirim. */
+function idPerangkat_(sidik) { return String(sidik).replace(/[^A-Za-z0-9]/g, '').slice(0, 16); }
+
+function bacaAktif_() {
+  try { return JSON.parse(prop_('DEVICE_SEEN') || '{}') || {}; } catch (e) { return {}; }
+}
+
+/* Terakhir aktif, ditulis paling sering sekali sejam. */
+function catatAktif_(id) {
+  const aktif = bacaAktif_();
+  if (aktif[id] && Date.now() - Date.parse(aktif[id]) < 3600000) return;
+  const baru = {};
+  daftarPerangkat_().forEach(function (d) { const k = idPerangkat_(d.h); if (aktif[k]) baru[k] = aktif[k]; });
+  baru[id] = nowIso_();
+  setProp_('DEVICE_SEEN', JSON.stringify(baru));
+}
+
+function daftarDicabut_() {
+  try { return JSON.parse(prop_('DICABUT') || '[]') || []; } catch (e) { return []; }
+}
+
+/* Perangkat yang dikeluarkan pemiliknya diberi tahu, supaya menghapus salinan datanya. */
+function kunciDicabut_(token) {
+  return typeof token === 'string' && /^dev_[a-f0-9]{64}$/.test(token) && daftarDicabut_().indexOf(sidik_(token)) >= 0;
+}
+
+function cabut_(sidik) {
+  setProp_('DICABUT', JSON.stringify(daftarDicabut_().concat(sidik).slice(-30)));
+}
+
+function perangkatTerhubung_(body) {
+  const kini = idPerangkat_(sidik_(String(body.token)));
+  const aktif = bacaAktif_();
+  return {
+    ok: true, max: MASUK.perangkat,
+    devices: daftarPerangkat_().map(function (d) {
+      const id = idPerangkat_(d.h);
+      return { id: id, name: d.n, at: d.at, seen: aktif[id] || '', current: id === kini };
+    })
+  };
+}
+
+function beriTahuPemilik_(subjek, baris) {
+  try { kirimEmailPemilik_(subjek, baris); return true; } catch (e) { console.error(e); return false; }
+}
+
+/** Mengeluarkan satu perangkat lain: aksesnya putus saat itu juga, lalu pemilik ditanyai lewat email. */
+function hapusPerangkat_(body) {
+  const sidik = sidik_(String(body.token));
+  if (body.id === idPerangkat_(sidik)) fail_('device_current');
+  const daftar = daftarPerangkat_();
+  const korban = daftar.filter(function (d) { return idPerangkat_(d.h) === body.id; })[0];
+  if (!korban) return perangkatTerhubung_(body);
+  const sisa = daftar.filter(function (d) { return d !== korban; });
+  setProp_('DEVICES', JSON.stringify(sisa));
+  cabut_(korban.h);
+  saringLangganan_(sisa.map(function (d) { return idPerangkat_(d.h); }));
+  const oleh = (daftar.filter(function (d) { return d.h === sidik; })[0] || {}).n || '-';
+  const en = body.lang === 'en';
+  const kirim = beriTahuPemilik_(en ? 'AROES: a device was removed. Was it you?' : 'AROES: perangkat dikeluarkan. Benar kamu?', en ? [
+    'The device "' + korban.n + '" was removed from your AROES by the device "' + oleh + '". It can no longer open your data.',
+    '',
+    'WAS IT YOU? Then there is nothing to do.',
+    '',
+    'NOT YOU? Secure your account now (your data stays):',
+    '- In AROES: Settings > Security & Privacy > Connected Devices > Not Me? Secure Account.',
+    '- If you cannot open AROES: open Apps Script and run the function gantiKodeRahasia.',
+    'Both sign out every device and create a new secret code. Update the code in your phone shortcut afterwards.',
+    'If you also want your data gone, use Delete All Data in AROES after reconnecting; this cannot be undone.',
+    '',
+    'You may ignore this email, but if it was not you, you do so at your own risk.'
+  ] : [
+    'Perangkat "' + korban.n + '" dikeluarkan dari AROES-mu oleh perangkat "' + oleh + '". Ia tidak bisa lagi membuka datamu.',
+    '',
+    'BENAR KAMU? Tidak perlu melakukan apa pun.',
+    '',
+    'BUKAN KAMU? Segera amankan akunmu (data tetap ada):',
+    '- Di AROES: Pengaturan > Keamanan & Privasi > Perangkat Terhubung > Bukan Saya? Amankan Akun.',
+    '- Kalau AROES tidak bisa dibuka: buka Apps Script dan jalankan fungsi gantiKodeRahasia.',
+    'Keduanya mengeluarkan semua perangkat dan membuat kode rahasia baru. Sesudahnya perbarui kode di Pintasan HP-mu.',
+    'Kalau datamu juga ingin dihapus, pakai Hapus Semua Data di AROES setelah menyambung lagi; ini tidak bisa dibatalkan.',
+    '',
+    'Email ini boleh diabaikan, tetapi bila bukan kamu, risikonya kamu tanggung sendiri (do it at your own risk).'
+  ]);
+  return Object.assign(perangkatTerhubung_(body), { mailed: kirim });
+}
+
+/** "Bukan saya": semua perangkat keluar dan kode rahasia diganti. Data tetap.
+ *  Kode baru tidak dikirim ke aplikasi; pemilik membacanya sendiri di Apps Script. */
+function amankanAkun_(body) {
+  const sidik = sidik_(String(body.token));
+  daftarPerangkat_().forEach(function (d) { if (d.h !== sidik) cabut_(d.h); });
+  setProp_('TOKEN', buatKode_());
+  lupakanPerangkat_();
+  saveSubscriptions_([]);
+  const en = body.lang === 'en';
+  const kirim = beriTahuPemilik_(en ? 'AROES: your account was secured' : 'AROES: akunmu sudah diamankan', en ? [
+    'All devices were signed out and the secret code was replaced. Your data is unchanged.',
+    '',
+    'To reconnect: open your AROES spreadsheet and use the AROES menu to connect a phone, or run lihatKodeRahasia in Apps Script.',
+    'Then put the new code in your phone shortcut.'
+  ] : [
+    'Semua perangkat sudah dikeluarkan dan kode rahasia sudah diganti. Datamu tidak berubah.',
+    '',
+    'Untuk menyambung lagi: buka spreadsheet AROES-mu dan pakai menu AROES untuk menyambungkan HP, atau jalankan lihatKodeRahasia di Apps Script.',
+    'Lalu masukkan kode baru ke Pintasan di HP-mu.'
+  ]);
+  return { ok: true, mailed: kirim };
 }
 
 function namaPerangkat_(nama) {

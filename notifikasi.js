@@ -28,16 +28,18 @@
   }
 
   /* Naikkan bila isi pendaftaran berubah, supaya perangkat mendaftar ulang. */
-  const FORMAT = 2;
+  const FORMAT = 3;
   /* iOS 18.4 ke atas membuka halaman tujuan sendiri (Declarative Web Push);
      server perlu tahu alamat aplikasi ini untuk menyusun tujuannya. */
   const declarative = () => 'pushManager' in window || A.device.type === 'iphone' || A.device.type === 'ipad';
   const register = async (subscription) => {
+    const epoch = A.store.data.push.epoch || 0;
     const res = await A.api('pushSubscribe', {
       endpoint: subscription.endpoint, keys: subscription.toJSON().keys,
       app: declarative() ? new URL('./', location.href).href : ''
     });
     A.prefs.pushFormat = FORMAT;
+    A.prefs.pushEpoch = epoch;
     return res;
   };
 
@@ -67,7 +69,7 @@
       return;
     }
     if (Notification.permission !== 'granted') return;
-    if (A.prefs.pushEndpoint === N.subscription.endpoint && A.prefs.pushFormat === FORMAT && S.data.push.devices > 0) return;
+    if (A.prefs.pushEndpoint === N.subscription.endpoint && A.prefs.pushFormat === FORMAT && (A.prefs.pushEpoch || 0) === (S.data.push.epoch || 0) && S.data.push.devices > 0) return;
     /* Server lama belum mengenal format baru: coba lagi setelah diperbarui. */
     if (A.serverTooOld(S.data.version)) return;
     try {

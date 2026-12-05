@@ -307,6 +307,49 @@
     else toast.update(A.errorText(A.store.errorCode), 'error');
   }
 
+  /* ---------- Perangkat terhubung ---------- */
+  async function openDevices() {
+    const t = A.t;
+    const S = A.store;
+    if (A.serverTooOld(S.data.version, A.SERVER_DEVICES)) return A.ui.toast(t('dev.oldServer'), 'error', 6000);
+    const list = el('div', { class: 'dev-list' }, el('p', { class: 'field-hint' }, t('dev.loading')));
+    const secure = el('button', { type: 'button', class: 'btn btn-link-danger btn-block dev-secure' }, t('dev.secure'));
+    const sheet = A.ui.sheet({ title: t('dev.title'), className: 'sheet-form sheet-devices',
+      body: [list, el('p', { class: 'field-hint' }, t('dev.secureHint')), secure] });
+    const kind = (name) => ({ iphone: 'iPhone', ipad: 'iPad', android: 'Android', desktop: t('dev.computer') })[name] || name;
+    const when = (iso) => (iso ? A.fmtDate(A.today(new Date(iso))) : '-');
+    function paint(res) {
+      list.replaceChildren(...res.devices.slice().reverse().sort((a, b) => b.current - a.current).map((d) => el('div', { class: 'dev-row' },
+        el('div', { class: 'dev-main' },
+          el('strong', null, kind(d.name), d.current ? el('em', { class: 'badge' }, t('dev.this')) : null),
+          el('span', { class: 'field-hint' }, t('dev.since', { date: when(d.at) })),
+          el('span', { class: 'field-hint' }, t('dev.seen', { date: when(d.seen) }))),
+        d.current ? null : el('button', { type: 'button', class: 'btn btn-small btn-secondary dev-remove', onclick: () => remove(d) }, t('dev.remove')))));
+      if (res.devices.length < 2) list.append(el('p', { class: 'field-hint' }, t('dev.only')));
+    }
+    async function remove(d) {
+      const yes = await A.ui.confirm({ title: t('dev.removeTitle', { name: kind(d.name) }), text: t('dev.removeText'), confirmLabel: t('dev.remove') });
+      if (!yes) return;
+      try {
+        const res = await A.api('deviceRemove', { id: d.id, lang: A.lang });
+        paint(res);
+        A.ui.toast(t(res.mailed === false ? 'dev.removedNoMail' : 'dev.removed'), 'success', 7000);
+        S.sync();
+      } catch (e) { A.ui.toast(A.errorText(e.code), 'error'); }
+    }
+    secure.addEventListener('click', async () => {
+      const yes = await A.ui.confirm({ title: t('dev.secureTitle'), text: t('dev.secureText'), confirmLabel: t('dev.secureConfirm') });
+      if (!yes) return;
+      try {
+        await A.api('secure', { lang: A.lang });
+      } catch (e) { return A.ui.toast(A.errorText(e.code), 'error'); }
+      sheet.close();
+      await A.forgetDevice({ skipLogout: true });
+      A.ui.toast(t('dev.secured'), 'success', 12000);
+    });
+    try { paint(await A.api('devices')); } catch (e) { list.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code))); }
+  }
+
   async function disconnect() {
     const t = A.t;
     const yes = await A.ui.confirm({ title: t('set.disconnectTitle'), text: t('set.disconnectText'), confirmLabel: t('set.disconnect') });
@@ -314,14 +357,14 @@
   }
 
   /* Menghapus semua yang tersimpan di HP ini. Data di Google Sheet tetap ada. */
-  A.forgetDevice = async function () {
+  A.forgetDevice = async function (options) {
     /* Gagal membersihkan notifikasi (misalnya offline) tidak boleh membatalkan penghapusan. */
     const patient = (work) => Promise.race([work, new Promise((resolve) => setTimeout(resolve, 4000))]);
     try { await patient(A.push.disable()); } catch (e) { console.warn(e); }
     try { await patient(A.push.clearSnapshot()); } catch (e) { console.warn(e); }
     /* Kunci perangkat dibuang di server; sambungan lama (kode rahasia) tidak punya kunci. */
     const config = A.store.config;
-    if (config && /^dev_/.test(config.token)) {
+    if (config && /^dev_/.test(config.token) && !(options && options.skipLogout)) {
       try { await patient(A.api('logout')); } catch (e) { console.warn(e); }
     }
     A.push.updateBadge(0);
@@ -570,6 +613,7 @@
         ['uang', 'coins', () => [currencySettings(), group(t('geo.group'), A.geo.settings())]],
         ['aman', 'lock', () => [
           lockSettings(),
+          group(t('dev.title'), block(null, t('dev.hint'), button(t('dev.open'), openDevices, 'btn-secondary btn-block dev-open', 'lock'))),
           group(t('set.privacy'),
             A.ui.toggle(t('set.noCensor'), t('set.noCensorHint'), A.prefs.noCensor, (v) => { A.setCensor(!v); A.refresh(); }),
             A.prefs.noCensor ? null : A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),

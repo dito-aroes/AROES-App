@@ -312,6 +312,14 @@
       } catch (err) {
         if (S.config !== config) return;
         const code = err.code || 'server_error';
+        /* Dikeluarkan dari perangkat lain: salinan data di sini dihapus. */
+        if (code === 'device_removed') {
+          S.outbox.forEach((op) => settle(op, { ok: false, error: code }));
+          again = false;
+          S.disconnect();
+          if (S.onRemoved) S.onRemoved();
+          return;
+        }
         S.status = code === 'offline' || code === 'network' ? 'offline' : code === 'unauthorized' ? 'auth' : code === 'verify_device' ? 'verify' : 'error';
         S.errorCode = code;
         S.persist();

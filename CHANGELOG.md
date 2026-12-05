@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.13.0 (5 Des 2026), website dan server
+- Daftar perangkat terhubung di Pengaturan, Keamanan & Privasi. Mengeluarkan perangkat memutus akses dan
+  notifikasinya seketika, salinan data di sana dihapus saat tersambung, dan pemilik menerima email
+  konfirmasi.
+- Bukan Saya? Amankan Akun: semua perangkat keluar dan kode rahasia diganti; data tetap.
+- File berubah dibanding 1.12.0: web app.js, halaman-atur.js, i18n.js, notifikasi.js, panduan.js, store.js,
+  styles.css, sw.js, util.js, PDF panduan; server Code.gs, Pasang.gs, Push.gs.
+
 ## 1.12.0 (5 Des 2026), website dan server
 - Transaksi dan pengingat boleh memakai mata uang yang berbeda dari sumber dana: isi salah satu
   nominal, yang lain mengikuti kurs, dan kursnya ditampilkan.

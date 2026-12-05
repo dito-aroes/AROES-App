@@ -163,13 +163,21 @@
   /* Pertama kali dipakai: pilih Tokopedia atau Shopee untuk uang elektronik.
      Ditutup tanpa memilih tidak ditanyakan lagi sampai aplikasi dibuka ulang. */
   let storeAsked = false;
+  /* Dikeluarkan lewat daftar perangkat: notifikasi dan salinannya ikut dibersihkan. */
+  S.onRemoved = () => {
+    A.push.disable().catch((e) => console.warn(e));
+    A.push.clearSnapshot().catch((e) => console.warn(e));
+    A.push.updateBadge(0);
+    A.ui.closeAll();
+    A.ui.toast(A.t('dev.removedHere'), 'error', 10000);
+  };
   /* ---------- Apps Script tertinggal ---------- */
   const RAW = 'https://raw.githubusercontent.com/dito-aroes/AROES-App/main/server/';
   const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Pasang'];
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
   function openServerUpdate() {
     const t = A.t;
-    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat', 'Push'];
+    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat', 'Push', 'Pasang'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),

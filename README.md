@@ -211,6 +211,8 @@ contoh buatan, jadi periksa catatan pertamamu.
   menandai pengingatnya selesai.
 - **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
   total belanjanya di detail pengingat.
+- **Perangkat terhubung** (server 1.13.0): ikon gerigi, Keamanan & Privasi, **Lihat Perangkat**. Keluarkan
+  perangkat atau amankan akun (keluarkan semua dan ganti kode rahasia, data tetap).
 - **Mata uang asing** (server 1.12.0): isi nominal asing atau nominal dari sumber dana, yang lain
   mengikuti kurs. Tag **Konversi Otomatis** meminta koreksi nominal yang benar-benar terdebit.
 - **Impor mutasi bank** (website 1.11.0): menu Dana, **Impor Mutasi**. E-statement myBCA atau Livin'

@@ -32,10 +32,12 @@ function saveSubscriptions_(list) {
   setProp_('PUSH_SUBS', JSON.stringify(list.slice(-MAX_DEVICES)));
 }
 
-function addSubscription_(endpoint, keys, app) {
+function addSubscription_(endpoint, keys, app, token) {
   const url = str_(endpoint, 1000);
   if (!/^https:\/\/[^\s]{10,}$/.test(url)) fail_('invalid_endpoint');
   const item = { endpoint: url, at: nowIso_() };
+  /* Milik perangkat mana, supaya ikut berhenti bila perangkatnya dikeluarkan. */
+  if (/^dev_/.test(String(token || ''))) item.d = idPerangkat_(sidik_(token));
   /* Kunci enkripsi dari HP. Tanpa kunci, perangkat hanya menerima push pengingat. */
   const p256dh = str_(keys && keys.p256dh, 100).replace(/=+$/, '');
   const auth = str_(keys && keys.auth, 40).replace(/=+$/, '');
@@ -54,6 +56,14 @@ function addSubscription_(endpoint, keys, app) {
 
 function removeSubscription_(endpoint) {
   saveSubscriptions_(getSubscriptions_().filter(function (s) { return s.endpoint !== endpoint; }));
+}
+
+/* Setelah satu perangkat dikeluarkan: hanya langganan milik perangkat yang tersisa
+   yang dipertahankan. Yang belum bertanda ikut dibuang; perangkat sah mendaftar
+   ulang sendiri karena nomor putarannya naik. */
+function saringLangganan_(tersisa) {
+  saveSubscriptions_(getSubscriptions_().filter(function (s) { return s.d && tersisa.indexOf(s.d) >= 0; }));
+  setProp_('PUSH_EPOCH', String(Number(prop_('PUSH_EPOCH') || 0) + 1));
 }
 
 /* ---------- Pengiriman ---------- */

@@ -1504,3 +1504,10 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .fx-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .fx-row input { min-height: 44px; }
 .fx-tag { display: grid; gap: 4px; justify-items: start; margin: 0; }
+
+/* Perangkat terhubung. */
+.dev-list { display: grid; gap: 8px; }
+.dev-row { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.dev-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.dev-main strong { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dev-main .field-hint { margin: 0; }
