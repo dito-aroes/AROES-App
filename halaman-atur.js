@@ -149,7 +149,8 @@
         A.ui.toggle(t('set.email'), t('set.emailHint'), !!notify.emailOn, (v) => { emailField.hidden = !v; save({ notify: { emailOn: v } }); }),
         el('div', { class: 'row-block' }, emailField),
         el('div', { class: 'row-block' }, A.ui.field(t('set.hour'), hour, t('set.hourHint'))),
-        block(t('set.defaultOffsets'), t('rem.dayHNote'), picker.node))
+        block(t('set.defaultOffsets'), t('rem.dayHNote'), picker.node),
+        A.ui.toggle(t('adj.monthly'), t('adj.monthlyHint'), notify.monthly !== false, (v) => save({ notify: { monthly: v } })))
     ];
   }
 

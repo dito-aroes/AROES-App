@@ -113,6 +113,12 @@
   function openPending() {
     if (!pending || !shell) return;
     const want = pending;
+    if (want.kind === 'dana' && want.id === 'cocok') {
+      pending = null;
+      history.replaceState(null, '', '#dana');
+      A.ui.closeAll();
+      return A.openSyncList();
+    }
     const found = (want.kind === 'riwayat' ? S.data.transactions : want.kind === 'dana' ? A.accountList(S.data.settings) : S.data.reminders).find((x) => x.id === want.id);
     if (!found) return;
     pending = null;

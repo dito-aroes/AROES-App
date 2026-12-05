@@ -232,6 +232,92 @@
     return el('div', { class: 'quiet-box' }, toggle, row);
   }
 
+  /* Saldo asli berbeda dari catatan: simpan sebagai penyesuaian, atau catat
+     penyebabnya sebagai transaksi. */
+  function reviewAdjust(account, before, after, store, leave) {
+    const t = A.t;
+    const code = account.currency;
+    const diff = A.cents(after - before);
+    const note = el('input', { type: 'text', maxlength: '200', class: 'adjust-note', placeholder: t('adj.notePh') });
+    const row = (label, value) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, value));
+    const sheet = A.ui.sheet({
+      title: t('adj.title'),
+      className: 'sheet-form sheet-adjust',
+      body: [
+        el('dl', { class: 'insights flat' },
+          row(t('adj.before'), A.fmtMoney(before, code)), row(t('adj.after'), A.fmtMoney(after, code)),
+          row(t('adj.diff'), (diff > 0 ? '+' : '') + A.fmtMoney(diff, code))),
+        A.ui.field(t('adj.note'), note, null, true),
+        el('p', { class: 'field-hint' }, t('adj.hint'))
+      ],
+      footer: [
+        el('button', { type: 'button', class: 'btn btn-primary btn-block adjust-save', onclick: () => { const text = note.value.trim(); sheet.close(); store(text); } }, t('adj.save')),
+        el('button', {
+          type: 'button', class: 'btn btn-secondary btn-block adjust-tx', onclick: () => {
+            const text = note.value.trim();
+            sheet.close();
+            leave();
+            A.openTxForm({ preset: { type: diff < 0 ? 'pengeluaran' : 'pemasukan', account: account.id, currency: code, amount: Math.abs(diff), note: text } });
+          }
+        }, t('adj.asTx'))
+      ]
+    });
+  }
+
+  function adjustHistory(id) {
+    const t = A.t;
+    const list = (A.store.data.adjustments || []).filter((x) => x.account === id).slice(-6).reverse();
+    if (!list.length) return null;
+    return el('div', { class: 'adjust-history' }, el('h3', null, t('adj.history')),
+      el('ul', { class: 'list' }, list.map((x) => {
+        const diff = A.cents(x.after - x.before);
+        return el('li', { class: 'adjust-row' },
+          el('span', null, el('strong', null, diff ? t('adj.item') : t('adj.matched')),
+            el('small', null, A.fmtDate(x.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (x.note ? ', ' + x.note : ''))),
+          el('span', { class: 'adjust-amount' }, (diff > 0 ? '+' : '') + A.money(diff, x.currency || 'IDR'),
+            el('small', null, A.money(x.after, x.currency || 'IDR'))));
+      })));
+  }
+
+  /* ---------- Pencocokan saldo awal bulan ---------- */
+  A.syncPending = function () {
+    const data = A.store.data;
+    if (data.settings.notify.monthly === false || A.serverTooOld(data.version, A.SERVER_ADJUST)) return [];
+    const month = A.today().slice(0, 7);
+    return A.accountList(data.settings).filter((a) => a.active && !a.noSync && a.id !== 'talangan' &&
+      String(a.openingDate || '').slice(0, 7) !== month && A.insights.balanceOf(data.transactions, a) !== 0);
+  };
+  A.openSyncList = function () {
+    const t = A.t;
+    A.inbox.readRef('sync', 'cocok');
+    const body = el('div', { class: 'sync-list' });
+    let sheet = null;
+    const draw = () => {
+      const list = A.syncPending();
+      body.replaceChildren(list.length ? el('ul', { class: 'list' }, list.map((a) => {
+        const balance = A.insights.balanceOf(A.store.data.transactions, a);
+        return el('li', { class: 'sync-row', dataset: { id: a.id } },
+          el('div', { class: 'sync-head' }, el('strong', null, a.name), el('span', null, A.money(balance, a.currency))),
+          el('div', { class: 'two-cols' },
+            el('button', {
+              type: 'button', class: 'btn btn-small btn-primary sync-ok', onclick: () => {
+                save({ account: { id: a.id, opening: balance, openingDate: A.today(), openingAt: new Date().toISOString() } }, t('adj.matchedToast', { name: a.name }));
+                draw();
+              }
+            }, t('adj.matchBtn')),
+            el('button', { type: 'button', class: 'btn btn-small btn-secondary sync-edit', onclick: () => { sheet.close(); A.openAccountSheet(a.id); } }, t('adj.update'))));
+      })) : el('p', { class: 'notice info' }, t('adj.allDone')));
+    };
+    const onPrivacy = () => draw();
+    document.addEventListener('arus-privacy', onPrivacy);
+    draw();
+    sheet = A.ui.sheet({
+      title: t('adj.syncTitle'), className: 'sheet-form sheet-sync', headExtra: A.eyeButton(),
+      body: [el('p', { class: 'field-hint' }, t('adj.syncHint')), body],
+      onClose: () => document.removeEventListener('arus-privacy', onPrivacy)
+    });
+  };
+
   A.openAccountSheet = function (id) {
     if (id === 'talangan') return openOwed();
     const t = A.t;
@@ -293,9 +379,18 @@
     amount.addEventListener('input', () => { amountError.textContent = ''; });
     function saveBalance() {
       if (!amount.value) { amountError.textContent = t('acc.errBalance'); return A.ui.shake(amount); }
-      const patch = { account: { id: id, opening: amount.amount(), openingDate: A.today(), openingAt: new Date().toISOString() } };
-      sheet.close();
-      save(patch, t('acc.balanceSaved', { name: account.name }));
+      const value = amount.amount();
+      const current = A.accountInfo(id, S.data.settings);
+      const tracked = (current.opening !== null || isUsed(id)) && !A.serverTooOld(S.data.version, A.SERVER_ADJUST);
+      const before = A.insights.balanceOf(S.data.transactions, current);
+      const store = (note) => {
+        const patch = { account: { id: id, opening: value, openingDate: A.today(), openingAt: new Date().toISOString() } };
+        if (note) patch.account.adjustNote = note;
+        sheet.close();
+        save(patch, t('acc.balanceSaved', { name: account.name }));
+      };
+      if (!tracked || A.cents(value - before) === 0) return store('');
+      reviewAdjust(current, before, value, store, () => sheet.close());
     }
 
     /* Jenis sumber bawaan sudah tetap; buatan sendiri bisa diganti. */
@@ -383,7 +478,9 @@
             ? el('button', { type: 'button', class: 'btn btn-secondary pay-bill', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', toAccount: id, currency: account.currency } }); } }, A.icon('swap'), t('credit.payBill'))
             : el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
         numberBox,
+        adjustHistory(id),
         account.active ? quietBox(id, account) : null,
+        account.active ? A.ui.toggle(t('adj.join'), t('adj.joinHint'), !account.noSync, (v) => save({ account: { id: id, noSync: !v } })) : null,
         A.ui.toggle(t('acc.use'), t('acc.useHint'), account.active, (v) => save({ account: { id: id, active: v } })),
         own
       ]
@@ -664,8 +761,11 @@
           el('button', { type: 'button', class: 'btn btn-small btn-secondary add-source-open', onclick: A.openAddSource }, A.icon('plus'), t('acc.addShort'))),
         tabs
       ];
+      const waiting = Number(today.slice(8)) <= 7 ? A.syncPending().length : 0;
       const main = [
         totalCard(data, accounts, today),
+        waiting ? el('button', { type: 'button', class: 'notice warn sync-notice', onclick: A.openSyncList },
+          el('span', null, t('adj.waiting', { n: waiting })), el('strong', null, t('adj.waitingDo'))) : null,
         A.cards.draftNotice(),
         unassigned ? el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ account: 'none' }) },
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,

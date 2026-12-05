@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.9.0';
+const ARUS_VERSION = '1.10.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -67,6 +67,13 @@ const SHEETS = {
       ['due', 'Jatuh Tempo', 'date'], ['read', 'Sudah Dibaca', 'bool']
     ]
   },
+  adjust: {
+    name: 'Penyesuaian',
+    cols: [
+      ['id', 'ID'], ['at', 'Waktu'], ['date', 'Tanggal', 'date'], ['account', 'Sumber Dana'], ['currency', 'Mata Uang'],
+      ['before', 'Saldo Tercatat', 'num'], ['after', 'Saldo Sebenarnya', 'num'], ['note', 'Catatan']
+    ]
+  },
   assets: {
     name: 'Aset',
     cols: [
@@ -110,7 +117,7 @@ const DEFAULT_SETTINGS = {
   /* Pengingat disalin ke Google Calendar milik pemilik server. */
   calendarSync: false,
   /* txPush: push transaksi "all" (semua), "auto" (hanya otomatis), atau "off". */
-  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true }
+  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true }
 };
 
 /* ---------------------------------------------------------------
@@ -438,6 +445,7 @@ function snapshot_() {
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),
     inbox: publicInbox_(),
+    adjustments: readAll_(SHEETS.adjust).slice(-300).map(stripRow_),
     calendar: publicCalendar_(),
     settings: getSettings_(),
     rates: publicRates_(),
@@ -455,7 +463,7 @@ function snapshot_() {
  * --------------------------------------------------------------- */
 
 const WIPE_WORD = 'HAPUS-SEMUA-DATA';
-const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'trash', 'rules'];
+const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'trash', 'rules', 'adjust'];
 
 function handleWipe_(body) {
   if (body.confirm !== WIPE_WORD) fail_('invalid_confirm');
@@ -514,7 +522,7 @@ function trashAttachments_() {
 
 const BACKUP_FORMAT = 1;
 const RESTORE_WORD = 'PULIHKAN-DATA';
-const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules'];
+const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules', 'adjust'];
 const RESTORE_MAX_ROWS = 50000;
 /* Panjang teks terpanjang yang diterima per kolom; selain ini 500. */
 const RESTORE_TEXT = { data: 45000, raw: 1000, attachments: 5000, sent: 5000 };
@@ -561,6 +569,7 @@ function handleRestore_(body) {
   restoreRows_(backup, 'reminders', 'id', report, function (row) { return restoreReminder_(row, report); });
   restoreRows_(backup, 'reminderLog', 'id', report, restoreLog_);
   restoreRows_(backup, 'rules', 'key', report, restoreRule_);
+  restoreRows_(backup, 'adjust', 'id', report, restoreAdjust_);
   const room = ASSET_MAX - readAll_(SHEETS.assets).length;
   let assets = 0;
   restoreRows_(backup, 'assets', 'id', report, function (row) {
@@ -702,7 +711,7 @@ function restoreHistory_(row) {
 }
 
 function restoreInbox_(row) {
-  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem'].indexOf(row.kind) < 0) fail_('invalid_row');
+  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem', 'acc', 'sync'].indexOf(row.kind) < 0) fail_('invalid_row');
   return row;
 }
 
@@ -791,6 +800,14 @@ function restoreSettings_(saved, report) {
   updateSettings_(patch);
 }
 
+function restoreAdjust_(row) {
+  if (!/^j_[a-z0-9]{8,30}$/.test(row.id || '') || !isDate_(row.date) || !str_(row.account, 30)) return null;
+  return {
+    id: row.id, at: str_(row.at, 40), date: row.date, account: str_(row.account, 30), currency: currencyCode_(row.currency || 'IDR'),
+    before: Number(row.before) || 0, after: Number(row.after) || 0, note: str_(row.note, 200)
+  };
+}
+
 /* Diperiksa dengan aturan yang sama seperti saat diisi di aplikasi. */
 function restoreAccount_(a) {
   if (!a || typeof a !== 'object') fail_('invalid_account');
@@ -805,6 +822,7 @@ function restoreAccount_(a) {
     patch.opening = a.opening;
     patch.openingDate = a.openingDate;
   }
+  if (a.noSync) patch.noSync = true;
   if (a.remind) Object.assign(patch, { remind: true, remindDays: a.remindDays || 7 });
   upsertAccount_(temp, patch);
   const item = temp.accounts[0];
@@ -817,7 +835,7 @@ function restoreAccount_(a) {
 /* Sama seperti saat baru dipasang: belum diisi apa pun. */
 function accountBlank_(item) {
   const blank = blankAccount_(item.id);
-  return item.active === blank.active && !item.remind && (item.opening === null || item.opening === undefined) &&
+  return item.active === blank.active && !item.remind && !item.noSync && (item.opening === null || item.opening === undefined) &&
     ['number', 'currency', 'limit', 'checkedAt'].every(function (k) { return (item[k] || blank[k]) === blank[k]; });
 }
 
@@ -1178,7 +1196,11 @@ function updateSettings_(patch) {
     else if (code !== 'IDR' && value > 0 && value <= 1e9) s.rates[code] = value;
     else fail_('invalid_rate');
   }
-  if (patch.account) upsertAccount_(s, patch.account);
+  if (patch.account) {
+    const track = adjustBefore_(s, patch.account);
+    upsertAccount_(s, patch.account);
+    if (track) recordAdjust_(patch.account, track);
+  }
   if (patch.removeAccount) {
     s.accounts = s.accounts.filter(function (a) { return a.id !== patch.removeAccount || ACCOUNT_BUILTIN.indexOf(a.id) >= 0; });
   }
@@ -1213,9 +1235,29 @@ function updateSettings_(patch) {
     if (n.defaultOffsets !== undefined) s.notify.defaultOffsets = parseOffsets_(n.defaultOffsets);
     if (n.txPush !== undefined) s.notify.txPush = ['all', 'auto', 'off'].indexOf(n.txPush) >= 0 ? n.txPush : 'all';
     if (n.txAmount !== undefined) s.notify.txAmount = !!n.txAmount;
+    if (n.monthly !== undefined) s.notify.monthly = !!n.monthly;
   }
   delete s.wallets;
   setProp_('SETTINGS', JSON.stringify(s));
+}
+
+/* Saldo yang diisi ulang: selisihnya dengan catatan disimpan sebagai riwayat
+ * penyesuaian. Isian pertama (belum ada yang dibandingkan) tidak dicatat. */
+function adjustBefore_(s, patch) {
+  if (patch.opening === undefined || patch.opening === null || patch.id === 'talangan') return null;
+  const old = s.accounts.filter(function (a) { return a.id === patch.id; })[0];
+  if (!old) return null;
+  const rows = readAll_(SHEETS.tx);
+  const filled = old.opening !== null && old.opening !== undefined && old.opening !== '';
+  if (!filled && !rows.some(function (t) { return t.account === patch.id || t.toAccount === patch.id; })) return null;
+  return { before: accountBalance_(rows, old), currency: old.currency || 'IDR' };
+}
+
+function recordAdjust_(patch, track) {
+  appendObj_(SHEETS.adjust, {
+    id: 'j_' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), at: nowIso_(), date: patch.openingDate,
+    account: patch.id, currency: track.currency, before: track.before, after: Number(patch.opening), note: str_(patch.adjustNote, 200)
+  });
 }
 
 function updateProfile_(s, patch) {
@@ -1296,6 +1338,8 @@ function upsertAccount_(s, patch) {
     if (at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(at)) fail_('invalid_date');
     item.checkedAt = at;
   }
+  /* Tidak ikut pencocokan saldo awal bulan. */
+  if (patch.noSync !== undefined) item.noSync = !!patch.noSync;
   /* Pengingat sumber dana yang diam. remindSent hanya diisi server. */
   if (patch.remindDays !== undefined) {
     const days = Number(patch.remindDays);

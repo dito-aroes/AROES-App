@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.10.0 (5 Des 2026), website dan server
+- Penyesuaian saldo: selisih saat mengisi ulang saldo ditampilkan, lalu disimpan sebagai riwayat
+  Penyesuaian (bukan pemasukan/pengeluaran) atau dicatat sebagai transaksi.
+- Cocokkan saldo awal bulan: satu notifikasi gabungan tanggal 1, diulang tanggal 4; daftar dengan tombol
+  Sudah Cocok / Perbarui Saldo; bisa dimatikan per sumber atau seluruhnya.
+- Perbaikan: impor cadangan tidak lagi menolak baris notifikasi jenis baru.
+- File berubah dibanding 1.9.0: web app.js, halaman-atur.js, halaman-dana.js, halaman-notif.js, i18n.js,
+  panduan.js, store.js, styles.css, sw.js, util.js, PDF panduan; server Code.gs, Pengingat.gs, Push.gs.
+
 ## 1.9.0 (5 Des 2026), website dan server
 - Pengingat sumber dana yang diam: diaktifkan per sumber, jarak hari bebas (bawaan 7), push tanpa nominal
   dan masuk daftar notifikasi, diulang tiap siklus. Hanya untuk sumber yang dipakai dan nilainya bukan 0.

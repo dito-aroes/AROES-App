@@ -1477,3 +1477,12 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 
 /* Pengingat sumber dana yang diam. */
 .quiet-box { display: grid; gap: 10px; }
+
+/* Penyesuaian saldo dan pencocokan awal bulan. */
+.adjust-history h3 { margin: 0 0 8px; font-size: 15px; }
+.adjust-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.adjust-row span { display: grid; gap: 2px; min-width: 0; }
+.adjust-row small { color: var(--muted); font-size: 12px; }
+.adjust-amount { justify-items: end; text-align: right; }
+.sync-list .sync-row { display: grid; gap: 10px; padding: 14px; }
+.sync-head { display: flex; justify-content: space-between; gap: 12px; }

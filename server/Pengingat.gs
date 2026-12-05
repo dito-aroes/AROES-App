@@ -568,7 +568,10 @@ function prosesPengingat_(now) {
   });
 
   inboxReminders_(due, now);
-  if (clock >= usual) remindQuiet_(settings, now, today);
+  if (clock >= usual) {
+    remindMonthly_(settings, now, today);
+    remindQuiet_(settings, now, today);
+  }
   const result = { checked: true, items: pending.length, push: null, email: null };
   if (!pending.length) return result;
   const stamp = now.toISOString();
@@ -640,6 +643,32 @@ function remindQuiet_(settings, now, today) {
   inboxQuiet_(list, today, now);
   pushQuiet_(list, settings);
   return list;
+}
+
+/* Pencocokan saldo awal bulan: satu notifikasi gabungan tanggal 1 (atau 2-3
+ * bila terlewat), diulang sekali mulai tanggal 4 bila masih ada yang belum. */
+function monthlyPending_(settings, today, rows) {
+  const month = today.slice(0, 7);
+  return settings.accounts.filter(function (a) {
+    if (!a.active || a.noSync || a.id === 'talangan') return false;
+    if (String(a.openingDate || '').slice(0, 7) === month) return false;
+    return !!accountBalance_(rows, a);
+  });
+}
+
+function remindMonthly_(settings, now, today) {
+  if (settings.notify.monthly === false) return 0;
+  const day = Number(today.slice(8));
+  if (day > 6) return 0;
+  const key = today.slice(0, 7) + (day <= 3 ? 'a' : 'b');
+  if (prop_('COCOK_SENT') === key) return 0;
+  setProp_('COCOK_SENT', key);
+  const count = monthlyPending_(settings, today, readAll_(SHEETS.tx)).length;
+  if (count) {
+    inboxMonthly_(count, key, today, now);
+    pushMonthly_(count, settings);
+  }
+  return count;
 }
 
 function parseSent_(value) {

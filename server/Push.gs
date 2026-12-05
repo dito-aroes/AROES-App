@@ -226,6 +226,26 @@ function pushQuiet_(list, settings) {
   }
 }
 
+function inboxMonthly_(count, key, today, now) {
+  inboxAppend_({ id: 'n_cocok_' + key, at: now.toISOString(), kind: 'sync', ref: 'cocok', detail: String(count), due: today, read: false });
+  inboxTrim_();
+}
+
+function pushMonthly_(count, settings) {
+  try {
+    if (!getSubscriptions_().length) return;
+    const en = settings.lang === 'en';
+    sendMessages_([{
+      t: 'tx', title: en ? 'Monthly balance check' : 'Cocokkan saldo awal bulan',
+      body: en ? count + ' sources of funds need a balance check.' : count + ' sumber dana perlu dicocokkan saldonya.',
+      tag: 'arus-cocok', url: './#dana/cocok'
+    }]);
+  } catch (err) {
+    console.error(err);
+    devNote_('push', err.message || err);
+  }
+}
+
 function deviceDay_(iso) {
   const at = new Date(iso);
   return isNaN(at.getTime()) ? '' : Utilities.formatDate(at, deviceZone_(), 'yyyy-MM-dd');

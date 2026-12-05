@@ -24,10 +24,10 @@
     profile: { name: '', birthdate: '' },
     watchlist: [],
     calendarSync: false,
-    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true }
+    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], calendar: {}, settings: defaultSettings(),
+    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], calendar: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -77,10 +77,20 @@
     d.settings = mergeSettings(d.settings, patch);
   }
 
+  /* Riwayat penyesuaian tampil sebelum server menjawab (server yang menyimpan). */
+  function previewAdjust(d, op) {
+    const c = op.patch && op.patch.account;
+    if (!c || c.opening === undefined || c.opening === null || c.id === 'talangan' || !d.adjustments) return;
+    const old = A.fullAccounts(d.settings.accounts).find((a) => a.id === c.id);
+    if (!old || (old.opening === null && !d.transactions.some((t) => A.insights.involves(t, c.id)))) return;
+    if (d.adjustments.some((x) => x.id === 'tmp-' + op.opId)) return;
+    d.adjustments = d.adjustments.concat({ id: 'tmp-' + op.opId, at: c.openingAt, date: c.openingDate, account: c.id, currency: A.currencyOf(old), before: A.insights.balanceOf(d.transactions, old), after: c.opening, note: c.adjustNote || '' });
+  }
+
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox', 'adjustments']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
@@ -110,7 +120,7 @@
         d.transactions = d.transactions.filter((t) => t.id !== op.id);
         d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
         break;
-      case 'settings': applySettings(d, op.patch); break;
+      case 'settings': previewAdjust(d, op); applySettings(d, op.patch); break;
       case 'remAdd':
       case 'remUpdate': upsert(d.reminders, op.reminder); break;
       case 'remDelete':

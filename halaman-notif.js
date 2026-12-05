@@ -46,6 +46,7 @@
         lines: [details.filter(Boolean).join(', ')], flag: x.review ? t('tx.needsReview') : '', record: x
       };
     }
+    if (entry.kind === 'sync') return { icon: 'wallet', title: t('adj.syncTitle'), lines: [t('adj.inbox', { n: entry.detail })], record: entry };
     if (entry.kind === 'acc') {
       const account = A.accountList(data.settings).find((i) => i.id === entry.ref);
       if (!account) return { icon: 'wallet', title: t('open.accGone'), lines: [], record: null };
@@ -65,6 +66,7 @@
     if (!entry.read) read([entry.id]);
     if (!found.record) return A.ui.toast(A.t(entry.kind === 'tx' ? 'open.txGone' : entry.kind === 'acc' ? 'open.accGone' : 'open.remGone'), 'info');
     if (entry.kind === 'tx') A.openTxForm({ tx: found.record });
+    else if (entry.kind === 'sync') A.openSyncList();
     else if (entry.kind === 'acc') A.openAccountSheet(entry.ref);
     else A.openReminderForm({ reminder: found.record });
   };
