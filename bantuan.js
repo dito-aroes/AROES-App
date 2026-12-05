@@ -135,6 +135,72 @@
     });
   };
 
+  /* ---------- Passcode developer ---------- */
+  /* Diminta setiap kali membuka mode developer. Ini hanya penahan orang iseng:
+     kode website bisa dibaca siapa saja. Sidik bawaan di bawah; pengganti
+     buatan sendiri hanya tersimpan di perangkat ini. */
+  const DEV_DEFAULT = '89391acefc1730de78791fdeb4ae0dac0e1d72b2226239fee0bb1dc57431386b';
+  const DEV_KEY = 'arus.devpin';
+  const DEV_TRIES = 5;
+  const DEV_PAUSE = 60000;
+  let wrong = 0;
+  let until = 0;
+
+  async function devHash(code) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('aroes-dev:' + code));
+    return Array.from(new Uint8Array(bytes), (b) => ('0' + b.toString(16)).slice(-2)).join('');
+  }
+
+  function codeInput(label) {
+    const input = A.el('input', { class: 'dev-code', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', 'aria-label': label });
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); });
+    return input;
+  }
+
+  H.askDeveloper = function () {
+    const t = A.t;
+    const el = A.el;
+    const input = codeInput(t('dev.code'));
+    const error = el('p', { class: 'form-error dev-code-error', role: 'alert' });
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block dev-open' }, t('dev.open'));
+    const form = el('form', { class: 'connect-form dev-gate', novalidate: true }, A.ui.field(t('dev.code'), input), error, submit);
+    const sheet = A.ui.sheet({ title: t('dev.title'), className: 'sheet-form sheet-devgate', body: [form] });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (Date.now() < until) { error.textContent = t('dev.wait', { n: Math.ceil((until - Date.now()) / 1000) }); return; }
+      if (input.value.length !== 6) { error.textContent = t('dev.six'); return A.ui.shake(form); }
+      submit.disabled = true;
+      const ok = (await devHash(input.value)) === A.load(DEV_KEY, DEV_DEFAULT);
+      submit.disabled = false;
+      if (ok) { wrong = 0; sheet.close(); return H.openDeveloper(); }
+      input.value = '';
+      wrong += 1;
+      if (wrong >= DEV_TRIES) { wrong = 0; until = Date.now() + DEV_PAUSE; error.textContent = t('dev.wait', { n: DEV_PAUSE / 1000 }); } else error.textContent = t('dev.wrong');
+      A.ui.shake(form);
+    });
+    setTimeout(() => input.focus(), 50);
+  };
+
+  function changeDeveloperCode() {
+    const t = A.t;
+    const el = A.el;
+    const first = codeInput(t('dev.newCode'));
+    const again = codeInput(t('dev.again'));
+    const error = el('p', { class: 'form-error dev-code-error', role: 'alert' });
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block dev-save' }, t('common.save'));
+    const form = el('form', { class: 'connect-form dev-gate', novalidate: true },
+      el('p', { class: 'field-hint' }, t('dev.changeHint')), A.ui.field(t('dev.newCode'), first), A.ui.field(t('dev.again'), again), error, submit);
+    const sheet = A.ui.sheet({ title: t('dev.change'), className: 'sheet-form sheet-devchange', body: [form] });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (first.value.length !== 6) { error.textContent = t('dev.six'); return A.ui.shake(form); }
+      if (first.value !== again.value) { error.textContent = t('dev.mismatch'); return A.ui.shake(form); }
+      A.save(DEV_KEY, await devHash(first.value));
+      sheet.close();
+      A.ui.toast(t('dev.changed'), 'success');
+    });
+  }
+
   /* ---------- Catatan developer ---------- */
   let taps = [];
   /* Tiga ketukan beruntun pada tulisan versi. */
@@ -143,7 +209,7 @@
     taps = taps.filter((at) => now - at < 1500).concat(now);
     if (taps.length >= 3) {
       taps = [];
-      H.openDeveloper();
+      H.askDeveloper();
     }
   };
 
@@ -222,7 +288,7 @@
     A.ui.sheet({
       title: t('dev.title'),
       className: 'sheet-form sheet-dev',
-      body: [tabs, holder],
+      body: [tabs, holder, el('button', { type: 'button', class: 'text-btn dev-change', onclick: changeDeveloperCode }, t('dev.change'))],
       footer: el('div', { class: 'two-cols' },
         el('button', { type: 'button', class: 'btn btn-secondary dev-copy', onclick: () => A.ui.copy(shown, t('dev.copied')) }, A.icon('copy'), t('dev.copy')),
         el('button', {

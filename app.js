@@ -278,6 +278,62 @@
     return form;
   }
 
+  /* ---------- Tutorial pasang untuk pengguna baru ---------- */
+  /* Teks di antara ** ditebalkan, tanpa innerHTML. */
+  const rich = (text) => text.split('**').map((part, i) => (i % 2 ? el('strong', null, part) : part));
+
+  function openSetup() {
+    const g = A.SETUP;
+    const say = (pair) => pair[A.lang === 'en' ? 1 : 0];
+    const line = (pair) => rich(say(pair));
+    const device = A.device.type === 'ipad' ? 'iphone' : A.device.type;
+    const mobile = !!g.copyToBrowser[device];
+    const list = (lines) => el('ul', null, lines.map((x) => el('li', null, line(x))));
+    const content = el('div', { class: 'setup-content' });
+
+    /* Di HP ada dua jalan: HP saja (bawaan) atau lewat laptop. Komputer langsung jalan laptop. */
+    function show(mode) {
+      const phoneOnly = mode === 'phone';
+      let number = 0;
+      const card = (s) => el('li', { class: 'setup-step' },
+        el('h4', null, el('span', { class: 'setup-num', 'aria-hidden': 'true' }, String(++number)), say(s.name)),
+        list(s.lines),
+        s.result ? el('p', { class: 'setup-result' }, line(s.result)) : null);
+      const address = el('input', { class: 'setup-url', type: 'text', readonly: true, value: A.TEMPLATE_URL, 'aria-label': say(g.copyTemplate) });
+      const copy = el('button', { type: 'button', class: (mobile ? 'btn btn-primary btn-block' : 'btn btn-secondary btn-block') + ' setup-copy', onclick: async () => {
+        try { await navigator.clipboard.writeText(A.TEMPLATE_URL); A.ui.toast(say(phoneOnly ? g.copiedHere : g.copied), 'success'); } catch (e) { address.focus(); address.select(); A.ui.toast(say(g.copyByHand), 'info', 5000); }
+      } }, say(g.copyTemplate));
+      const openLink = el('a', Object.assign({ class: (mobile ? 'btn btn-secondary btn-block' : 'btn btn-primary btn-block') + ' setup-open' }, A.device.outside(A.TEMPLATE_URL)), say(g.openTemplate));
+      const steps = phoneOnly
+        /* Langkah pasang, terbitkan, dan kode sambung sama; hanya cara membuka dan menyambung yang beda. */
+        ? [g.copyToBrowser[device]].concat(g.steps.slice(1))
+        : g.steps;
+      const connect = phoneOnly ? [g.phoneConnect[device], g.login] : (g.phone[device] ? [g.phone[device]] : []).concat(g.login);
+      content.replaceChildren(
+        el('section', { class: 'setup-need' }, el('h3', null, say(g.needTitle)), list(phoneOnly ? g.needPhone : g.need)),
+        el('h3', null, say(phoneOnly ? g.partPhone : g.part1)),
+        el('div', { class: 'setup-template' }, mobile ? [copy, openLink] : [openLink, copy], address),
+        el('ol', { class: 'setup-steps' }, steps.map(card)),
+        phoneOnly ? el('details', { class: 'guide-section setup-fallback' }, el('summary', null, say(g.fallbackTitle)), el('div', { class: 'setup-answer' }, list(g.fallback))) : null,
+        el('h3', null, say(g.part2)),
+        el('ol', { class: 'setup-steps' }, connect.map(card)),
+        el('h3', null, say(g.troubleTitle)),
+        el('div', null, g.trouble.map((x) => el('details', { class: 'guide-section' }, el('summary', null, say(x[0])), el('p', { class: 'setup-answer' }, line(x[1]))))),
+        el('p', { class: 'setup-safety' }, say(g.safety)));
+    }
+
+    show(mobile ? 'phone' : 'laptop');
+    A.ui.sheet({
+      title: say(g.title), className: 'sheet-form sheet-setup',
+      body: [
+        el('p', null, say(g.lead)),
+        el('section', { class: 'setup-disclaimer' }, el('h3', null, say(g.disclaimerTitle)), g.disclaimer.map((x) => el('p', null, line(x)))),
+        mobile ? A.ui.segmented([{ value: 'phone', label: say(g.modes.phone) }, { value: 'laptop', label: say(g.modes.laptop) }], 'phone', show, say(g.title)) : null,
+        content
+      ]
+    });
+  }
+
   function connectScreen() {
     shell = null;
     host.dataset.focus = '';
@@ -310,6 +366,7 @@
       el('h1', null, t('connect.title')),
       el('p', { class: 'muted' }, t('connect.intro')),
       A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')),
+      el('button', { type: 'button', class: 'btn btn-secondary btn-block setup-button', onclick: openSetup }, A.icon('info'), A.SETUP.open[A.lang === 'en' ? 1 : 0]),
       pairForm(),
       el('h2', { class: 'connect-or' }, t('pair.or')),
       form,

@@ -27,10 +27,14 @@ komputer.
 
 ## Cara termudah: salin template
 
-Kalau kamu diberi **tautan salin template** AROES, tidak perlu menempel file dan tidak perlu GitHub.
-Lebih nyaman di komputer.
+Dengan **[template AROES](https://docs.google.com/spreadsheets/d/13l6wfl3R-3NGFWlLgclCK-ydpWa85r6PGof5ocDlijQ/copy)**, tidak perlu menempel file dan tidak perlu GitHub.
+Bisa dari HP saja (buka di browser dengan tampilan desktop); lebih nyaman di komputer. Tutorial
+lengkapnya ada di layar awal aplikasi.
 
-1. Buka tautannya, klik **Make a copy** (Buat salinan). Salinannya menjadi milikmu sendiri.
+Kamu memakai akun Google dan database milikmu sendiri. Pengembang tidak menyimpan datamu; hanya pesan
+yang kamu kirim sendiri lewat **Hubungi kami** yang sampai ke email pengembang.
+
+1. Buka tautan template di atas, klik **Make a copy** (Buat salinan). Salinannya menjadi milikmu sendiri.
 2. Muat ulang halaman bila menu **AROES** belum muncul. Pilih **AROES**, **1. Pasang AROES**. Setujui
    izinnya (**Advanced**, **Go to … (unsafe)**, **Allow**; centang semua bila ada kotaknya), lalu pilih
    menu itu sekali lagi.

@@ -1,5 +1,20 @@
 # Changelog AROES
 
+## 1.8.3 (5 Des 2026), hanya website
+- Mode developer meminta passcode 6 digit setiap kali dibuka (jeda 1 menit setelah 5 kali salah) dan
+  passcodenya bisa diganti per perangkat.
+- Beranda: baris lokasi dan kurs di luar negeri tampil sebagai tulisan saja, tanpa latar card.
+- Layar awal (sebelum tersambung): tombol "Baru pertama kali? Cara pasang dan masuk" membuka tutorial
+  bertahap: yang disiapkan, tombol buka/salin template, langkah di laptop, sambung di HP sesuai
+  perangkat, kode email dan passcode, serta penanganan masalah. Indonesia dan Inggris.
+- Tutorial diawali pernyataan: akun Google dan database milik pengguna sendiri; pengembang tidak
+  menyimpan datanya (kecuali pesan yang dikirim sendiri lewat Hubungi kami).
+- Tutorial punya jalan "HP saja" (tanpa laptop, lewat browser tampilan desktop; bawaan di HP) dan
+  "Pakai laptop", plus cara cadangan bila menu AROES tidak muncul.
+- Panduan PDF mendapat halaman "Cara pasang dan masuk".
+- File berubah dibanding 1.8.2: web app.js, bantuan.js, i18n.js, panduan.js, styles.css, sw.js, util.js,
+  panduan-aroes-id.pdf, aroes-guide-en.pdf. Server tidak berubah.
+
 ## 1.8.2 (5 Des 2026), website dan Apps Script
 - iPhone/iPad (AROES di Layar Utama): tautan halaman web Tokopedia dan Shopee terbuka di Safari,
   tidak lagi sebagai lembar di dalam AROES.

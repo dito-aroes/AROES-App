@@ -37,6 +37,129 @@
     ]
   };
 
+  /* Tutorial pasang untuk pengguna baru: tombol di layar sambungan dan halaman PDF.
+     Teks di antara ** ditebalkan. Nama tombol harus sama dengan yang ada di Google dan AROES. */
+  A.TEMPLATE_URL = 'https://docs.google.com/spreadsheets/d/13l6wfl3R-3NGFWlLgclCK-ydpWa85r6PGof5ocDlijQ/copy';
+
+  const step = (name, lines, result) => ({ name: name, lines: lines, result: result });
+
+  A.SETUP = {
+    open: ['Baru pertama kali? Cara pasang dan masuk', 'First time? How to set up and sign in'],
+    title: ['Cara pasang dan masuk', 'Set up and sign in'],
+    lead: ['Sekali saja, sekitar 10 menit. Datamu tersimpan di akun Google-mu sendiri.', 'Only once, about 10 minutes. Your data stays in your own Google account.'],
+    disclaimerTitle: ['Akunmu sendiri, datamu sendiri', 'Your own account, your own data'],
+    disclaimer: [
+      ['Kamu masuk dengan **akun Google milikmu sendiri**, dan **database-nya milikmu sendiri** (Google Sheet di Drive-mu).', 'You sign in with **your own Google account**, and the **database is your own** (a Google Sheet in your Drive).'],
+      ['**Pengembang AROES tidak menyimpan data apa pun darimu.** Catatan keuanganmu dikirim dari HP ke Google-mu, tidak ke server pengembang.', '**The AROES developer does not store any of your data.** Your records go from your phone to your Google account, not to a developer server.'],
+      ['Pengecualian: pesan yang kamu kirim sendiri lewat **Hubungi kami** sampai ke email pengembang, beserta alamat email-mu, versi aplikasi, jenis perangkat, dan bahasa.', 'The exception: a message you send yourself through **Contact us** reaches the developer’s email, with your email address, app version, device type and language.']
+    ],
+    needTitle: ['Siapkan dulu', 'Have these ready'],
+    need: [
+      ['Akun Google (Gmail) milikmu.', 'Your own Google (Gmail) account.'],
+      ['Laptop atau komputer untuk Bagian 1.', 'A laptop or computer for Part 1.'],
+      ['HP yang akan dipakai, untuk Bagian 2.', 'The phone you will use, for Part 2.']
+    ],
+    openTemplate: ['Buka template (buat salinan)', 'Open the template (make a copy)'],
+    copyTemplate: ['Salin tautan template', 'Copy the template link'],
+    copied: ['Tautan tersalin. Kirim ke laptopmu.', 'Link copied. Send it to your laptop.'],
+    copiedHere: ['Tautan tersalin. Tempel di kolom alamat browser.', 'Link copied. Paste it into your browser address bar.'],
+    copyByHand: ['Tidak bisa menyalin otomatis. Tautannya sudah dipilih: ketuk Salin.', 'Could not copy automatically. The link is selected: tap Copy.'],
+    part1: ['Bagian 1: di laptop', 'Part 1: on a laptop'],
+    steps: [
+      step(['Salin template', 'Copy the template'], [
+        ['Buka tautan template di laptop, masuk ke akun Google-mu.', 'Open the template link on the laptop and sign in to your Google account.'],
+        ['Klik **Make a copy** (Buat salinan).', 'Click **Make a copy**.']
+      ], ['Spreadsheet baru milikmu sendiri terbuka.', 'A new spreadsheet that belongs to you opens.']),
+      step(['Pasang AROES', 'Install AROES'], [
+        ['Tunggu sampai menu **AROES** muncul di sebelah menu Help (Bantuan). Kalau belum, muat ulang halaman.', 'Wait for the **AROES** menu to appear next to Help. If it does not, reload the page.'],
+        ['Klik **AROES**, lalu **1. Pasang AROES**.', 'Click **AROES**, then **1. Set up AROES**.'],
+        ['Setujui izin: pilih akunmu, **Advanced** (Lanjutan), **Go to … (unsafe)**, centang semua bila ada kotaknya, lalu **Allow** atau **Continue**.', 'Approve access: pick your account, **Advanced**, **Go to … (unsafe)**, tick every box if shown, then **Allow** or **Continue**.'],
+        ['Klik **AROES**, **1. Pasang AROES** sekali lagi.', 'Click **AROES**, **1. Set up AROES** once more.']
+      ], ['Muncul kotak **Database siap**. Peringatan “unsafe” muncul karena skrip di salinanmu belum diverifikasi Google.', 'A **Database ready** box appears. The “unsafe” warning shows because the script in your copy is not verified by Google.']),
+      step(['Terbitkan sebagai Web app', 'Publish as a web app'], [
+        ['Menu **Extensions** (Ekstensi), **Apps Script**.', 'Menu **Extensions**, **Apps Script**.'],
+        ['Klik **Deploy**, **New deployment**, ikon roda gigi, **Web app**.', 'Click **Deploy**, **New deployment**, the gear icon, **Web app**.'],
+        ['**Execute as: Me**. **Who has access: Anyone** (bukan “Anyone with Google account”).', '**Execute as: Me**. **Who has access: Anyone** (not “Anyone with Google account”).'],
+        ['Klik **Deploy**, lalu **Copy** pada **Web app URL**.', 'Click **Deploy**, then **Copy** under **Web app URL**.']
+      ], ['Kamu memegang alamat yang berakhiran **/exec**. Jangan dibagikan.', 'You now have an address ending in **/exec**. Do not share it.']),
+      step(['Buat kode sambung', 'Create a pairing code'], [
+        ['Kembali ke tab spreadsheet. Klik **AROES**, **2. Sambungkan HP**.', 'Go back to the spreadsheet tab. Click **AROES**, **2. Connect a phone**.'],
+        ['Tempel alamat /exec, lalu klik **Buat kode sambung**.', 'Paste the /exec address, then click **Create a pairing code**.']
+      ], ['Muncul QR dan kode sambung. Berlaku 30 menit, sekali pakai.', 'A QR code and a pairing code appear. Valid for 30 minutes, single use.'])
+    ],
+    modes: { phone: ['HP saja', 'Phone only'], laptop: ['Pakai laptop', 'With a laptop'] },
+    needPhone: [
+      ['Akun Google (Gmail) milikmu.', 'Your own Google (Gmail) account.'],
+      ['Cukup HP ini, tanpa laptop. Google dibuka di **browser**, bukan di aplikasi Google Sheets.', 'Just this phone, no laptop. Google is opened in the **browser**, not the Google Sheets app.'],
+      ['Layarnya akan terlihat kecil: cubit untuk memperbesar. Kalau punya laptop, pilihan **Pakai laptop** lebih lancar.', 'Things will look small: pinch to zoom. If you have a laptop, **With a laptop** is smoother.']
+    ],
+    partPhone: ['Bagian 1: siapkan database di browser HP', 'Part 1: set up the database in your phone browser'],
+    copyToBrowser: {
+      iphone: step(['Salin template di Safari', 'Copy the template in Safari'], [
+        ['Ketuk **Salin tautan template** di atas.', 'Tap **Copy the template link** above.'],
+        ['Buka **Safari**, tab baru, **tempel di kolom alamat** (jangan lewat aplikasi Google Sheets).', 'Open **Safari**, a new tab, and **paste into the address bar** (not the Google Sheets app).'],
+        ['Masuk ke akun Google-mu, ketuk **Make a copy** (Buat salinan).', 'Sign in to your Google account and tap **Make a copy**.'],
+        ['Di kolom alamat buka menu halaman, pilih **Minta Situs Web Desktop**.', 'Open the page menu in the address bar and choose **Request Desktop Website**.']
+      ], ['Tampilan spreadsheet seperti di komputer, milikmu sendiri.', 'Your own spreadsheet, shown as on a computer.']),
+      android: step(['Salin template di Chrome', 'Copy the template in Chrome'], [
+        ['Ketuk **Salin tautan template** di atas.', 'Tap **Copy the template link** above.'],
+        ['Buka **Chrome**, tab baru, **tempel di kolom alamat** (jangan lewat aplikasi Google Sheets).', 'Open **Chrome**, a new tab, and **paste into the address bar** (not the Google Sheets app).'],
+        ['Masuk ke akun Google-mu, ketuk **Make a copy** (Buat salinan).', 'Sign in to your Google account and tap **Make a copy**.'],
+        ['Menu titik tiga, centang **Situs desktop**.', 'Three-dot menu, tick **Desktop site**.']
+      ], ['Tampilan spreadsheet seperti di komputer, milikmu sendiri.', 'Your own spreadsheet, shown as on a computer.'])
+    },
+    phoneConnect: {
+      iphone: step(['Pasang AROES lalu tempel kodenya', 'Add AROES, then paste the code'], [
+        ['Di kotak yang berisi QR, ketuk **Salin kode sambung** (QR tidak perlu dipindai).', 'In the box with the QR, tap **Copy pairing code** (no need to scan).'],
+        ['Buka AROES di Safari, **Bagikan**, **Tambah ke Layar Utama**. Lewati bila ikonnya sudah ada.', 'Open AROES in Safari, **Share**, **Add to Home Screen**. Skip if the icon is already there.'],
+        ['Buka AROES dari ikonnya, tempel di **Kode sambung**, ketuk **Pakai kode sambung**.', 'Open AROES from its icon, paste into **Pairing code**, tap **Use pairing code**.']
+      ]),
+      android: step(['Tempel kode di AROES', 'Paste the code into AROES'], [
+        ['Di kotak yang berisi QR, ketuk **Salin kode sambung** (QR tidak perlu dipindai).', 'In the box with the QR, tap **Copy pairing code** (no need to scan).'],
+        ['Buka AROES, tempel di **Kode sambung**, ketuk **Pakai kode sambung**.', 'Open AROES, paste into **Pairing code**, tap **Use pairing code**.'],
+        ['Menu titik tiga Chrome, **Instal aplikasi** atau **Tambahkan ke layar utama**.', 'Chrome three-dot menu, **Install app** or **Add to home screen**.']
+      ])
+    },
+    fallbackTitle: ['Menu AROES tidak muncul di HP?', 'No AROES menu on your phone?'],
+    fallback: [
+      ['**Extensions**, **Apps Script**. Buka file **Code**, pilih fungsi **setup** di atas editor, ketuk **Run**, setujui izinnya.', '**Extensions**, **Apps Script**. Open the **Code** file, pick the **setup** function above the editor, tap **Run** and approve access.'],
+      ['Di **Execution log**, salin **KODE RAHASIA**.', 'In the **Execution log**, copy the secret code (**KODE RAHASIA**).'],
+      ['**Deploy** seperti langkah Terbitkan, salin alamat /exec.', '**Deploy** as in the publish step and copy the /exec address.'],
+      ['Di layar awal AROES, bagian **Atau isi manual**: isi **Alamat server** dan **Kode rahasia**, ketuk **Sambungkan**.', 'On the AROES start screen under **Or enter it by hand**: fill in **Server URL** and **Secret code**, tap **Connect**.']
+    ],
+    part2: ['Bagian 2: di HP', 'Part 2: on your phone'],
+    phone: {
+      iphone: step(['Sambungkan iPhone', 'Connect an iPhone'], [
+        ['Pindai QR dengan Kamera. Halaman AROES terbuka di Safari.', 'Scan the QR with the Camera. AROES opens in Safari.'],
+        ['Ketuk **Salin kode sambung**.', 'Tap **Copy pairing code**.'],
+        ['Di Safari ketuk **Bagikan**, lalu **Tambah ke Layar Utama**.', 'In Safari tap **Share**, then **Add to Home Screen**.'],
+        ['Buka AROES dari ikonnya, tempel di **Kode sambung**, ketuk **Pakai kode sambung**.', 'Open AROES from its icon, paste into **Pairing code**, tap **Use pairing code**.']
+      ]),
+      android: step(['Sambungkan HP Android', 'Connect an Android phone'], [
+        ['Pindai QR dengan kamera dan buka tautannya di Chrome.', 'Scan the QR with the camera and open the link in Chrome.'],
+        ['Ketuk **Pakai kode sambung**.', 'Tap **Use pairing code**.'],
+        ['Sesudah masuk, menu titik tiga Chrome, **Instal aplikasi** atau **Tambahkan ke layar utama**.', 'After signing in, open the Chrome three-dot menu, **Install app** or **Add to home screen**.']
+      ]),
+      desktop: step(['Sambungkan komputer ini', 'Connect this computer'], [
+        ['Salin kode sambung dari spreadsheet.', 'Copy the pairing code from the spreadsheet.'],
+        ['Tempel di **Kode sambung** pada layar awal AROES, klik **Pakai kode sambung**.', 'Paste it into **Pairing code** on the AROES start screen and click **Use pairing code**.']
+      ])
+    },
+    login: step(['Masuk', 'Sign in'], [
+      ['Cek email akun Google-mu (juga folder spam) untuk **kode 6 digit**.', 'Check the email of your Google account (spam too) for a **6-digit code**.'],
+      ['Pastikan alamat email yang disebut di layar itu milikmu, isi kodenya, ketuk **Verifikasi**.', 'Make sure the email address shown on screen is yours, enter the code, tap **Verify**.'],
+      ['Buat **passcode 6 digit**. Face ID atau sidik jari bisa diaktifkan sesudahnya.', 'Create a **6-digit passcode**. Face ID or fingerprint can be turned on afterwards.']
+    ], ['Selesai. Di menu **Dana**, isi saldo awal tiap sumber yang kamu pakai.', 'Done. In **Funds**, enter the opening balance of each source you use.']),
+    troubleTitle: ['Kalau macet', 'If you get stuck'],
+    trouble: [
+      [['Menu AROES tidak muncul', 'The AROES menu is missing'], ['Muat ulang spreadsheet dan tunggu beberapa detik. Di HP, pastikan dibuka di browser dengan tampilan desktop, bukan di aplikasi Google Sheets.', 'Reload the spreadsheet and wait a few seconds. On a phone, use the browser in desktop view, not the Google Sheets app.']],
+      [['Alamat ditolak', 'The address is rejected'], ['Harus berakhiran /exec dan **Who has access: Anyone**.', 'It must end in /exec with **Who has access: Anyone**.']],
+      [['Kode sambung ditolak', 'The pairing code is rejected'], ['Sudah dipakai atau lewat 30 menit. Buat yang baru dari menu AROES.', 'It was used or is older than 30 minutes. Create a new one from the AROES menu.']],
+      [['Email kode tidak datang', 'The email does not arrive'], ['Cek spam dan akun Google yang dipakai menyalin template. Tunggu 1 menit sebelum kirim ulang.', 'Check spam and the Google account that copied the template. Wait 1 minute before resending.']]
+    ],
+    safety: ['Jangan bagikan kode sambung, QR, alamat /exec, atau kode dari email, termasuk lewat screenshot. Pakai hanya kode dari spreadsheet milikmu sendiri. AROES tidak pernah meminta password atau PIN mobile banking.', 'Never share the pairing code, QR, /exec address or emailed code, screenshots included. Only use a code from your own spreadsheet. AROES never asks for a mobile banking password or PIN.']
+  };
+
   A.GUIDE = [
     {
       id: 'mulai',
