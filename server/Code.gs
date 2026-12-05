@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.22.4';
+const ARUS_VERSION = '1.22.5';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1254,6 +1254,7 @@ function claimDebitTx_(tx, text) {
 /** Menyamarkan nomor rekening atau kartu sebelum disimpan. */
 function maskText_(text) {
   return String(text || '')
+    .replace(/\b\d{4}[ -]?\d{2}[*•xX]{2}[ -]?[*•xX]{4}[ -]?(\d{4})\b/g, '••••$1')
     .replace(/\b\d{4}(?:[ -]\d{4}){2,}\b/g, function (m) { return '••••' + m.replace(/\D/g, '').slice(-4); })
     .replace(/\d{8,}/g, function (m) { return '••••' + m.slice(-4); });
 }

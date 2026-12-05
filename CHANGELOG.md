@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.22.5 (6 Des 2026), website dan Apps Script 1.22.5
+- Baru: notifikasi transaksi kartu kredit Tokopedia Card masuk ke sumber kartu kreditnya (app `Tokopedia`).
+  Notifikasi Tokopedia di luar kartu diabaikan supaya tidak tercatat dobel.
+- Nama merchant GoPay tidak lagi ikut membawa "pake Gopay".
+- Nomor kartu yang sudah disamarkan sebagian di notifikasi disimpan hanya 4 angka terakhir.
+- File berubah dibanding 1.22.4: web app.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script: Code.gs, Parser.gs.
+
 ## 1.22.4 (6 Des 2026), website dan Apps Script 1.22.4
 - Diperbaiki: notifikasi Livin' "Dana Rp... masuk ke rek. / didebit dari rek. ... Login ke Livin' by Mandiri
   untuk cek Mutasi Transaksi" sebelumnya diabaikan karena kata "Login" dianggap peringatan keamanan.

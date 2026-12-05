@@ -178,7 +178,8 @@ satu otomasi per aplikasi. Nama menu di iPhone-mu bisa sedikit berbeda.
 
 6. Di detail pintasan bagian **Privasi**, izinkan berjalan saat terkunci, lalu simpan.
 
-Nilai `app` yang dikenali: `myBCA`, `Livin'`, `BRImo`, `Jenius`, `GoPay`, `OVO`, `DANA`, `ShopeePay`.
+Nilai `app` yang dikenali: `myBCA`, `Livin'`, `BRImo`, `Jenius`, `GoPay`, `OVO`, `DANA`, `ShopeePay`, `Tokopedia` (khusus kartu kredit Tokopedia Card; buat sumber dana berjenis kartu kredit
+bernama Tokopedia Card. Notifikasi Tokopedia lain diabaikan).
 
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 

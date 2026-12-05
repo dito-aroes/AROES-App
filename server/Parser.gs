@@ -19,6 +19,7 @@ function normalizeSource(app) {
   if (key.indexOf('jenius') >= 0) return 'Jenius';
   if (key.indexOf('gopay') >= 0 || key.indexOf('gojek') >= 0) return 'GoPay';
   if (key.indexOf('shopee') >= 0) return 'ShopeePay';
+  if (key.indexOf('tokopedia') >= 0 || key.indexOf('tokped') >= 0) return 'Tokopedia Card';
   if (key === 'ovo') return 'OVO';
   if (key === 'dana') return 'DANA';
   return String(app || 'Notifikasi').trim().slice(0, 30) || 'Notifikasi';
@@ -40,7 +41,17 @@ function accountOfSource(source, settings) {
   const own = ((settings && settings.accounts) || []).filter(function (a) {
     return a.name && a.name.toLowerCase().replace(/[^a-z0-9]/g, '') === key;
   })[0];
-  return own ? own.id : '';
+  if (own) return own.id;
+  return source === 'Tokopedia Card' ? tokopediaCard_(settings) : '';
+}
+
+/* Kartu kredit untuk notifikasi Tokopedia Card: yang namanya menyebut Tokopedia,
+   atau satu-satunya kartu kredit yang dipakai. */
+function tokopediaCard_(settings) {
+  const cards = ((settings && settings.accounts) || []).filter(function (a) { return a.kind === 'kartu' && a.active !== false; });
+  const named = cards.filter(function (a) { return /tokopedia|tokped/i.test(a.name || ''); })[0];
+  if (named) return named.id;
+  return cards.length === 1 ? cards[0].id : '';
 }
 
 /** Bank atau dompet lain yang disebut di teks (untuk sisi lain pindah dana). */
@@ -203,7 +214,7 @@ function detectDirection_(text, lower) {
 /** Merapikan calon nama merchant atau orang. */
 function cleanMerchant_(raw) {
   let s = String(raw || '');
-  s = s.split(/\s+(?=(?:sebesar|senilai|sejumlah|rp\.?\s*\d|idr\s*\d|berhasil|sukses|successful|pada|tanggal|tgl\.?|pukul|jam\b|dengan|via|menggunakan|pakai|dari|ke\b|kepada|telah|sudah|ref\b|no\.))/i)[0];
+  s = s.split(/\s+(?=(?:sebesar|senilai|sejumlah|rp\.?\s*\d|idr\s*\d|berhasil|sukses|successful|pada|tanggal|tgl\.?|pukul|jam\b|dengan|via|menggunakan|pakai|pake|dari|ke\b|kepada|telah|sudah|ref\b|no\.))/i)[0];
   s = s.split(/(?:\s*(?:rp\.?|idr)\s*\d)/i)[0];
   s = s.split(/(?<!\b(?:PT|CV|RS|DR|HJ|ST|JL|pt|cv|rs|dr|Dr|Hj|St|Jl))\.(?:\s|$)/)[0];
   /* "rekening 1234567890 a/n BUDI" atau "1234567890 BUDI" cukup diambil namanya. */
@@ -287,6 +298,9 @@ function parseNotification(input) {
   const flat = lower.replace(/(\d)[.,](?=\d)/g, '$1');
   const reason = ignoreReason_(flat);
   if (reason) return ignored(reason);
+  /* Dari aplikasi Tokopedia hanya transaksi kartunya yang dicatat; belanja lain
+     sudah dilaporkan aplikasi pembayarnya. */
+  if (source === 'Tokopedia Card' && !/(tokopedia\s+card|kartu\s+kredit)/.test(lower)) return ignored('info');
 
   const amounts = findAmounts(text);
   if (!amounts.length) return ignored('tanpa_nominal');
