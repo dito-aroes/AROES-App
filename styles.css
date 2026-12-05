@@ -1497,3 +1497,10 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .stm-desc { margin: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .stm-pick { width: 100%; min-height: 40px; }
 .fund-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Mata uang asing. */
+.fx-box { display: grid; gap: 8px; justify-items: start; margin-top: 8px; }
+.fx-fields { display: grid; gap: 6px; justify-self: stretch; }
+.fx-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.fx-row input { min-height: 44px; }
+.fx-tag { display: grid; gap: 4px; justify-items: start; margin: 0; }

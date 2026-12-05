@@ -80,13 +80,14 @@
     ] : [
       el('span', { class: 'tx-amount ' + tx.type }, A.signedMoney(tx)),
       tx.toAmount ? note(t('tx.receivedShort', { amount: A.money(tx.toAmount, A.insights.receivedCurrency(tx)) })) : null,
-      tx.fee ? note(t('tx.fee') + ' ' + A.money(tx.fee, code)) : null
+      tx.fee ? note(t('tx.fee') + ' ' + A.money(tx.fee, code)) : null,
+      tx.fxCurrency ? note(A.money(tx.fxAmount, tx.fxCurrency)) : null
     ];
     return el('li', null, el('button', { type: 'button', class: 'tx', onclick: () => A.openTxForm({ tx: tx }) },
       el('span', { class: 'tx-icon ' + tx.type }, A.icon(info.icon)),
       el('span', { class: 'tx-main' },
         el('span', { class: 'tx-title' }, title),
-        el('span', { class: 'tx-sub' }, tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null,
+        el('span', { class: 'tx-sub' }, tx.fxAuto ? el('span', { class: 'badge warn fx-badge' }, t('fx.auto')) : tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null,
           proofs ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: proofs }) }, A.icon('clip')) : null,
           el('span', null, parts.join(', ')))),
       el('span', { class: 'tx-side' }, side)));

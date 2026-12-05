@@ -462,7 +462,7 @@
     const due = el('input', { type: 'date', value: base.dueDate });
     const cost = A.ui.moneyInput(base.estCost);
     let currency = editing ? A.currencyOf(existing) : A.mainCurrency();
-    const currencyButton = A.currencyButton(currency, (code) => { currency = code; }, t('rem.fieldCost'));
+    const currencyButton = A.currencyButton(currency, (code) => { currency = code; syncAuto(); }, t('rem.fieldCost'));
     const category = categorySelect(base.category);
     /* Terkait apa: menentukan di mana pengingat ini bisa dikaitkan. */
     let scope = editing ? R.scopeOf(existing) : (options && options.scope) || '';
@@ -529,20 +529,25 @@
       /* Mata uangnya mengikuti sumber yang ditarik. */
       const account = accounts.find((a) => a.id === debit.value);
       const follows = !!(on && account && account.active);
-      currencyButton.disabled = follows;
-      if (follows && account.currency !== currency) {
+      /* Server lama: mata uangnya harus mengikuti sumber yang ditarik. */
+      const old = A.serverTooOld(S.data.version, A.SERVER_FX);
+      currencyButton.disabled = follows && old;
+      if (follows && old && account.currency !== currency) {
         currency = account.currency;
         currencyButton.set(currency);
       }
       if (!on) return;
       const left = account ? available(account) : null;
       const credit = !!account && A.insights.isCredit(account);
-      const short = left !== null && cost.amount() > Math.max(0, left);
+      const foreign = !!account && account.currency !== currency;
+      const need = foreign ? A.convert(cost.amount(), currency, account.currency) : cost.amount();
+      const short = left !== null && need !== null && need > Math.max(0, left);
       autoNow.hidden = !account;
       autoNow.classList.toggle('warn', !!account && (left === null || short));
       if (account) {
         A.setText(autoNow, left === null ? t(credit ? 'ad.noLimit' : 'ad.noBalance')
-          : t(credit ? 'ad.limitNow' : 'ad.balanceNow', { amount: A.money(Math.max(0, left), account.currency) }) + (short ? ' ' + t('ad.notEnough') : ''));
+          : t(credit ? 'ad.limitNow' : 'ad.balanceNow', { amount: A.money(Math.max(0, left), account.currency) }) + (short ? ' ' + t('ad.notEnough') : '') +
+          (foreign && cost.amount() > 0 ? ' ' + (need === null ? t('fx.noRate') : t('fx.adHint', { amount: A.fmtMoney(need, account.currency), rate: A.rateText(currency, account.currency) })) : ''));
       }
       const clock = time.value.slice(0, 5) || defaultTime;
       const date = due.value;
@@ -792,11 +797,37 @@
     const own = A.currencyOf(reminder);
     const costCurrency = () => (record && account.value ? A.accountCurrency(account.value) : own);
     let costTouched = false;
+    /* Tagihan dalam mata uang lain: isi salah satu, yang lain mengikuti kurs. */
+    const foreignInput = A.ui.moneyInput(reminder.estCost || null, { class: 'fx-amount' });
+    const foreignField = A.ui.field(t('fx.amount') + ' (' + own + ')', foreignInput, null, true);
+    const fxRate = el('p', { class: 'field-hint fx-rate', role: 'status' });
+    const fxTag = el('p', { class: 'notice warn fx-tag' }, el('em', { class: 'badge warn' }, t('fx.auto')), el('span', null, t('fx.fix')));
+    let fxAuto = false;
+    let foreignTyped = false;
+    const differs = () => costCurrency() !== own;
+    function paintFx() {
+      foreignField.hidden = fxRate.hidden = !differs();
+      fxTag.hidden = !differs() || !fxAuto;
+      if (differs()) fxRate.textContent = A.rateText(own, costCurrency(), fxAuto ? 0 : cost.amount(), fxAuto ? 0 : foreignInput.amount());
+    }
+    function fromForeign() {
+      const paid = A.convert(foreignInput.amount(), own, costCurrency());
+      if (paid === null) return;
+      cost.setAmount(paid);
+      fxAuto = paid > 0;
+    }
+    foreignInput.addEventListener('input', () => { foreignTyped = true; fromForeign(); syncDiff(); paintFx(); });
     function syncCurrency() {
       const code = costCurrency();
       costField.querySelector('label').replaceChildren(t('rem.actualCost') + ' (' + code + ')', A.ui.optTag());
       feeField.querySelector('label').replaceChildren(t('tx.fee') + ' (' + code + ')', A.ui.optTag());
-      if (!costTouched) cost.setAmount(code === own ? reminder.estCost : 0);
+      if (!costTouched) {
+        fxAuto = false;
+        if (code === own) cost.setAmount(reminder.estCost);
+        else if (A.serverTooOld(S.data.version, A.SERVER_FX)) cost.setAmount(0);
+        else { cost.setAmount(0); fromForeign(); }
+      }
+      paintFx();
       costHint.hidden = code === own || !reminder.estCost;
       syncDiff();
       if (costHint.hidden) return;
@@ -805,7 +836,13 @@
     }
     const diff = A.liveDiff();
     const syncDiff = () => diff.show(cost.amount(), costCurrency() === own ? reminder.estCost : 0, own);
-    cost.addEventListener('input', () => { costTouched = true; syncDiff(); });
+    cost.addEventListener('input', () => {
+      costTouched = true;
+      fxAuto = false;
+      if (differs() && !foreignTyped && !reminder.estCost) foreignInput.setAmount(A.convert(cost.amount(), costCurrency(), own) || 0);
+      syncDiff();
+      paintFx();
+    });
     account.addEventListener('change', syncCurrency);
     const recordToggle = A.ui.toggle(t('rem.record'), '', true, (v) => { record = v; accountField.hidden = categoryField.hidden = !v; syncCurrency(); });
     syncCurrency();
@@ -891,6 +928,9 @@
           note: [reminder.title, entry.note].filter(Boolean).join(' - ').slice(0, 500),
           source: 'pengingat', merchant: '', review: false, createdAt: now, updatedAt: now, raw: '', reminderId: reminder.id
         };
+        if (code !== own && costValue && foreignInput.amount() > 0 && !A.serverTooOld(S.data.version, A.SERVER_FX)) {
+          Object.assign(tx, { fxCurrency: own, fxAmount: foreignInput.amount(), fxAuto: fxAuto, review: fxAuto });
+        }
       }
       sheet.close();
       const nextAnchor = !next || !repeats ? '' : choice === 'due' ? R.anchorOf(reminder) : next;
@@ -906,8 +946,8 @@
       body: [
         el('p', { class: 'sheet-lead' }, reminder.title),
         A.ui.field(t('rem.doneDate'), doneDate),
-        recordToggle, accountField,
-        el('div', { class: 'two-cols' }, costField, feeField), costHint, diff,
+        recordToggle, accountField, foreignField,
+        el('div', { class: 'two-cols' }, costField, feeField), fxRate, fxTag, costHint, diff,
         categoryField,
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.next')), nextRow, picked),
         archiveNote, copyField,

@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.12.0 (5 Des 2026), website dan server
+- Transaksi dan pengingat boleh memakai mata uang yang berbeda dari sumber dana: isi salah satu
+  nominal, yang lain mengikuti kurs, dan kursnya ditampilkan.
+- Tag Konversi Otomatis bila yang diisi nominal asing; AROES minta nominal terdebit dikoreksi.
+- Autodebit beda mata uang kini dikonversi dan ditandai untuk dicek (ditahan hanya bila kurs belum ada).
+- File berubah dibanding 1.11.0: web form-pengingat.js, form-transaksi.js, halaman-beranda.js, i18n.js,
+  kurs.js, panduan.js, styles.css, sw.js, util.js, PDF panduan; server Code.gs, Pengingat.gs.
+
 ## 1.11.0 (5 Des 2026), website dan server
 - Impor mutasi bulanan myBCA (Rekening Tahapan, PDF) dan Livin' by Mandiri (e-Statement PDF atau
   screenshot): pratinjau, cek saldo awal + masuk - keluar = akhir, tandai yang sudah tercatat, pilih

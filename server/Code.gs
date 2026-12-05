@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.11.0';
+const ARUS_VERSION = '1.12.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -27,7 +27,8 @@ const SHEETS = {
       ['createdAt', 'Dibuat'], ['updatedAt', 'Diubah'], ['raw', 'Teks Notifikasi'],
       ['account', 'Sumber Dana'], ['toAccount', 'Tujuan Dana'], ['attachments', 'Lampiran'],
       ['currency', 'Mata Uang'], ['toAmount', 'Nominal Diterima', 'num'], ['toCurrency', 'Mata Uang Tujuan'],
-      ['reminderId', 'ID Pengingat']
+      ['reminderId', 'ID Pengingat'], ['fxAmount', 'Nominal Asing', 'num'], ['fxCurrency', 'Mata Uang Asing'],
+      ['fxAuto', 'Konversi Otomatis', 'bool']
     ]
   },
   reminders: {
@@ -654,6 +655,7 @@ function restoreTx_(row, currencies, report) {
   if (row.reminderId) id_(row.reminderId);
   if (row.currency) currencyCode_(row.currency);
   if (row.toCurrency) currencyCode_(row.toCurrency);
+  if (row.fxCurrency) { currencyCode_(row.fxCurrency); money_(row.fxAmount, 0.01, 'invalid_amount'); }
   /* Mata uang sumber dana sudah diganti sejak cadangan dibuat: minta dicek. */
   const own = row.account && row.account !== 'talangan' ? currencies[row.account] || 'IDR' : '';
   if (own && own !== (row.currency || 'IDR')) {
@@ -845,6 +847,7 @@ function accountBlank_(item) {
 
 function publicTx_(row) {
   const tx = stripRow_(row);
+  if (!tx.fxCurrency) { delete tx.fxCurrency; delete tx.fxAmount; delete tx.fxAuto; }
   const list = attList_(tx.attachments);
   if (list.length) tx.attachments = list;
   else delete tx.attachments;
@@ -888,7 +891,35 @@ function validateTx_(t, old) {
     else if (t.reminderId) tx.reminderId = id_(t.reminderId);
   }
   fitCurrency_(t, old, tx);
+  fitFx_(t, old, tx);
   return tx;
+}
+
+/* Dibayar dalam mata uang lain: "amount" tetap mata uang sumber dana (yang
+ * terdebit); nominal asingnya keterangan. fxAuto: "amount" masih hasil kurs. */
+function fitFx_(input, old, tx) {
+  const from = input.fxCurrency === undefined && old ? old : input;
+  tx.fxAmount = 0;
+  tx.fxCurrency = '';
+  tx.fxAuto = false;
+  if (tx.type === 'pindah' || !from.fxCurrency || !(Number(from.fxAmount) > 0)) return;
+  const code = currencyCode_(from.fxCurrency);
+  if (code === tx.currency) return;
+  tx.fxCurrency = code;
+  tx.fxAmount = money_(from.fxAmount, 0.01, 'invalid_amount');
+  tx.fxAuto = !!from.fxAuto;
+}
+
+/* Perkiraan dengan kurs isian sendiri atau kurs otomatis. null bila belum ada. */
+function convert_(amount, from, to, settings) {
+  if (from === to) return amount;
+  const idr = readRates_().idr || {};
+  const rate = function (code) { return code === 'IDR' ? 1 : Number((settings.rates || {})[code] || idr[code] || 0); };
+  const a = rate(from);
+  const b = rate(to);
+  if (!a || !b) return null;
+  const value = amount * a / b;
+  return to === 'IDR' || to === 'JPY' || to === 'KRW' || to === 'VND' ? Math.round(value) : cents_(value);
 }
 
 function txAdd_(t) {

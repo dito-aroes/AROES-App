@@ -71,6 +71,7 @@
       date: tx ? tx.date : preset.date || today,
       note: tx ? tx.note || '' : preset.note || '',
       reminderId: tx ? tx.reminderId || '' : preset.reminderId || '',
+      fx: { on: !!(tx && tx.fxCurrency), code: tx && tx.fxCurrency ? tx.fxCurrency : '', auto: false, typed: !!(tx && tx.fxCurrency), seen: A.toTyped(tx ? tx.amount : preset.amount) },
       target: 'amount',
       feeTouched: false,
       remember: false
@@ -150,6 +151,7 @@
       feeButton.classList.toggle('target', state.target === 'fee');
       toButton.classList.toggle('target', state.target === 'toAmount');
       feeSummary.hidden = !fee;
+      paintFx();
       if (fee) {
         A.setText(feeSummary, state.type === 'pemasukan'
           ? t('tx.netIn', { amount: A.fmtMoney(Math.max(0, amount - fee), code) })
@@ -325,6 +327,57 @@
         reminderRow);
     }
 
+    /* ---------- Dibayar dalam mata uang lain ---------- */
+    const fxInput = A.ui.moneyInput(tx && tx.fxCurrency ? tx.fxAmount : null, { class: 'fx-amount', 'aria-label': t('fx.amount') });
+    if (!state.fx.code) state.fx.code = A.mainCurrency() !== state.currency ? A.mainCurrency() : state.currency === 'USD' ? 'IDR' : 'USD';
+    const fxButton = A.currencyButton(state.fx.code, (code) => { state.fx.code = code; fxFromForeign(); showAmount(); }, t('fx.currency'));
+    const fxRate = el('p', { class: 'field-hint fx-rate', role: 'status' });
+    const fxTag = el('p', { class: 'notice warn fx-tag' }, el('em', { class: 'badge warn' }, t('fx.auto')), el('span', null, t('fx.fix')));
+    const fxFields = el('div', { class: 'fx-fields' }, el('div', { class: 'fx-row' }, fxButton, fxInput), fxRate, fxTag);
+    const fxToggle = el('button', {
+      type: 'button', class: 'chip fx-toggle', onclick: () => {
+        if (!state.fx.on && A.serverTooOld(S.data.version, A.SERVER_FX)) return A.ui.toast(t('fx.oldServer'), 'error', 6000);
+        state.fx.on = !state.fx.on;
+        state.fx.seen = state.amount;
+        showAmount();
+      }
+    }, t('fx.toggle'));
+    const fxBox = el('div', { class: 'fx-box' }, fxToggle, fxFields);
+    /* Nominal asing diisi: nominal sumber dana mengikuti kurs, ditandai otomatis. */
+    function fxFromForeign() {
+      const foreign = fxInput.amount();
+      state.fx.typed = foreign > 0;
+      if (!(foreign > 0)) return;
+      const paid = A.convert(foreign, state.fx.code, state.currency);
+      if (paid === null) return;
+      state.amount = state.fx.seen = A.toTyped(paid);
+      state.fx.auto = true;
+    }
+    fxInput.addEventListener('input', () => { fxFromForeign(); error.textContent = ''; showAmount(); });
+    fxInput.addEventListener('focus', () => sheet.panel.classList.add('typing'));
+    fxInput.addEventListener('blur', () => setTimeout(() => sheet.panel.classList.remove('typing'), 150));
+    function paintFx() {
+      fxBox.hidden = state.type === 'pindah';
+      fxFields.hidden = !state.fx.on;
+      fxToggle.classList.toggle('on', state.fx.on);
+      fxToggle.setAttribute('aria-pressed', state.fx.on ? 'true' : 'false');
+      if (!state.fx.on) return;
+      if (state.fx.code === state.currency) { state.fx.code = state.currency === 'USD' ? 'IDR' : 'USD'; fxButton.set(state.fx.code); }
+      const paid = A.typedValue(state.amount);
+      /* Nominal sumber dana diketik sendiri: itulah yang benar. */
+      if (state.amount !== state.fx.seen) {
+        state.fx.seen = state.amount;
+        state.fx.auto = false;
+        if (!state.fx.typed) {
+          const foreign = A.convert(paid, state.currency, state.fx.code);
+          fxInput.setAmount(paid > 0 && foreign !== null ? foreign : 0);
+        }
+      }
+      const pending = state.fx.auto || !!(editing && tx.fxAuto);
+      fxRate.textContent = A.rateText(state.fx.code, state.currency, state.fx.auto ? 0 : paid, state.fx.auto ? 0 : fxInput.amount());
+      fxTag.hidden = !pending;
+    }
+
     async function save() {
       if (asking) return;
       const amount = A.typedValue(state.amount);
@@ -373,7 +426,10 @@
         note: state.note.trim(),
         source: editing ? tx.source : preset.source || 'manual',
         merchant: editing ? tx.merchant || '' : preset.merchant || '',
-        review: false,
+        review: state.type !== 'pindah' && state.fx.on && state.fx.auto && fxInput.amount() > 0,
+        fxCurrency: state.type !== 'pindah' && state.fx.on && fxInput.amount() > 0 ? state.fx.code : '',
+        fxAmount: state.type !== 'pindah' && state.fx.on ? fxInput.amount() : 0,
+        fxAuto: state.type !== 'pindah' && state.fx.on && state.fx.auto && fxInput.amount() > 0,
         createdAt: editing ? tx.createdAt : now,
         updatedAt: now,
         raw: editing ? tx.raw || '' : '',
@@ -462,7 +518,7 @@
     categoryBlock = block('category', t('tx.category'), categoryGrid, remember);
     const body = [
       source,
-      block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips)),
+      block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips), fxBox),
       block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),
       categoryBlock,
       block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderBox),

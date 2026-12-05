@@ -387,7 +387,9 @@ function accountBalance_(rows, account) {
 function debitBlock_(r, settings, rows) {
   const account = settings.accounts.filter(function (a) { return a.id === r.debitAccount; })[0];
   if (!account || account.active === false) return { reason: 'account', short: 0 };
-  if ((account.currency || 'IDR') !== (r.currency || 'IDR')) return { reason: 'currency', short: 0 };
+  /* Mata uang tagihan berbeda: diperkirakan dengan kurs; tanpa kurs ditahan. */
+  const need = convert_(r.estCost, r.currency || 'IDR', account.currency || 'IDR', settings);
+  if (need === null) return { reason: 'currency', short: 0 };
   let available;
   if (isCreditAccount_(account)) {
     if (account.limit === null || account.limit === undefined || account.limit === '') return { reason: 'nolimit', short: 0 };
@@ -396,7 +398,7 @@ function debitBlock_(r, settings, rows) {
     if (account.opening === null || account.opening === undefined || account.opening === '') return { reason: 'nobalance', short: 0 };
     available = accountBalance_(rows, account);
   }
-  const short = cents_(r.estCost - Math.max(0, available));
+  const short = cents_(need - Math.max(0, available));
   return short > 0 ? { reason: 'funds', short: short } : null;
 }
 
@@ -473,10 +475,15 @@ function runAutoDebits_(now) {
               out.held.push({ r: r, reason: block.reason });
               return;
             }
+            const paying = settings.accounts.filter(function (a) { return a.id === r.debitAccount; })[0];
+            const own = r.currency || 'IDR';
+            const code = (paying && paying.currency) || 'IDR';
+            const foreign = own !== code;
             tx = txAdd_({
-              id: 'ad-' + key, date: r.dueDate, time: time, type: 'pengeluaran', amount: r.estCost, fee: 0,
+              id: 'ad-' + key, date: r.dueDate, time: time, type: 'pengeluaran', amount: foreign ? convert_(r.estCost, own, code, settings) : r.estCost, fee: 0,
               category: r.category, note: r.title, source: 'autodebit', createdAt: now.toISOString(),
-              account: r.debitAccount, reminderId: r.id, currency: r.currency || 'IDR'
+              account: r.debitAccount, reminderId: r.id, currency: code,
+              fxCurrency: foreign ? own : '', fxAmount: foreign ? r.estCost : 0, fxAuto: foreign, review: foreign
             });
             rows.push(tx);
             out.created.push(tx);

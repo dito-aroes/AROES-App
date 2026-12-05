@@ -211,6 +211,8 @@ contoh buatan, jadi periksa catatan pertamamu.
   menandai pengingatnya selesai.
 - **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
   total belanjanya di detail pengingat.
+- **Mata uang asing** (server 1.12.0): isi nominal asing atau nominal dari sumber dana, yang lain
+  mengikuti kurs. Tag **Konversi Otomatis** meminta koreksi nominal yang benar-benar terdebit.
 - **Impor mutasi bank** (website 1.11.0): menu Dana, **Impor Mutasi**. E-statement myBCA atau Livin'
   (PDF tanpa password) atau screenshot. PDF dibaca di HP memakai pdf.js (Mozilla, Apache 2.0).
 - **Penyesuaian saldo dan cocokkan awal bulan** (server 1.10.0): selisih saat mengisi ulang saldo

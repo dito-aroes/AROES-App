@@ -112,6 +112,14 @@
 
   /* Tombol "IDR" yang membuka daftar. button.set(code) mengganti isinya,
      button.chosen() membacanya (nama "value" sudah dipakai elemen tombol). */
+  /* "1 USD = IDR 16.250". paid/foreign diisi: kurs nyata dari transaksi itu. */
+  A.rateText = function (from, to, paid, foreign) {
+    const one = paid > 0 && foreign > 0 ? paid / foreign : A.rateOf(from) && A.rateOf(to) ? A.rateOf(from) / A.rateOf(to) : 0;
+    if (!one) return A.t('fx.noRate');
+    const flip = one < 1;
+    return A.t('fx.rate', { from: flip ? to : from, value: A.fmtMoney(A.cents(flip ? 1 / one : one), flip ? from : to) });
+  };
+
   A.currencyButton = function (value, onPick, label) {
     let current = value;
     const code = el('strong', null);
