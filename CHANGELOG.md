@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.18.1 (5 Des 2026), website saja
+- Desain ulang jam transaksi: kini kecil di kanan, di bawah nominal. Keterangan biaya turun ke baris sendiri,
+  jadi nama sumber dan kategori tidak lagi terdesak.
+- Diperbaiki: toggle Ingatkan Kalau Tidak Ada Transaksi menjorok ke dalam dibanding dua toggle di bawahnya.
+- File berubah dibanding 1.18.0: web halaman-beranda.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.18.0 (5 Des 2026), website saja
 - Baru: Mode Demo di Mode Developer, tab Alat. Data contoh disimpan terpisah dari data asli; tambah, ubah,
   dan hapus tetap bisa; tidak ada yang dikirim ke Google Sheet; dibuang saat dimatikan.

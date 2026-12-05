@@ -73,25 +73,29 @@
     const proofs = A.attachments.countFor(tx);
     const code = A.currencyOf(tx);
     const note = (text) => el('span', { class: 'tx-fee' }, text);
-    const side = feeOnly ? [
-      el('span', { class: 'tx-amount pengeluaran' }, '−' + A.money(A.insights.feeOf(tx), code)),
+    /* Kanan: nilai dan jam. Keterangan biaya turun ke bawah rincian supaya
+       nama sumber dan kategori tidak terdesak. */
+    const amount = feeOnly
+      ? el('span', { class: 'tx-amount pengeluaran' }, '−' + A.money(A.insights.feeOf(tx), code))
+      : el('span', { class: 'tx-amount ' + tx.type }, A.signedMoney(tx));
+    const extras = (feeOnly
       /* Pengeluaran berkategori Biaya: seluruh nilainya sudah biaya. */
-      tx.type === 'pengeluaran' && tx.category === 'biaya' ? null : note(t('tx.valueShort', { amount: A.money(tx.amount, code) }))
-    ] : [
-      el('span', { class: 'tx-amount ' + tx.type }, A.signedMoney(tx)),
-      tx.toAmount ? note(t('tx.receivedShort', { amount: A.money(tx.toAmount, A.insights.receivedCurrency(tx)) })) : null,
-      tx.fee ? note(t('tx.fee') + ' ' + A.money(tx.fee, code)) : null,
-      tx.fxCurrency ? note(A.money(tx.fxAmount, tx.fxCurrency)) : null
-    ];
+      ? [tx.type === 'pengeluaran' && tx.category === 'biaya' ? null : note(t('tx.valueShort', { amount: A.money(tx.amount, code) }))]
+      : [
+        tx.toAmount ? note(t('tx.receivedShort', { amount: A.money(tx.toAmount, A.insights.receivedCurrency(tx)) })) : null,
+        tx.fee ? note(t('tx.fee') + ' ' + A.money(tx.fee, code)) : null,
+        tx.fxCurrency ? note(A.money(tx.fxAmount, tx.fxCurrency)) : null
+      ]).filter(Boolean);
+    const time = A.txTime(tx);
     return el('li', null, el('button', { type: 'button', class: 'tx', onclick: () => A.openTxForm({ tx: tx }) },
       el('span', { class: 'tx-icon ' + tx.type }, A.icon(info.icon)),
       el('span', { class: 'tx-main' },
         el('span', { class: 'tx-title' }, title),
         el('span', { class: 'tx-sub' }, tx.fxAuto ? el('span', { class: 'badge warn fx-badge' }, t('fx.auto')) : tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null,
           proofs ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: proofs }) }, A.icon('clip')) : null,
-          A.txTime(tx) ? el('span', { class: 'tx-time' }, A.fmtTime(A.txTime(tx))) : null,
-          el('span', null, parts.join(', ')))),
-      el('span', { class: 'tx-side' }, side)));
+          el('span', null, parts.join(', '))),
+        extras.length ? el('span', { class: 'tx-extra' }, extras) : null),
+      el('span', { class: 'tx-side' }, amount, time ? el('span', { class: 'tx-time' }, A.fmtTime(time)) : null)));
   };
 
   A.section = function (title, action, ...content) {

@@ -270,7 +270,7 @@ bagian atasnya. Mengikuti pengaturan Kurangi Gerakan di HP.
 ## Mode Demo dan jam transaksi (1.18.0)
 
 Mode Developer punya tab Alat berisi Mode Demo: data contoh di ruang simpan terpisah, tanpa permintaan ke Google Sheet,
-dan dibuang saat dimatikan. Riwayat menampilkan jam tiap transaksi; ekspor Excel memuat kolom Jam dan Dicatat Pada.
+dan dibuang saat dimatikan. Riwayat menampilkan jam tiap transaksi di bawah nominal (1.18.1); ekspor Excel memuat kolom Jam dan Dicatat Pada.
 
 ## Kalau ada masalah
 
