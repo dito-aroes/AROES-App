@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.21.2 (5 Des 2026), website saja
+- Diubah: header di semua halaman memakai warna padat (tidak tembus pandang) supaya iOS tidak
+  mengaburkan bagian atasnya. Di aplikasi yang dipasang di layar utama iPhone, isi header juga turun 8 px.
+- File berubah dibanding 1.21.1: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.21.0.
+
 ## 1.21.1 (5 Des 2026), website saja
 - Diperbaiki: judul dan tombol kembali di halaman Notifikasi ikut tergeser ke atas saat digulir.
   Kini menempel di atas seperti di Pengaturan.
