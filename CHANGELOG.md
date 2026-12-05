@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.8.6 (5 Des 2026), hanya website
+- Sumber dana bawaan (myBCA, e-wallet, Tunai, dan lainnya) tidak lagi tampil sebelum dipakai: pemasangan
+  baru mulai kosong. Yang punya saldo, nomor, atau catatan tetap ada. Mengetik namanya di Tambah sumber
+  atau menerima notifikasinya memunculkannya lagi.
+- Keterangan waktu kurs dipersingkat menjadi "Per ..." (Inggris: "As of ...") dan rata kanan.
+- File berubah dibanding 1.8.5: web kategori.js, halaman-dana.js, i18n.js, panduan.js, styles.css, sw.js,
+  util.js, panduan-aroes-id.pdf, aroes-guide-en.pdf. Server tidak berubah.
+
 ## 1.8.5 (5 Des 2026), website dan Apps Script
 - Pengingat: "Tandai selesai" dengan jadwal berikutnya sekarang memasukkan jadwal itu ke Selesai dan
   membuat salinan Belum selesai bertanggal baru. Lampiran ditanyakan dulu. Riwayat tetap tersambung.

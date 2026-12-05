@@ -197,9 +197,31 @@
     return Object.assign({}, state, { currency: currency, name: english ? english[0] : base[1], short: english ? english[1] : base[2], kind: BUILT_IN_KIND[base[3]] || '', icon: base[3], builtIn: true });
   }
 
-  A.accountList = (settings) => A.fullAccounts(settings && settings.accounts).map(describe);
+  /* Sumber bawaan baru tampil sesudah dipakai (ada saldo, nomor, mata uang,
+     atau catatan), supaya pemasangan baru mulai dari daftar kosong. */
+  function referenced() {
+    const data = (A.store && A.store.data) || {};
+    const ids = new Set();
+    (data.transactions || []).forEach((t) => { ids.add(t.account); ids.add(t.toAccount); });
+    (data.reminders || []).forEach((r) => ids.add(r.debitAccount));
+    return ids;
+  }
+  const touched = (a) => (a.opening !== null && a.opening !== undefined) || (a.limit !== null && a.limit !== undefined) || Boolean(a.number || a.checkedAt || a.currency);
+  const allAccounts = (settings) => A.fullAccounts(settings && settings.accounts);
+  A.accountList = (settings) => {
+    if (A.showAllSources) return allAccounts(settings).map(describe);
+    const ids = referenced();
+    return allAccounts(settings).filter((a) => !A.isBuiltInAccount(a.id) || a.id === 'talangan' || touched(a) || ids.has(a.id)).map(describe);
+  };
+  /* Sumber bawaan yang masih tersembunyi dan namanya diketik di "Tambah sumber". */
+  A.hiddenBuiltIn = (name, settings) => {
+    const key = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const shown = new Set(A.accountList(settings).map((a) => a.id));
+    const found = ACCOUNTS.find((a) => !shown.has(a[0]) && [a[1], a[2]].concat(ENGLISH[a[0]] || []).some((v) => key(v) === key(name)));
+    return found ? found[0] : '';
+  };
   A.accountInfo = function (id, settings) {
-    const found = A.accountList(settings).find((a) => a.id === id);
+    const found = allAccounts(settings).map(describe).find((a) => a.id === id);
     if (found) return found;
     const name = A.t('acc.removed');
     return Object.assign(A.blankAccount(id), { currency: A.BASE, name: name, short: name, icon: 'coins', active: false, builtIn: false });

@@ -1462,3 +1462,4 @@ html, body { overscroll-behavior-y: contain; }
 html.sideways, html.sideways body { overflow: hidden; }
 html.sideways body::after { content: "Putar HP ke posisi tegak"; position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 18px; font-weight: 600; background: var(--bg); color: var(--text); }
 html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
+.geo-asof { text-align: right; padding-left: 0; }

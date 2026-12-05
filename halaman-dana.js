@@ -555,10 +555,11 @@
       const value = input.value.trim();
       if (!value) return refuse(t('acc.errName'), input);
       if (nameTaken(value)) return refuse(t('acc.errDup'), input);
-      const kind = kinds.chosen();
+      const builtIn = A.hiddenBuiltIn(value, A.store.data.settings);
+      const kind = builtIn ? A.kindOf(builtIn) || state.kind : kinds.chosen();
       /* Nama yang dikenali sebagai e-money tetap boleh disimpan langsung. */
       if (!kind) return refuse(t('acc.errKind'), kinds);
-      if (serverRefuses(kind)) return A.ui.shake(kinds);
+      if (!builtIn && serverRefuses(kind)) return A.ui.shake(kinds);
       const parts = fields.parts();
       const account = { id: 'a_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12), name: value, active: true, kind: kind, currency: currency.chosen() };
       const number = parts.number ? parts.number.value.trim() : '';
@@ -576,9 +577,12 @@
       if (parts.used && parts.used.value) opening = parts.used.amount() ? -parts.used.amount() : 0;
       if (parts.balance && parts.balance.value) opening = parts.balance.amount();
       if (opening !== null) Object.assign(account, { opening: opening, openingDate: A.today(), openingAt: new Date().toISOString() });
+      /* Nama bawaan (misalnya myBCA) dinyalakan, supaya notifikasinya tetap cocok. */
+      const patch = builtIn ? Object.assign({}, account, { id: builtIn }) : account;
+      if (builtIn) { delete patch.name; delete patch.kind; }
       input.blur();
       done();
-      save({ account: account }, t('acc.added'));
+      save({ account: patch }, t('acc.added'));
       A.refresh();
     });
     return form;
@@ -635,7 +639,7 @@
         rows.length
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           ? el('ul', { class: 'list' }, rows.map((r, i) => (A.cards.is(r.account) ? null : accountRow(data, r.account, r.balance, widths[i], today))).filter(Boolean))
-          : credits.length ? null : A.ui.empty('wallet', t('acc.noneTitle'), t('acc.noneText')),
+          : credits.length ? null : A.ui.empty('wallet', t(inactive.length ? 'acc.noneTitle' : 'acc.emptyTitle'), t(inactive.length ? 'acc.noneText' : 'acc.emptyText')),
         A.cards.fundSection(),
         credits.length ? A.section(t('credit.section'), null,
           el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),

@@ -212,8 +212,8 @@
       title: ['Dana, kartu, dan aset', 'Funds, cards and assets'],
       items: [
         item(['Sumber dana', 'Sources of funds'], [
-          'Rekening, e-wallet, deposito, tunai, tabungan, kartu kredit, paylater, dan e-money. Detailnya menampilkan aktivitas bulan ini. Nomor rekening bisa disalin dengan satu ketukan. Tambah sumber lewat tombol Tambah sumber di kanan atas Dana; isiannya mengikuti jenis dan saldo bisa diambil dari screenshot.',
-          'Bank accounts, e-wallets, deposits, cash, savings, credit cards, PayLater and e-money. Each shows this month’s activity. Account numbers copy with one tap. Add one with the Add source button at the top right of Funds; the fields follow the type, and the balance can come from a screenshot.']),
+          'Rekening, e-wallet, deposito, tunai, tabungan, kartu kredit, paylater, dan e-money. Detailnya menampilkan aktivitas bulan ini. Nomor rekening bisa disalin dengan satu ketukan. Pemasangan baru mulai dari daftar kosong: tambah sumber lewat tombol Tambah sumber di kanan atas Dana; isiannya mengikuti jenis dan saldo bisa diambil dari screenshot.',
+          'Bank accounts, e-wallets, deposits, cash, savings, credit cards, PayLater and e-money. Each shows this month’s activity. Account numbers copy with one tap. A new install starts with an empty list: add one with the Add source button at the top right of Funds; the fields follow the type, and the balance can come from a screenshot.']),
         item(['Kartu kredit dan paylater', 'Credit cards and PayLater'], [
           'Isi limit untuk melihat sisa limit dan tagihan. Kartu kredit hanya menyimpan 4 angka terakhir; jangan isi PIN atau CVV.',
           'Set a limit to see what is left and what you owe. Credit cards keep only the last 4 digits; never enter a PIN or CVV.']),
