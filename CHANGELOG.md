@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.14.2 (5 Des 2026), website saja
+- Halaman Grafik lebih ringkas: daftar kategori di bawah donat disembunyikan, buka lewat Lihat Rincian.
+  Tombol tabel kategori dihapus karena isinya sama.
+- File berubah dibanding 1.14.1: web grafik.js, halaman-grafik.js, i18n.js, panduan.js, styles.css, sw.js,
+  util.js, PDF panduan.
+
 ## 1.14.1 (5 Des 2026), website saja
 - Warna donat kategori dibuat kalem, bernuansa biru, teal, dan ungu lembut; cincinnya sedikit lebih ramping.
 - File berubah dibanding 1.14.0: web grafik.js, styles.css, sw.js, util.js, PDF panduan.

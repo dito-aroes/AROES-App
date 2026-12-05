@@ -35,6 +35,7 @@
   /* ---------- Donat kategori ---------- */
   const SLICES = 7;
   let picked = '';
+  let detailOpen = false;
 
   /* Tujuh kategori terbesar mendapat warna sendiri; sisanya digabung. */
   G.slices = function (categories) {
@@ -103,8 +104,16 @@
     paint();
     const colors = {};
     list.forEach((s) => (s.rest || [s.id]).forEach((id) => { colors[id] = s.color; }));
-    return el('div', { class: 'donut-block' }, el('div', { class: 'donut' }, chart, center),
-      G.categoryBars(categories, settings, currency, onSelect, (id) => colors[id]));
+    /* Daftar rinci disembunyikan; donatnya sudah cukup untuk sekilas. */
+    const bars = G.categoryBars(categories, settings, currency, onSelect, (id) => colors[id]);
+    const toggle = el('button', { type: 'button', class: 'text-btn donut-detail', onclick: () => { detailOpen = !detailOpen; show(); } });
+    function show() {
+      bars.hidden = !detailOpen;
+      toggle.textContent = A.t(detailOpen ? 'charts.hideDetail' : 'charts.showDetail');
+      toggle.setAttribute('aria-expanded', detailOpen ? 'true' : 'false');
+    }
+    show();
+    return el('div', { class: 'donut-block' }, el('div', { class: 'donut' }, chart, center), toggle, bars);
   };
 
   function niceMax(value) {

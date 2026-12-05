@@ -205,6 +205,8 @@
     'charts.avgHigh': ['Bulan Tertinggi', 'Highest Month'],
     'charts.avgLow': ['Bulan Terendah', 'Lowest Month'],
     'charts.avgNone': ['Rata-rata muncul setelah ada satu bulan penuh yang tercatat.', 'The average appears after one full month has been recorded.'],
+    'charts.showDetail': ['Lihat Rincian', 'Show Details'],
+    'charts.hideDetail': ['Sembunyikan Rincian', 'Hide Details'],
     'charts.others': ['Kategori Lain', 'Other Categories'],
     'charts.open': ['Lihat Riwayat', 'View History'],
     'charts.byCategory': ['Pengeluaran per Kategori', 'Spending by Category'],

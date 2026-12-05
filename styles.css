@@ -1531,3 +1531,4 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .donut-actions { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
 .donut-actions .text-btn { min-height: 36px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .donut-slice { transition: none; } }
+.donut-detail { justify-self: center; min-height: 44px; }

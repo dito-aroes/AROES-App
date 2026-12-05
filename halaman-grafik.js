@@ -472,14 +472,11 @@
       const money = (n) => A.money(n, code);
       const summary = A.insights.summarize(transactions, range);
       const settings = data.settings;
-      const name = (id) => A.categoryInfo(id, 'pengeluaran', settings).name;
 
       const categoryContent = summary.categories.length
         ? [
           el('p', { class: 'muted' }, t('charts.total', { amount: money(summary.expense) }) + ', ' + A.rangeLabel(range)),
-          A.charts.categoryDonut(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end })),
-          tableToggle('category', () => A.charts.table([t('charts.category'), t('charts.amount'), t('charts.share')],
-            summary.categories.map((c) => [name(c.id), money(c.amount), Math.round(c.share * 100) + '%'])))
+          A.charts.categoryDonut(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end }))
         ]
         : [el('p', { class: 'muted' }, t('charts.empty'))];
 
