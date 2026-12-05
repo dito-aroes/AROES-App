@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.8.8 (5 Des 2026), hanya website
+- Pengaturan dibagi 8 kategori (Profil, Tampilan & bahasa, Mata uang & lokasi, Keamanan & privasi,
+  Pencatatan, Notifikasi & kalender, Data & cadangan, Bantuan & tentang); tiap kategori punya halaman sendiri.
+- Pop-up update Apps Script bisa dibuka lagi dari Pengaturan. Banner di atas kembali hanya untuk server
+  di bawah 1.4.0.
+- File berubah dibanding 1.8.7: web app.js, halaman-atur.js, i18n.js, panduan.js, styles.css, sw.js,
+  util.js, panduan-aroes-id.pdf, aroes-guide-en.pdf. Server tetap 1.8.5.
+
 ## 1.8.7 (5 Des 2026), hanya website
 - Bila Apps Script pengguna lebih lama dari 1.8.5, muncul panel berisi langkah memperbarui dan tombol
   salin/buka tautan tiap file (paling sering sekali sehari; banner di atas membukanya lagi).

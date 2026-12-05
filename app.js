@@ -73,12 +73,13 @@
   function parseHash() {
     const parts = location.hash.replace(/^#/, '').split('/');
     route = ROUTES.includes(parts[0]) ? parts[0] : 'beranda';
+    A.settingsPage = route === 'atur' ? parts[1] || '' : '';
     if (!FOCUS.includes(route)) lastMain = route;
     if ((route === 'pengingat' || route === 'riwayat') && parts[1]) setPending(route, parts[1]);
   }
   A.go = function (name) {
     if (location.hash === '#' + name) {
-      route = name;
+      route = name.split('/')[0];
       A.refresh();
       window.scrollTo(0, 0);
     } else {
@@ -178,6 +179,7 @@
       footer: el('button', { type: 'button', class: 'btn btn-primary btn-block srv-later', onclick: () => sheet.close() }, t('srv.later'))
     });
   }
+  A.serverUpdate = { behind: serverBehind, open: openServerUpdate };
   /* Paling sering sekali sehari per HP, dan tidak menimpa panel lain. */
   function promptServer() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed() || !serverBehind()) return;
@@ -530,7 +532,7 @@
     if (S.status === 'verify') message = t('banner.verify');
     else if (S.status === 'auth') message = t('banner.auth');
     else if (S.status === 'error') message = A.errorText(S.errorCode);
-    else if (serverBehind()) message = t('banner.oldServer');
+    else if (A.serverTooOld(S.data.version)) message = t('banner.oldServer');
     shell.banner.replaceChildren(message);
     if (S.status === 'verify') shell.banner.append(el('button', { type: 'button', class: 'btn btn-primary btn-block banner-verify', onclick: openVerify }, t('verify.now')));
     if (message === t('banner.oldServer')) shell.banner.append(el('button', { type: 'button', class: 'btn btn-small btn-secondary banner-server', onclick: openServerUpdate }, t('srv.show')));

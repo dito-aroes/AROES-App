@@ -1468,3 +1468,9 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .srv-files li { display: flex; align-items: center; gap: 8px; }
 .srv-files strong { flex: 1; min-width: 0; }
 .banner-server { margin-left: 10px; }
+.set-page { display: flex; flex-direction: column; gap: 18px; }
+.set-cat { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; background: none; border: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.set-cat .tx-main { flex: 1; min-width: 0; }
+.set-cat .set-sub { white-space: normal; }
+.set-cat .set-arrow { flex: none; width: 16px; height: 16px; transform: rotate(180deg); color: var(--muted); }
+@media (min-width: 900px) { .set-menu, .set-page { max-width: 720px; } }

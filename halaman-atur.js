@@ -544,64 +544,94 @@
       const settings = S.data.settings;
       const sheetUrl = /^https:\/\/docs\.google\.com\//.test(S.data.sheetUrl || '') ? S.data.sheetUrl : '';
 
-      root.replaceChildren(
+      const server = () => (A.serverUpdate.behind() ? group(t('srv.title'), block(null, t('banner.oldServer'),
+        button(t('srv.show'), A.serverUpdate.open, 'btn-secondary btn-block srv-show', 'swap'))) : null);
+      const version = () => el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote version-tap', onclick: A.help.versionTap }, t('set.version', { v: A.VERSION })));
+
+      /* Tiap kategori punya halamannya sendiri: #atur/<id>. */
+      const categories = [
+        ['profil', 'people', () => [
+          group(t('hi.profile'), el('div', { class: 'row-block stack' },
+            A.profile.get().name || A.profile.get().birthdate
+              ? el('p', { class: 'row-title profile-line' }, [A.profile.get().name, A.profile.get().birthdate ? A.fmtDate(A.profile.get().birthdate) : ''].filter(Boolean).join(', '))
+              : null,
+            el('p', { class: 'row-hint' }, t('hi.groupHint')),
+            button(t('hi.open'), A.profile.open, 'btn-secondary btn-block', 'people')))]],
+        ['tampilan', 'eye', () => [
+          group(t('set.language'), el('div', { class: 'row-block' },
+            A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),
+          group(t('set.theme'), block(null, t('set.themeHint'),
+            A.ui.segmented(['light', 'dark', 'auto'].map((v) => ({ value: v, label: t('set.theme.' + v) })), A.theme.get(), (v) => {
+              A.prefs.theme = v;
+              A.savePrefs();
+              A.theme.set(v);
+            }, t('set.theme'))))]],
+        ['uang', 'coins', () => [currencySettings(), group(t('geo.group'), A.geo.settings())]],
+        ['aman', 'lock', () => [
+          lockSettings(),
+          group(t('set.privacy'),
+            A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
+            el('p', { class: 'row-block row-hint' }, t('set.privacyNote')))]],
+        ['catat', 'navList', () => [
+          group(t('set.recording'),
+            A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
+            A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v }))),
+          group(t('card.storeGroup'), block(null, t('card.storeHint'),
+            A.ui.segmented(A.cards.STORES.map((s) => ({ value: s, label: A.cards.storeName(s) })), A.cards.chosen() ? A.cards.store() : '', (v) => {
+              A.cards.setStore(v);
+              A.refresh();
+            }, t('card.storeGroup'))),
+            A.device.type === 'iphone' ? el('p', { class: 'row-block row-hint' }, t('card.storeIphone')) : null),
+          group(t('set.auto'),
+            block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
+            ownKeywords(settings),
+            el('div', { class: 'row-block stack' }, button(t('set.log'), openLog, 'btn-secondary btn-block', 'navList'), button(t('set.parser'), openParserTest, 'btn-secondary btn-block', 'search'))),
+          group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings)))]],
+        ['notifikasi', 'bell', () => [...notifications(settings), group(t('cal.title'), A.calendar.panel().node)]],
+        ['data', 'file', () => [
+          server(),
+          group(t('set.data'), el('div', { class: 'row-block stack' },
+            button(t('set.export'), () => A.excel.export(), 'btn-primary btn-block', 'download'),
+            button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
+            sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
+            button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
+          group(t('imp.group'), el('div', { class: 'row-block stack' },
+            el('p', { class: 'row-hint' }, t('imp.groupHint')),
+            button(t('imp.open'), openImport, 'btn-secondary btn-block imp-open', 'file'))),
+          group(t('wipe.group'), el('div', { class: 'row-block stack' },
+            el('p', { class: 'row-hint' }, t('wipe.groupHint')),
+            button(t('wipe.open'), openWipe, 'btn-danger btn-block wipe-open', 'trash')))]],
+        ['bantuan', 'chat', () => [
+          guideGroup(),
+          group(t('contact.title'), el('div', { class: 'row-block stack' },
+            el('p', { class: 'row-hint' }, t('contact.groupHint')),
+            button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),
+          A.installed() ? null : el('p', { class: 'footnote install-hint' }, t('set.install'))]]
+      ];
+
+      const page = categories.find((c) => c[0] === A.settingsPage);
+      if (page) {
+        const head = A.pageHead(t('cat.' + page[0]));
+        head.querySelector('.back-btn').onclick = null;
+        const back = head.querySelector('.back-btn').cloneNode(true);
+        back.addEventListener('click', () => A.go('atur'));
+        head.querySelector('.back-btn').replaceWith(back);
+        return root.replaceChildren(head, el('div', { class: 'set-page', dataset: { cat: page[0] } }, page[2]().filter(Boolean)));
+      }
+      /* "semua" menampilkan seluruh isi sekaligus (dipakai uji otomatis). */
+      if (A.settingsPage === 'semua') {
+        return root.replaceChildren(A.pageHead(t('set.title')), el('div', { class: 'set-page' }, categories.reduce((all, c) => all.concat(c[2]()), []).filter(Boolean)), version());
+      }
+      root.replaceChildren(...[
         A.pageHead(t('set.title')),
-        ...A.columns([
-        group(t('hi.profile'), el('div', { class: 'row-block stack' },
-          A.profile.get().name || A.profile.get().birthdate
-            ? el('p', { class: 'row-title profile-line' }, [A.profile.get().name, A.profile.get().birthdate ? A.fmtDate(A.profile.get().birthdate) : ''].filter(Boolean).join(', '))
-            : null,
-          el('p', { class: 'row-hint' }, t('hi.groupHint')),
-          button(t('hi.open'), A.profile.open, 'btn-secondary btn-block', 'people'))),
-        group(t('set.language'), el('div', { class: 'row-block' },
-          A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),
-        group(t('set.theme'), block(null, t('set.themeHint'),
-          A.ui.segmented(['light', 'dark', 'auto'].map((v) => ({ value: v, label: t('set.theme.' + v) })), A.theme.get(), (v) => {
-            A.prefs.theme = v;
-            A.savePrefs();
-            A.theme.set(v);
-          }, t('set.theme')))),
-        currencySettings(),
-        group(t('geo.group'), A.geo.settings()),
-        lockSettings(),
-        group(t('set.privacy'),
-          A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
-          el('p', { class: 'row-block row-hint' }, t('set.privacyNote'))),
-        group(t('set.recording'),
-          A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
-          A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v }))),
-        group(t('card.storeGroup'), block(null, t('card.storeHint'),
-          A.ui.segmented(A.cards.STORES.map((s) => ({ value: s, label: A.cards.storeName(s) })), A.cards.chosen() ? A.cards.store() : '', (v) => {
-            A.cards.setStore(v);
-            A.refresh();
-          }, t('card.storeGroup'))),
-          A.device.type === 'iphone' ? el('p', { class: 'row-block row-hint' }, t('card.storeIphone')) : null),
-        group(t('set.auto'),
-          block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
-          ownKeywords(settings),
-          el('div', { class: 'row-block stack' }, button(t('set.log'), openLog, 'btn-secondary btn-block', 'navList'), button(t('set.parser'), openParserTest, 'btn-secondary btn-block', 'search'))),
-        group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings)))
-        ], [
-        ...notifications(settings),
-        group(t('cal.title'), A.calendar.panel().node),
-        group(t('set.data'), el('div', { class: 'row-block stack' },
-          button(t('set.export'), () => A.excel.export(), 'btn-primary btn-block', 'download'),
-          button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
-          sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
-          button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
-        group(t('imp.group'), el('div', { class: 'row-block stack' },
-          el('p', { class: 'row-hint' }, t('imp.groupHint')),
-          button(t('imp.open'), openImport, 'btn-secondary btn-block imp-open', 'file'))),
-        group(t('wipe.group'), el('div', { class: 'row-block stack' },
-          el('p', { class: 'row-hint' }, t('wipe.groupHint')),
-          button(t('wipe.open'), openWipe, 'btn-danger btn-block wipe-open', 'trash'))),
-        guideGroup(),
-        group(t('contact.title'), el('div', { class: 'row-block stack' },
-          el('p', { class: 'row-hint' }, t('contact.groupHint')),
-          button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),
-        A.installed() ? null : el('p', { class: 'footnote install-hint' }, t('set.install')),
-        el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote version-tap', onclick: A.help.versionTap }, t('set.version', { v: A.VERSION })))
-        ]));
+        server(),
+        el('ul', { class: 'list set-menu' }, categories.map((c) => el('li', null,
+          el('button', { type: 'button', class: 'set-cat', dataset: { cat: c[0] }, onclick: () => A.go('atur/' + c[0]) },
+            el('span', { class: 'tx-icon' }, A.icon(c[1])),
+            el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, t('cat.' + c[0])), el('span', { class: 'tx-sub set-sub' }, t('cat.' + c[0] + '.hint'))),
+            A.icon('back', 'set-arrow'))))),
+        version()
+      ].filter(Boolean));
     }
   };
 })();
