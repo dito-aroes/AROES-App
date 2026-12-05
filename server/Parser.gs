@@ -42,7 +42,45 @@ function accountOfSource(source, settings) {
     return a.name && a.name.toLowerCase().replace(/[^a-z0-9]/g, '') === key;
   })[0];
   if (own) return own.id;
+  if (source === 'SPayLater') return payLaterAccount_(settings);
   return source === 'Tokopedia Card' ? tokopediaCard_(settings) : '';
+}
+
+/* Sumber dana SPayLater: kartu kredit atau paylater yang namanya menyebut SPayLater. */
+function payLaterAccount_(settings) {
+  const found = ((settings && settings.accounts) || []).filter(function (a) {
+    return a.kind === 'kartu' && a.active !== false && /(s|shopee)\s?pay\s?later/i.test(a.name || '');
+  })[0];
+  return found ? found.id : '';
+}
+
+/* SPayLater datang dari aplikasi Shopee yang sama dengan ShopeePay, jadi dibedakan
+   dari isi teks. "bayar" = membayar tagihan (limit kembali), "beli" = memakai limit. */
+const PARSER_PAYLATER_RE = /\b(s|shopee)\s?pay\s?later\b/;
+function payLaterKind_(lower) {
+  if (!PARSER_PAYLATER_RE.test(lower)) return '';
+  if (/\b(gagal|ditolak|dibatalkan|batal|belum)\b|jatuh\s+tempo|segera\s+bayar|jangan\s+lupa/.test(lower)) return '';
+  if (/(pembayaran|bayar)\s+(tagihan|cicilan)|(tagihan|cicilan)[^.!]{0,40}\b(dibayar|lunas)/.test(lower)) {
+    return /\b(diterima|berhasil|sukses|lunas|dibayar)\b/.test(lower) ? 'bayar' : '';
+  }
+  if (PARSER_PROMO_RE.test(lower) && !PARSER_SUCCESS_RE.test(lower)) return '';
+  const used = /(dengan|pakai|pake|menggunakan|via)\s+(s|shopee)\s?pay\s?later|(transaksi|pembayaran|pembelian)\s+(s|shopee)\s?pay\s?later/.test(lower);
+  return used && /\b(berhasil|sukses|successful)\b/.test(lower) ? 'beli' : '';
+}
+
+/* Hasil untuk dua jenis notifikasi SPayLater. Tanpa nominal: diisi sendiri. */
+function payLaterResult_(kind, amounts, text, settings) {
+  const own = payLaterAccount_(settings);
+  const main = amounts.filter(function (a) { return a.role === 'main' || a.role === 'total'; })[0];
+  const amount = main ? main.value : 0;
+  const paying = kind === 'bayar';
+  const merchant = paying ? '' : extractMerchant(text, 'pengeluaran');
+  return {
+    status: 'ok', reason: '', source: 'SPayLater', type: paying ? 'pindah' : 'pengeluaran', amount: amount, fee: 0,
+    category: paying ? 'antar_rekening' : guessCategory_('pengeluaran', merchant, 'belanja shopee'), merchant: merchant,
+    note: paying ? 'Bayar tagihan SPayLater' : 'Pembelian SPayLater', account: paying ? '' : own, toAccount: paying ? own : '',
+    review: !amount || !own
+  };
 }
 
 /* Kartu kredit untuk notifikasi Tokopedia Card: yang namanya menyebut Tokopedia,
@@ -296,6 +334,8 @@ function parseNotification(input) {
   if (isOtpText(full)) return ignored('otp');
   /* Tanpa pemisah ribuan, supaya titik di dalam angka tidak dianggap akhir kalimat. */
   const flat = lower.replace(/(\d)[.,](?=\d)/g, '$1');
+  const later = payLaterKind_(flat);
+  if (later) return payLaterResult_(later, findAmounts(text), text, settings);
   const reason = ignoreReason_(flat);
   if (reason) return ignored(reason);
   /* Dari aplikasi Tokopedia hanya transaksi kartunya yang dicatat; belanja lain

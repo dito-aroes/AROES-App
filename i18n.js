@@ -66,7 +66,7 @@
     'inbox.tx.pengeluaran': ['Pengeluaran {amount}', 'Expense {amount}'],
     'inbox.tx.pemasukan': ['Pemasukan {amount}', 'Income {amount}'],
     'inbox.tx.pindah': ['Pindah dana {amount}', 'Transfer {amount}'],
-    'inbox.tx.blank': ['Pembayaran kartu, isi nominal', 'Card payment, add the amount'],
+    'inbox.tx.blank': ['Transaksi tanpa nominal, isi dulu', 'Transaction without an amount, add it'],
     'inbox.overdue': ['Sudah lewat jatuh tempo ({date})', 'Past due ({date})'],
     'inbox.dueDay': ['Jatuh tempo hari itu ({date})', 'Due that day ({date})'],
     'inbox.before': ['H-{n} sebelum jatuh tempo {date}', '{n} days before the {date} due date'],

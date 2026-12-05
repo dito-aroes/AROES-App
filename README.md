@@ -182,6 +182,10 @@ Nilai `app` yang dikenali: `myBCA`, `Livin'`, `BRImo`, `Jenius`, `GoPay`, `OVO`,
 bernama Tokopedia Card. Notifikasi Tokopedia lain diabaikan). Pembayaran tagihannya tidak memuat nominal, jadi dicatat sebagai
 Pindah Dana ke kartu berstatus Perlu Dicek: buka catatannya, isi nominal dan sumber dana, lalu simpan.
 
+SPayLater memakai pintasan yang sama dengan ShopeePay (app `Shopee`). Buat sumber dana berjenis kartu
+kredit/paylater bernama SPayLater. Pembelian mengurangi limitnya, pembayaran tagihan mengembalikannya.
+Notifikasi tanpa nominal dicatat Perlu Dicek untuk kamu isi.
+
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 
 1. Buat makro dengan pemicu

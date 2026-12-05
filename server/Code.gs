@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.23.0';
+const ARUS_VERSION = '1.24.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -680,7 +680,7 @@ function restoreShape_(def, source) {
 function restoreTx_(row, currencies, report) {
   id_(row.id);
   if (TX_TYPES.indexOf(row.type) < 0 || !row.date) fail_('invalid_tx');
-  money_(row.amount, row.type === 'pindah' && row.review ? 0 : 0.01, 'invalid_amount');
+  money_(row.amount, row.type !== 'pemasukan' && row.review ? 0 : 0.01, 'invalid_amount');
   money_(row.fee, 0, 'invalid_fee');
   category_(row.category);
   account_(row.account);
@@ -942,8 +942,8 @@ function validateTx_(t, old) {
   const type = String(t.type);
   if (TX_TYPES.indexOf(type) < 0) fail_('invalid_type');
   if (!isDate_(t.date)) fail_('invalid_date');
-  /* Hanya pindah dana yang masih perlu dicek boleh belum bernominal (pembayaran kartu). */
-  const blank = type === 'pindah' && !!t.review && t.amount === 0;
+  /* Selain pemasukan, catatan yang masih perlu dicek boleh belum bernominal (kartu, paylater). */
+  const blank = type !== 'pemasukan' && !!t.review && t.amount === 0;
   const amount = blank ? 0 : money_(t.amount, 0.01, 'invalid_amount');
   const account = account_(t.account);
   const toAccount = type === 'pindah' ? account_(t.toAccount) : '';

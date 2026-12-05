@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.24.0 (6 Des 2026), website dan Apps Script 1.24.0
+- Baru: notifikasi SPayLater dari aplikasi Shopee. Pembelian dicatat sebagai pengeluaran di SPayLater,
+  pembayaran tagihan sebagai pindah dana ke SPayLater. Tanpa nominal: Perlu Dicek, diisi sendiri.
+- File berubah dibanding 1.23.0: web app.js, sw.js, util.js, i18n.js, panduan.js, PDF panduan. README.
+  Apps Script: Code.gs, Parser.gs.
+
 ## 1.23.0 (6 Des 2026), website dan Apps Script 1.23.0
 - Baru: pembayaran tagihan Tokopedia Card tercatat sebagai Pindah Dana ke kartu, Perlu Dicek, dengan
   nominal dan sumber dana yang kamu isi sendiri. Daftar dan notifikasinya menampilkan "Isi nominal".
