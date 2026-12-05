@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.8.2';
+const ARUS_VERSION = '1.8.5';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];

@@ -79,7 +79,8 @@
     const byId = new Map(data.reminders.map((r) => [r.id, r]));
     return data.reminderLog.filter((x) => {
       const r = byId.get(x.reminderId);
-      return r && r.repeatEvery > 0 && !(!R.isOpen(r) && x.dueDate === r.dueDate);
+      /* Jadwal yang sudah punya salinan Selesai tidak ditampilkan dua kali. */
+      return r && r.repeatEvery > 0 && !byId.has('ar-' + x.id) && !(!R.isOpen(r) && x.dueDate === r.dueDate);
     }).map((x) => ({ log: x, r: byId.get(x.reminderId), date: x.dueDate }));
   }
   const logStatus = (x) => (x.action === 'batal' ? 'batal' : 'selesai');

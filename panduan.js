@@ -252,6 +252,9 @@
         item(['Pengingat dan kalender', 'Reminders and calendar'], [
           'Untuk tagihan, pajak, servis, dan lainnya. Pilih berapa hari sebelumnya dan jamnya. Lihat sebagai daftar atau kalender, atau kirim ke Google Calendar, Apple Calendar, atau file .ics.',
           'For bills, tax, service visits and more. Choose how many days before and at what time. View as a list or calendar, or send to Google Calendar, Apple Calendar or an .ics file.']),
+        item(['Menandai selesai', 'Marking as done'], [
+          'Bila kamu memilih jadwal berikutnya, yang selesai masuk daftar Selesai dan salinannya muncul sebagai Belum selesai dengan tanggal baru. Lampiran ditanyakan dulu, riwayat tetap tersambung.',
+          'If you pick a next date, the finished one moves to Completed and a copy appears as Outstanding with the new date. You are asked about attachments, and the history stays linked.']),
         item(['Berulang dan autodebit', 'Recurring and autodebit'], [
           'Pengingat berulang menyimpan riwayat tiap jadwal. Autodebit mencatat pengeluaran pada jadwalnya bila saldo cukup; tidak memindahkan uang.',
           'Recurring reminders keep a history of each occurrence. Autodebit records the expense when due if the balance is enough; it does not move money.']),
@@ -273,8 +276,8 @@
           'Setiap sumber punya mata uang sendiri. Nominal tercatat tidak pernah diubah; perkiraan gabungan diberi tanda ≈. Kurs bisa otomatis atau diisi sendiri.',
           'Each source has its own currency. Recorded amounts are never converted; combined estimates are marked ≈. Rates can be automatic or your own.']),
         item(['Kurs sesuai lokasi', 'Rate for where you are'], [
-          'Opsional. Di luar negeri tampil “setara dengan” mata uang setempat, termasuk di bawah total gabungan, dan card kecil berisi negara serta kurs di bawah namamu di Beranda.',
-          'Optional. Abroad you see “worth about” in the local currency, including under combined totals, plus a small card with the country and rate under your name on Home.'])
+          'Opsional. Di luar negeri tampil “setara dengan” mata uang setempat, termasuk di bawah total gabungan, dan card kecil berisi negara serta kurs di bawah namamu di Beranda, lengkap dengan waktu kurs terakhir diperbarui. Sinkron manual ikut meminta kurs terbaru (sumbernya terbit harian).',
+          'Optional. Abroad you see “worth about” in the local currency, including under combined totals, plus a small card with the country and rate under your name on Home, with when it was last updated. A manual sync also asks for the latest rate (the source publishes daily).'])
       ]
     },
     {
@@ -309,8 +312,8 @@
           'Menghapus semua catatan sesudah verifikasi. Pengaturan dan login tetap. Ekspor dulu bila ingin bisa memulihkan.',
           'Deletes all records after verification. Settings and login stay. Export first if you may want them back.']),
         item(['Tampilan', 'Appearance'], [
-          'Bahasa Indonesia atau Inggris; tema siang, malam, atau ikut HP; kategori tambahan.',
-          'Indonesian or English; day, night or match-phone theme; your own categories.']),
+          'Di HP aplikasi hanya tampil tegak (portrait). Bahasa Indonesia atau Inggris; tema siang, malam, atau ikut HP; kategori tambahan.',
+          'On phones the app stays in portrait. Indonesian or English; day, night or match-phone theme; your own categories.']),
         item(['Memperbarui AROES', 'Updating AROES'], [
           'Perbarui website dulu. Bila file Apps Script berubah, tempel, simpan, lalu Deploy, Manage deployments, Version: New version. Tutup penuh AROES dan buka lagi; versinya ada di bagian bawah Pengaturan.',
           'Update the website first. If Apps Script files changed, paste, save, then Deploy, Manage deployments, Version: New version. Fully close and reopen AROES; the version is at the bottom of Settings.']),

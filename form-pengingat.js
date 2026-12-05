@@ -664,7 +664,7 @@
           el('p', { class: 'field-hint' }, t('rem.linkedTotal', { n: linked.length, amount: sums.map((x) => A.money(x[1], x[0])).join(', ') })),
           el('ul', { class: 'list' }, rows));
       }
-      const entries = S.data.reminderLog.filter((x) => x.reminderId === existing.id)
+      const entries = S.data.reminderLog.filter((x) => x.reminderId === A.seriesOf(existing.id))
         .sort((a, b) => b.doneDate.localeCompare(a.doneDate) || b.dueDate.localeCompare(a.dueDate));
       if (entries.length) {
         const done = entries.filter((x) => x.action !== 'batal');
@@ -839,19 +839,40 @@
       if (!list.some((o) => o.id === choice)) choice = list[0].id;
       nextRow.replaceChildren(...list.map((o) => el('button', {
         type: 'button', role: 'radio', class: 'choice' + (choice === o.id ? ' on' : ''), 'aria-checked': choice === o.id ? 'true' : 'false',
-        onclick: () => { choice = o.id; renderNext(); if (o.id === 'pick') picked.focus(); }
+        onclick: () => { choice = o.id; renderNext(); syncArchive(); if (o.id === 'pick') picked.focus(); }
       }, el('span', { class: 'radio' }), el('span', null, o.label))));
       picked.hidden = choice !== 'pick';
     }
     doneDate.addEventListener('change', renderNext);
     renderNext();
 
+    /* Jadwal yang selesai disimpan sebagai Selesai; lampirannya ditanyakan. */
+    const canArchive = !A.serverTooOld(S.data.version, A.SERVER_ARCHIVE);
+    const files = (reminder.attachments || []).length;
+    let copyFiles = null;
+    const copyRow = el('div', { class: 'choice-list', role: 'radiogroup', 'aria-label': t('rem.copyFiles') });
+    function renderCopy() {
+      copyRow.replaceChildren(...[[true, 'rem.copyYes'], [false, 'rem.copyNo']].map((o) => el('button', {
+        type: 'button', role: 'radio', class: 'choice' + (copyFiles === o[0] ? ' on' : ''), 'aria-checked': copyFiles === o[0] ? 'true' : 'false',
+        dataset: { copy: o[0] ? 'yes' : 'no' }, onclick: () => { copyFiles = o[0]; error.textContent = ''; renderCopy(); }
+      }, el('span', { class: 'radio' }), el('span', null, t(o[1])))));
+    }
+    const copyField = el('div', { class: 'field copy-files' }, el('span', { class: 'label' }, t('rem.copyFiles', { n: files })), copyRow);
+    const archiveNote = el('p', { class: 'field-hint archive-note' }, t(canArchive ? 'rem.archiveHint' : 'rem.archiveOld'));
+    function syncArchive() {
+      archiveNote.hidden = choice === 'none';
+      copyField.hidden = choice === 'none' || !canArchive || !files;
+    }
+
     const error = el('p', { class: 'form-error', role: 'alert' });
+    renderCopy();
+    syncArchive();
     function save() {
       if (!A.isDate(doneDate.value)) { error.textContent = t('tx.errDate'); return A.ui.shake(doneDate); }
       const selected = options().find((o) => o.id === choice);
       const next = selected ? selected.date : '';
       if (choice !== 'none' && (!A.isDate(next) || next <= doneDate.value)) { error.textContent = t('rem.errNext'); return A.ui.shake(nextRow); }
+      if (!copyField.hidden && copyFiles === null) { error.textContent = t('rem.errCopy'); return A.ui.shake(copyField); }
       const costValue = cost.amount();
       const feeValue = fee.amount();
       if (record && costValue + feeValue > 0 && !account.value) { error.textContent = t('rem.errAccount'); return A.ui.shake(accountField); }
@@ -873,7 +894,9 @@
       }
       sheet.close();
       const nextAnchor = !next || !repeats ? '' : choice === 'due' ? R.anchorOf(reminder) : next;
-      A.ui.saveFeedback(S.enqueue({ type: 'remComplete', id: reminder.id, entry: entry, tx: tx, nextDue: next, nextAnchor: nextAnchor }),
+      const op = { type: 'remComplete', id: reminder.id, entry: entry, tx: tx, nextDue: next, nextAnchor: nextAnchor };
+      if (next && canArchive) op.archive = { id: 'ar-' + entry.id, copyFiles: copyFiles === true };
+      A.ui.saveFeedback(S.enqueue(op),
         next ? t('rem.completedNext', { date: A.fmtDate(next) }) : t('rem.completed'));
     }
 
@@ -887,6 +910,7 @@
         el('div', { class: 'two-cols' }, costField, feeField), costHint, diff,
         categoryField,
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.next')), nextRow, picked),
+        archiveNote, copyField,
         A.ui.field(t('rem.fieldNote'), note, null, true)
       ],
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, t('common.save'))]

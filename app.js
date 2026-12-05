@@ -428,7 +428,7 @@
   /* ---------- Kerangka utama ---------- */
   function buildShell() {
     const t = A.t;
-    const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else if (S.status === 'verify') openVerify(); else S.sync(); } });
+    const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else if (S.status === 'verify') openVerify(); else S.sync().then(A.geo.syncRates); } });
     const history = el('button', { type: 'button', class: 'gear history', 'aria-label': t('nav.history'), onclick: () => A.go('riwayat') }, A.icon('history'));
     const gear = el('button', { type: 'button', class: 'gear settings', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
     const count = el('span', { class: 'nav-badge', hidden: true });
@@ -667,7 +667,7 @@
     pull = null;
     if (!armed) return hidePull();
     showPull('sync.syncing', true);
-    S.sync().then(() => {
+    S.sync().then(A.geo.syncRates).then(() => {
       showPull('sync.' + (['ok', 'offline', 'error', 'auth', 'verify'].includes(S.status) ? S.status : 'syncing'));
       pullTimer = setTimeout(hidePull, 1600);
     });

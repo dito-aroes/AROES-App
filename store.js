@@ -135,6 +135,11 @@
             reminderId: op.id, title: rem ? rem.title : '', dueDate: rem ? rem.dueDate : ''
           }, op.entry, { txId: txId, action: op.action === 'batal' ? 'batal' : '' }));
           if (rem) {
+            if (op.nextDue && op.archive && op.action !== 'batal' && !d.reminders.some((r) => r.id === op.archive.id)) {
+              d.reminders.push(Object.assign({}, rem, { id: op.archive.id, status: 'selesai', autoNext: false, autoDebit: false, debitAccount: '', debitHold: '' }));
+              /* Duplikat lampiran dibuat server; muncul setelah sinkron. */
+              delete rem.attachments;
+            }
             if (op.nextDue) { rem.dueDate = op.nextDue; rem.anchor = op.nextAnchor || ''; rem.status = 'aktif'; }
             else rem.status = op.action === 'batal' ? 'batal' : 'selesai';
             rem.debitHold = '';
@@ -156,6 +161,11 @@
     onDataReset: null
   });
   S.applyOp = applyOp;
+  /* Salinan Selesai ('ar-' + id riwayat) berbagi riwayat dengan pengingat asalnya. */
+  A.seriesOf = (id) => {
+    const x = String(id).startsWith('ar-') && S.data.reminderLog.find((i) => 'ar-' + i.id === id);
+    return x ? x.reminderId : id;
+  };
   /* Jadwal tetap yang sudah lewat dimajukan (server melakukan hal yang sama). */
   S.roll = () => { S.data.reminders = window.ArusReminder.rolled(S.data.reminders, A.today()); };
   S.roll();

@@ -91,7 +91,23 @@
       A.icon('pin'),
       el('span', { class: 'geo-place' }, G.countryName(country)),
       state().sim ? el('span', { class: 'badge geo-sim' }, A.t('geo.simBadge')) : null,
-      el('strong', { class: 'geo-rate' }, rate ? '1 ' + local + ' = ' + main + ' ' + shown : A.t('cur.noRateFor', { codes: local })));
+      el('strong', { class: 'geo-rate' }, rate ? '1 ' + local + ' = ' + main + ' ' + shown : A.t('cur.noRateFor', { codes: local })),
+      rate ? asOf(local, main) : null);
+  };
+  function asOf(local, main) {
+    if (A.manualRate(local) || A.manualRate(main)) return el('small', { class: 'geo-asof' }, A.t('geo.asOfOwn'));
+    const at = new Date((A.store.data.rates || {}).updatedAt || '');
+    if (isNaN(at)) return null;
+    const date = at.toLocaleString(A.lang === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return el('small', { class: 'geo-asof' }, A.t('geo.asOf', { date: date }));
+  }
+  /* Sinkron manual (tombol atau tarik) ikut meminta kurs terbaru saat di luar negeri. */
+  G.syncRates = async function () {
+    if (!G.local() || !A.store.config) return;
+    try {
+      await A.api('rates', {});
+      await A.store.sync();
+    } catch (e) { /* kurs lama tetap dipakai */ }
   };
 
   /* Kurs harian diperbarui sendiri selama berada di luar negeri. */

@@ -1458,3 +1458,7 @@ html, body { overscroll-behavior-y: contain; }
 .pull-sync.busy .icon { animation: pull-spin 0.9s linear infinite; }
 @keyframes pull-spin { to { transform: rotate(450deg); } }
 @media (prefers-reduced-motion: reduce) { .pull-sync.busy .icon { animation: none; } }
+.geo-asof { flex-basis: 100%; font-size: 10.5px; line-height: 1.3; color: var(--muted); padding-left: 22px; margin-top: -2px; }
+html.sideways, html.sideways body { overflow: hidden; }
+html.sideways body::after { content: "Putar HP ke posisi tegak"; position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 18px; font-weight: 600; background: var(--bg); color: var(--text); }
+html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }

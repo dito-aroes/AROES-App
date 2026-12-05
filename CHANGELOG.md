@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.8.5 (5 Des 2026), website dan Apps Script
+- Pengingat: "Tandai selesai" dengan jadwal berikutnya sekarang memasukkan jadwal itu ke Selesai dan
+  membuat salinan Belum selesai bertanggal baru. Lampiran ditanyakan dulu. Riwayat tetap tersambung.
+- Di luar negeri: di bawah kurs ada keterangan kapan kurs diperbarui; sinkron manual ikut memintanya.
+- HP hanya tegak: Android terpasang dikunci portrait; di iPhone/browser layar miring ditutup pesan.
+- File berubah dibanding 1.8.4: server Code.gs, Pengingat.gs; web form-pengingat.js, halaman-pengingat.js,
+  store.js, lokasi.js, app.js, tema.js, i18n.js, panduan.js, styles.css, manifest.webmanifest, sw.js,
+  util.js, panduan-aroes-id.pdf, aroes-guide-en.pdf.
+
 ## 1.8.4 (5 Des 2026), hanya website
 - Dana: bagian "Tambah sumber dana" pindah dari bawah halaman ke panel sendiri, dibuka lewat tombol
   "Tambah sumber" di kanan atas.

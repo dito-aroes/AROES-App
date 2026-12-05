@@ -297,6 +297,9 @@ function remComplete_(op) {
     estCost: currency === own ? rem.estCost || 0 : 0, assetId: assetId
   });
   if (next) {
+    /* Aplikasi 1.8.5: jadwal yang selesai disimpan sendiri sebagai Selesai,
+       dan jadwal berikutnya melanjutkan pengingat ini. */
+    if (op.archive && !cancelled) archiveDone_(rem, op.archive);
     rem.dueDate = next;
     rem.anchor = rem.repeatEvery ? anchorFor_(op.nextAnchor, next) : '';
     rem.status = 'aktif';
@@ -309,6 +312,33 @@ function remComplete_(op) {
   writeRow_(SHEETS.reminders, rem._row, rem);
   inboxMark_('rem', rem.id);
   return added;
+}
+
+/**
+ * Salinan jadwal yang baru selesai. Lampiran asli tinggal di salinan ini;
+ * pengingat lanjutannya mendapat duplikat file hanya bila kamu memintanya.
+ */
+function archiveDone_(rem, archive) {
+  const id = id_(archive.id);
+  if (findRowById_(SHEETS.reminders, id)) return;
+  const done = Object.assign({}, rem, {
+    id: id, status: 'selesai', autoNext: false, autoDebit: false, debitAccount: '', debitHold: '',
+    sent: '', calEventId: '', calHash: '', updatedAt: nowIso_()
+  });
+  delete done._row;
+  appendObj_(SHEETS.reminders, done);
+  const copies = [];
+  if (archive.copyFiles) {
+    attList_(rem.attachments).forEach(function (a, i) {
+      try {
+        const file = DriveApp.getFileById(a.id).makeCopy(rem.dueDate + ' salinan ' + a.name, attFolder_());
+        copies.push({ id: file.getId(), ref: 'copy-' + id.slice(-40) + '-' + i, name: a.name, mime: a.mime, size: a.size, at: nowIso_() });
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  }
+  rem.attachments = copies.length ? JSON.stringify(copies) : '';
 }
 
 /* ---------------------------------------------------------------
