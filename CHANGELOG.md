@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.22.2 (6 Des 2026), website saja
+- Diperbaiki: screenshot e-Statement Mandiri yang tulisan "ini adalah batas akhir transaksi" menempel
+  di bawah tabel gagal dibaca, karena OCR menaruh kolom angkanya sesudah tulisan itu dan ikut terpotong.
+- Ringkasan saldo yang terbaca sesudah tabel tetap dikenali; judul transfer menempel ke baris yang benar.
+- File berubah dibanding 1.22.1: mutasi.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.21.0.
+
 ## 1.22.1 (5 Des 2026), website saja
 - Diperbaiki: screenshot e-Statement Mandiri sering gagal dikenali. Nominal dan arah baris kini
   dipastikan dari saldo berjalan, tahan terhadap berbagai susunan teks OCR, halaman 2, dan baris Rp0.

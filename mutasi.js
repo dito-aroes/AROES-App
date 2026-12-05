@@ -126,6 +126,15 @@
       if (new Set([a, b, c, d]).size < 4 || head[a].sign || head[d].sign || head[b].sign < 0) continue;
       if (same(head[a].value + head[b].value - head[c].value, head[d].value) && a < d && b < c) return { at: [a, b, c, d], opening: head[a].value, closing: head[d].value };
     }
+    /* OCR per kolom bisa menaruh ringkasan sesudah tabel: dikenali dari tanda + dan -. */
+    for (let b = 0; b < nums.length; b++) for (let c = b + 1; c < nums.length && nums[b].sign > 0; c++) {
+      if (nums[c].sign >= 0) continue;
+      for (let a = 0; a < nums.length; a++) {
+        if (nums[a].sign) continue;
+        const d = nums.findIndex((t, x) => x > a && !t.sign && same(nums[a].value + nums[b].value - nums[c].value, t.value));
+        if (d >= 0 && Math.abs(d - a) <= 3 && Math.abs(c - b) <= 2) return { at: [a, b, c, d], opening: nums[a].value, closing: nums[d].value };
+      }
+    }
     return null;
   }
   function chain(nums, n, summary, labelled) {
@@ -179,20 +188,27 @@
     const from = period ? iso2(1) : '';
     if (period) body = body.replace(period[0], ' ');
     body = body.replace(/(Dicetak pada|Issued on)[^\n]*?\d{1,2} ?[A-Za-z]+ ?20\d\d/gi, ' ');
+    /* Teks tidak dipotong di "batas akhir": OCR bisa menaruh kolom angka sesudahnya.
+       Penafian di bawahnya tidak memuat tanggal maupun nominal. */
     const last = /ini adalah batas/i.test(body);
-    body = body.split(/ini adalah batas|Disclaimer/i)[0];
     /* Tanggal cetak bisa terpisah dari labelnya: hanya tanggal dalam periode yang dipakai. */
-    const dates = Array.from(body.matchAll(DATE)).filter((m) => !period || (day(m) >= from && day(m) <= end));
+    let dates = Array.from(body.matchAll(DATE)).filter((m) => !period || (day(m) >= from && day(m) <= end));
+    /* Setiap baris tabel punya jam: tanggal kepala yang ikut terhitung dibuang. */
+    const times = (body.match(/\d\d[:.]\d\d[:.]\d\d/g) || []).length;
+    if (times && dates.length > times) dates = dates.slice(-times);
     if (!dates.length) return null;
     const MONEY = /(?<![\d.,])([+-] ?)?(\d{1,3}(?:[.,]\d{3})*),(\d\d)(?!\d)/g;
     const nums = Array.from(body.matchAll(MONEY)).map((m) => ({
       at: m.index, sign: m[1] ? (m[1][0] === '-' ? -1 : 1) : 0, value: Number(m[2].replace(/[.,]/g, '')) + Number(m[3]) / 100
     }));
+    /* Per kolom, judul baris bisa tercetak di atas tanggalnya: dikembalikan ke baris itu. */
+    const TITLE = /\n[ ]*(Transfer BI Fast|Pembayaran QR|Biaya transaksi bank|Pendebitan otomatis)[ ]*(?:\n[ ]*\d{1,3}[ ]*)?\n[ ]*$/i;
+    const titles = dates.map((d) => TITLE.exec(body.slice(0, d.index)));
     const rowsOf = (values) => dates.map((d, i) => {
-      const stop = i + 1 < dates.length ? dates[i + 1].index : body.length;
-      const part = body.slice(d.index + d[0].length, stop)
+      const stop = i + 1 < dates.length ? (titles[i + 1] ? titles[i + 1].index : dates[i + 1].index) : body.length;
+      const part = ((titles[i] ? titles[i][1] + ' ' : '') + body.slice(d.index + d[0].length, stop))
         .replace(MONEY, ' ').replace(/\d\d[:.]\d\d[:.]\d\d( ?WIB)?/g, ' ').replace(/^\s*\d{1,3}\s*$/gm, ' ')
-        .split(/PT Bank Mandiri/i)[0];
+        .split(/PT Bank Mandiri|ini adalah batas|Disclaimer|Saldo Awal|Nominal \(IDR\)/i)[0];
       return { date: day(d), amount: Math.abs(values[i]), dir: values[i] < 0 ? 'out' : 'in', desc: mask(part).slice(0, 120) };
     });
     let rows = null;

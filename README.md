@@ -293,7 +293,7 @@ pemakaian penyimpanan, dan paksa perbarui aplikasi.
 
 - Di **Dana** ketuk **Impor Mutasi**, pilih screenshot daftar riwayat myBCA (**Cashflow**) atau
   riwayat transaksi **Livin'**. Periksa tiap baris sebelum disimpan.
-- Screenshot **e-Statement Mandiri** juga bisa (diperbaiki di 1.22.1); sertakan semua halaman.
+- Screenshot **e-Statement Mandiri** juga bisa (diperbaiki di 1.22.2); sertakan semua halaman.
 
 ## Kalau ada masalah
 
