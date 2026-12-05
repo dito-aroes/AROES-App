@@ -10,7 +10,7 @@
   'use strict';
   const A = window.Arus;
   const el = A.el;
-  const view = { mode: '', metric: 'expense', tables: {}, currency: '', assetCurrency: '', range: '3m', kind: '', open: '' };
+  const view = { mode: '', metric: 'expense', tables: {}, currency: '', assetCurrency: '', range: '3m', kind: '', open: '', avgOpen: false };
 
   function tableToggle(key, build) {
     const t = A.t;
@@ -60,15 +60,25 @@
       : t('charts.avgBasis', { n: info.months.length, from: month(info.months[0]), to: month(info.months[info.months.length - 1]) });
     const extreme = (label, m) => el('div', { class: 'insight' }, el('dt', null, label),
       el('dd', null, money(m.expense), el('small', null, month(m))));
+    /* Dasar hitungan serta bulan tertinggi dan terendah dibuka bila perlu. */
+    const more = el('div', { class: 'avg-more' }, el('p', { class: 'field-hint avg-basis' }, basis),
+      info.months.length > 1 ? el('dl', null, extreme(t('charts.avgHigh'), info.highest), extreme(t('charts.avgLow'), info.lowest)) : null);
+    const toggle = el('button', { type: 'button', class: 'text-btn avg-toggle', onclick: () => { view.avgOpen = !view.avgOpen; show(); } });
+    function show() {
+      more.hidden = !view.avgOpen;
+      toggle.textContent = t(view.avgOpen ? 'charts.hideDetail' : 'charts.showDetail');
+      toggle.setAttribute('aria-expanded', view.avgOpen ? 'true' : 'false');
+    }
+    show();
     return A.section(t('charts.avg'), A.eyeButton(), el('div', { class: 'card avg' },
       el('div', { class: 'avg-body' },
         el('p', { class: 'avg-value' }, money(info.average)),
-        el('p', { class: 'field-hint' }, basis),
         el('div', { class: 'avg-now' },
           el('span', null, t('charts.avgThis')), el('strong', null, money(info.current))),
         el('div', { class: 'meter', role: 'img', 'aria-label': t('charts.avgShare', { pct: percent }) }, fill),
-        el('p', { class: 'field-hint' }, t('charts.avgShare', { pct: percent }) + '. ' + t(info.ratio > 1 ? 'charts.avgOver' : 'charts.avgUnder', { amount: money(gap) }))),
-      info.months.length > 1 ? el('dl', null, extreme(t('charts.avgHigh'), info.highest), extreme(t('charts.avgLow'), info.lowest)) : null));
+        el('p', { class: 'field-hint' }, t('charts.avgShare', { pct: percent }) + '. ' + t(info.ratio > 1 ? 'charts.avgOver' : 'charts.avgUnder', { amount: money(gap) })),
+        toggle),
+      more));
   }
 
   /* =================================================================
@@ -511,7 +521,6 @@
         pageTabs(),
         currencyChips(codes, code),
         ...A.columns([
-          averageCard(transactions, today, code),
           A.periodBar(() => { view.mode = ''; A.refresh(); }),
           A.section(t('charts.byCategory'), null, categoryContent),
           A.budgetSection(code)
@@ -521,7 +530,8 @@
             buckets.map((b) => [labelOf(b).long, money(b[view.metric])])))),
         A.section(t('charts.compare'), null, A.charts.legend(compareSeries), compareHost,
           tableToggle('compare', () => A.charts.table([t('charts.month'), t('home.income'), t('home.expense')],
-            compare.map((b) => [A.fmtDate(b.start, { month: 'short', year: 'numeric' }), money(b.income), money(b.expense)]))))
+            compare.map((b) => [A.fmtDate(b.start, { month: 'short', year: 'numeric' }), money(b.income), money(b.expense)])))),
+        averageCard(transactions, today, code)
         ])
       ].filter(Boolean));
 

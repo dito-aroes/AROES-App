@@ -199,7 +199,7 @@
     const hot = I.budgetStatus(A.store.data, A.today(), A.mainCurrency()).filter((b) => b.level);
     if (!hot.length) return null;
     const info = A.budgetInfo(hot[0].id);
-    return el('button', { type: 'button', class: 'notice warn budget-notice', onclick: A.showBudgets },
+    return el('button', { type: 'button', class: 'attn-row budget-notice', onclick: A.showBudgets },
       el('span', null, hot.length > 1 ? t('budget.noticeMany', { n: hot.length }) : t(hot[0].level === 100 ? 'budget.noticeFull' : 'budget.notice', { name: info.name, pct: I.percent(hot[0].ratio) })),
       el('strong', null, t('budget.see')));
   };

@@ -232,14 +232,26 @@
 
   /* Satu daftar untuk semua pengingat, diurutkan menurut tanggal, berlabel
      Dana, Aset, atau Lainnya, dengan saringan kecil. */
-  const HOME_REMINDERS = 4;
+  /* Semua yang menunggu tindakanmu dikumpulkan dalam satu kotak. */
+  function attentionBox() {
+    const t = A.t;
+    const waiting = A.overdueReminders();
+    const reviewCount = A.store.data.transactions.filter((x) => x.review).length;
+    const row = (cls, text, action, onClick) => el('button', { type: 'button', class: 'attn-row ' + cls, onclick: onClick }, el('span', null, text), el('strong', null, action));
+    const rows = [
+      waiting.length ? row('overdue-notice', t(waiting.some(R.holdOf) ? 'ad.notice' : 'rem.overdueNotice', { n: waiting.length }), t('rem.overdueAct'), A.openActionSheet) : null,
+      reviewCount ? row('review-notice', t('home.review', { n: reviewCount }), t('home.reviewAction'), () => A.showHistory({ type: 'review' })) : null,
+      A.budgetNotice()
+    ].filter(Boolean);
+    return rows.length ? el('section', { class: 'attention', 'aria-label': t('home.attention') }, el('h2', null, t('home.attention')), rows) : null;
+  }
+
+  const HOME_REMINDERS = 3;
   function reminderSection() {
     const t = A.t;
     const today = A.today();
     const active = R.active(A.store.data.reminders);
     if (!active.length) return null;
-    const waiting = A.overdueReminders();
-    const late = waiting.length;
     const keyOf = (r) => R.scopeOf(r) || 'lain';
     const counts = active.reduce((m, r) => { m[keyOf(r)] = (m[keyOf(r)] || 0) + 1; return m; }, {});
     const chosen = counts[A.prefs.homeScope] ? A.prefs.homeScope : '';
@@ -253,8 +265,6 @@
       chip('', t('rem.all'), active.length),
       ['dana', 'aset', 'lain'].filter((k) => counts[k]).map((k) => chip(k, A.scopeName(k === 'lain' ? '' : k), counts[k])));
     return A.section(t('home.reminders'), A.linkButton(t('common.seeAll'), () => A.go('pengingat')),
-      late ? el('button', { type: 'button', class: 'notice warn', onclick: A.openActionSheet },
-        el('span', null, t(waiting.some(R.holdOf) ? 'ad.notice' : 'rem.overdueNotice', { n: late })), el('strong', null, t('rem.overdueAct'))) : null,
       filters,
       el('ul', { class: 'list home-reminders' }, shown.slice(0, HOME_REMINDERS).map((r) => {
         const days = R.daysUntil(today, r.dueDate);
@@ -269,6 +279,7 @@
       shown.length > HOME_REMINDERS ? el('p', { class: 'field-hint' }, t('home.reminderMore', { n: shown.length - HOME_REMINDERS })) : null);
   }
 
+  let insightOpen = false;
   function insightSection(info, period, main) {
     const t = A.t;
     const settings = A.store.data.settings;
@@ -280,6 +291,7 @@
     const top = current.categories[0];
     if (top) row(t('insight.category'), A.categoryInfo(top.id, 'pengeluaran', settings).name, money(top.amount) + ' (' + Math.round(top.share * 100) + '%)');
     row(t('insight.avg'), money(info.averageDaily));
+    const changeAt = rows.length;
     const prevName = t('insight.prev.' + period);
     if (info.change === null) row(t('insight.change', { period: prevName }), t('insight.noPrev'));
     else {
@@ -290,8 +302,18 @@
     }
     if (current.largest) row(t('insight.largest'), money(current.largest.amount), (current.largest.merchant || current.largest.note || A.categoryInfo(current.largest.category, 'pengeluaran', settings).name) + ', ' + A.fmtDate(current.largest.date, { day: 'numeric', month: 'short' }));
     if (info.projection) row(t('insight.projection'), money(info.projection));
+    /* Yang selalu tampil hanya perbandingan; sisanya dibuka bila perlu. */
+    const [change] = rows.splice(changeAt, 1);
+    const more = el('dl', { class: 'insights insight-more' }, rows);
+    const toggle = el('button', { type: 'button', class: 'text-btn insight-toggle', onclick: () => { insightOpen = !insightOpen; show(); } });
+    function show() {
+      more.hidden = !insightOpen;
+      toggle.textContent = t(insightOpen ? 'home.insightLess' : 'home.insightMore');
+      toggle.setAttribute('aria-expanded', insightOpen ? 'true' : 'false');
+    }
+    show();
     return A.section(t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : ''), null,
-      current.expense ? el('dl', { class: 'insights' }, rows) : el('p', { class: 'muted' }, t('insight.empty')));
+      current.expense ? [el('dl', { class: 'insights' }, change), rows.length ? [toggle, more] : null] : el('p', { class: 'muted' }, t('insight.empty')));
   }
 
   A.pages.beranda = {
@@ -303,7 +325,6 @@
       const main = A.mainCurrency();
       const own = A.insights.inCurrency(data.transactions, main);
       const info = A.insights.insights(own, state.period, today, state.custom);
-      const reviewCount = data.transactions.filter((x) => x.review).length;
       /* Di luar negeri: card kecil negara dan kurs, di bawah nama dan di atas tab. */
       const top = [A.profile.greeting(), A.geo.rateCard()].filter(Boolean);
       /* Tampilan aset: periode dan ringkasan uang tidak berlaku, jadi kartu di
@@ -313,32 +334,23 @@
         /* Di HP urutannya kartu, daftar aset dan pantauan, baru pengingat. Di
            layar lebar pengingat tetap di bawah kartu, di kolom kiri. */
         const card = A.assets.homeHero(cardTabs('aset'));
-        const reminders = reminderSection();
+        const reminders = [attentionBox(), reminderSection()];
         const wide = A.isWide();
-        root.replaceChildren(...top.concat(A.columns((wide ? [card, reminders] : [card, assetSide, reminders]).filter(Boolean), wide ? assetSide : [])));
+        root.replaceChildren(...top.concat(A.columns((wide ? [card, reminders] : [card, assetSide, reminders]).flat(2).filter(Boolean), wide ? assetSide : [])));
         restoreSourceScroll(root);
         return;
       }
-      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.safeCard(), A.budgetNotice()].filter(Boolean);
+      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.safeCard(), attentionBox()].filter(Boolean);
       const side = [];
 
-      if (reviewCount) {
-        parts.push(el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ type: 'review' }) },
-          el('span', null, t('home.review', { n: reviewCount })), el('strong', null, t('home.reviewAction'))));
-      }
       parts.push(A.cards.draftNotice(), A.cards.section(), reminderSection());
 
       if (!data.transactions.length) {
         side.push(A.ui.empty('wallet', t('home.emptyTitle'), t('home.emptyText')));
       } else {
         side.push(insightSection(info, state.period, main));
-        const categories = info.current.categories.slice(0, 4);
-        if (categories.length) {
-          side.push(A.section(t('home.topCategories'), A.linkButton(t('home.seeCharts'), () => A.go('grafik')),
-            A.charts.categoryBars(categories, data.settings, main, (id) => A.showHistory({ category: id, currency: A.isMultiCurrency() ? main : '', from: info.range.start, to: info.range.end }))));
-        }
         side.push(A.section(t('home.recent'), A.linkButton(t('common.seeAll'), () => A.showHistory({})),
-          el('ul', { class: 'list' }, A.insights.sortRecent(data.transactions).slice(0, 5).map((x) => A.txRow(x, true)))));
+          el('ul', { class: 'list' }, A.insights.sortRecent(data.transactions).slice(0, 3).map((x) => A.txRow(x, true)))));
       }
       root.replaceChildren(...top.concat(A.columns(parts, side)));
       restoreSourceScroll(root);

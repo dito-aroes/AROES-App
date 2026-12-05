@@ -271,14 +271,14 @@
           'Pengaturan, Pencatatan, Pilihan Tambahan: tambah kategori pengeluaran (4), pemasukan (3), pindah dana (2), atau jenis aset (3). Jumlahnya dibatasi supaya tampilan tetap rapi. Jenis aset yang masih dipakai tidak bisa dihapus. Jenis aset sendiri perlu server 1.16.0.',
           'Settings, Recording, Custom Choices: add expense (4), income (3) or transfer (2) categories, or asset types (3). The number is limited to keep screens tidy. An asset type still in use cannot be removed. Own asset types need server 1.16.0.']),
         item(['Beranda', 'Home'], [
-          'Total dana atau aset, pemasukan dan pengeluaran per periode, pengingat terdekat, dan insight.',
-          'Total funds or assets, income and spending for a period, upcoming reminders and insights.']),
+          'Total dana atau aset, pemasukan dan pengeluaran per periode, lalu Sisa Aman. Kotak Perlu Perhatian mengumpulkan pengingat terlewat, transaksi yang perlu dicek, dan peringatan anggaran. Di bawahnya tiga pengingat terdekat, perbandingan dengan periode lalu (ketuk Lihat Insight untuk sisanya), dan tiga transaksi terbaru.',
+          'Total funds or assets, income and spending for a period, then Safe to Spend. Needs Attention gathers overdue reminders, transactions to check and budget warnings. Below it: three upcoming reminders, the comparison with the previous period (Show Insights for the rest) and three recent transactions.']),
         item(['Sensor nominal', 'Hidden amounts'], [
           'Ketuk ikon mata atau angka besar untuk menyembunyikan nominal. Bisa disetel tersensor setiap aplikasi dibuka.',
           'Tap the eye or the large number to hide amounts. You can have them hidden every time the app opens.']),
         item(['Grafik', 'Charts'], [
-          'Tab Dana dan Aset: pengeluaran menurut kategori, arus dari waktu ke waktu, nilai aset dan tren harga.',
-          'Funds and Assets tabs: spending by category, flow over time, asset value and price trends.'])
+          'Tab Dana dan Aset: pengeluaran menurut kategori, anggaran, arus dari waktu ke waktu, dan di paling bawah rata-rata per bulan (Lihat Rincian untuk bulan tertinggi dan terendah). Tab Aset: nilai aset dan tren harga.',
+          'Funds tab: spending by category, budgets, flow over time and, at the bottom, the monthly average (Show Details for the highest and lowest months). Assets tab: asset value and price trends.'])
       ]
     },
     {
