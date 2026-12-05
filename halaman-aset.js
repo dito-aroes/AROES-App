@@ -23,7 +23,9 @@
   const state = { loading: false, error: '', tried: 0, wanted: '' };
 
   const isMarket = (kind) => MARKET.includes(kind);
-  const icon = (kind) => (KINDS.find((k) => k[0] === kind) || KINDS[KINDS.length - 1])[1];
+  /* Jenis buatan sendiri memakai petunjuk isian "Lainnya". */
+  const textKind = (kind) => (/^k_/.test(kind) ? 'lainnya' : kind);
+  const icon = (kind) => (KINDS.find((k) => k[0] === kind) || [kind, /^k_/.test(kind) ? 'tag' : 'coins'])[1];
   /* Kode tanpa bursa berarti Bursa Efek Indonesia, yang diperdagangkan per lot. */
   M.inLots = (kind, symbol) => kind === 'saham' && !String(symbol).includes(':');
   const label = (kind, symbol) => (kind === 'kripto' ? String(symbol).toUpperCase() : symbol);
@@ -128,7 +130,7 @@
       const failed = Object.keys(res.errors || {});
       const missing = items.filter((i) => !res.quotes[i.kind + ':' + i.symbol] && !failed.includes(i.kind));
       state.error = [
-        failed.length ? A.t('asset.errKind', { kinds: failed.map((k) => A.t('asset.kind.' + k)).join(', ') }) : '',
+        failed.length ? A.t('asset.errKind', { kinds: failed.map((k) => A.assetKindName(k)).join(', ') }) : '',
         missing.length ? A.t('asset.errMissing', { codes: missing.map((i) => label(i.kind, i.symbol)).join(', ') }) : ''
       ].filter(Boolean).join(' ');
     } catch (e) {
@@ -229,7 +231,7 @@
     function draw() {
       const kind = form.kind;
       const symbol = symbolInput(form.symbol);
-      const name = el('input', { type: 'text', maxlength: '60', class: 'asset-name', value: form.name, placeholder: t('asset.namePh.' + kind) });
+      const name = el('input', { type: 'text', maxlength: '60', class: 'asset-name', value: form.name, placeholder: t('asset.namePh.' + textKind(kind)) });
       const lots = () => M.inLots(kind, M.symbol('saham', symbol.value));
       const startLots = M.inLots(kind, M.symbol('saham', form.symbol));
       const qty = decimalInput(startLots ? form.qty / LOT : form.qty, 'asset-qty');
@@ -241,7 +243,7 @@
       const unit = () => t('asset.unit.' + (kind === 'saham' ? 'saham' : kind === 'emas' ? 'gram' : kind === 'kripto' ? 'koin' : 'unit'));
       const qtyField = decimalField('', qty);
       const qtyLabel = qtyField.querySelector('label');
-      const nameQty = () => { qtyLabel.textContent = t(kind === 'saham' ? (lots() ? 'asset.qtyLot' : 'asset.qtyShare') : 'asset.qty.' + kind); };
+      const nameQty = () => { qtyLabel.textContent = t(kind === 'saham' ? (lots() ? 'asset.qtyLot' : 'asset.qtyShare') : 'asset.qty.' + textKind(kind)); };
       const keep = () => {
         const n = qty.read();
         Object.assign(form, { symbol: symbol.value, name: name.value, note: note.value });
@@ -293,7 +295,7 @@
       draw.keep = keep;
     }
 
-    const kinds = editing ? null : el('div', { class: 'kind-grid three', role: 'radiogroup', 'aria-label': t('asset.kindLabel') }, KINDS.map((k) => el('button', {
+    const kinds = editing ? null : el('div', { class: 'kind-grid three', role: 'radiogroup', 'aria-label': t('asset.kindLabel') }, A.assetKinds(editing ? [asset.kind] : []).map((id) => [id, icon(id)]).map((k) => el('button', {
       type: 'button', role: 'radio', class: 'cat' + (k[0] === form.kind ? ' on' : ''), 'aria-checked': k[0] === form.kind ? 'true' : 'false', dataset: { kind: k[0] },
       onclick: (e) => {
         if (form.kind === k[0]) return;
@@ -308,7 +310,7 @@
         error.textContent = '';
         draw();
       }
-    }, el('span', { class: 'cat-icon' }, A.icon(k[1])), el('span', { class: 'cat-name' }, t('asset.kind.' + k[0])))));
+    }, el('span', { class: 'cat-icon' }, A.icon(k[1])), el('span', { class: 'cat-name' }, A.assetKindName(k[0])))));
 
     function submit() {
       const record = read();
@@ -375,7 +377,7 @@
       saveWatch(list.concat({ id: id, kind: kind, symbol: symbol }), t('watch.added', { code: label(kind, symbol) }));
       M.fetch(false);
     }
-    const tabs = A.ui.segmented(MARKET.map((k) => ({ value: k, label: t('asset.kind.' + k) })), kind, (v) => { kind = v; error.textContent = ''; draw(); }, t('asset.kindLabel'));
+    const tabs = A.ui.segmented(MARKET.map((k) => ({ value: k, label: A.assetKindName(k) })), kind, (v) => { kind = v; error.textContent = ''; draw(); }, t('asset.kindLabel'));
     draw();
     sheet = A.ui.sheet({
       title: t('watch.add'),
@@ -393,7 +395,7 @@
     return el('li', { class: 'watch-row', dataset: { symbol: item.kind + ':' + item.symbol } },
       el('span', { class: 'tx-icon' }, A.icon(icon(item.kind))),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, code),
-        el('span', { class: 'tx-sub' }, el('span', null, (quote && quote.name) || t('asset.kind.' + item.kind)))),
+        el('span', { class: 'tx-sub' }, el('span', null, (quote && quote.name) || A.assetKindName(item.kind)))),
       el('span', { class: 'watch-price' },
         quote ? el('strong', null, M.fmtPrice(quote.price, quote.currency)) : el('strong', { class: 'muted' }, state.loading ? t('asset.loading') : t('asset.noPrice')),
         change === null ? null : el('small', { class: tone(change) }, pct(change))),
@@ -438,9 +440,13 @@
         el('p', { class: 'fee-note' }, t('asset.separate'))));
   }
 
-  const ordered = () => (A.store.data.assets || []).slice().sort((a, b) =>
-    KINDS.findIndex((k) => k[0] === a.kind) - KINDS.findIndex((k) => k[0] === b.kind) || (a.symbol || a.name).localeCompare(b.symbol || b.name));
-  const kindsOf = (assets) => KINDS.map((k) => k[0]).filter((k) => assets.some((a) => a.kind === k));
+  const orderOf = (assets) => A.assetKinds(assets.map((a) => a.kind));
+  const ordered = () => {
+    const list = (A.store.data.assets || []).slice();
+    const order = orderOf(list);
+    return list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.symbol || a.name).localeCompare(b.symbol || b.name));
+  };
+  const kindsOf = (assets) => orderOf(assets).filter((k) => assets.some((a) => a.kind === k));
   const signed = (x) => (x.gain > 0 && !A.privacy.hidden ? '+' : '') + A.money(x.gain, x.currency) + (x.cost ? ' (' + pct((x.gain / x.cost) * 100) + ')' : '');
   const showAssets = () => { A.prefs.fundTab = 'aset'; A.savePrefs(); A.go('dana'); };
 
@@ -466,7 +472,7 @@
       [''].concat(kinds).map((k) => el('button', {
         type: 'button', role: 'radio', class: 'chip' + (k === chosen ? ' on' : ''), 'aria-checked': k === chosen ? 'true' : 'false', dataset: { kind: k },
         onclick: () => { A.prefs.homeKind = k; A.savePrefs(); A.refresh(); }
-      }, k ? t('asset.kind.' + k) : t('acc.all')))) : null;
+      }, k ? A.assetKindName(k) : t('acc.all')))) : null;
 
     /* Sebaran: per jenis, atau per aset bila satu jenis dipilih. Porsinya
        dihitung dalam mata uang utama; tanpa kurs, porsinya tidak ditebak. */
@@ -480,7 +486,7 @@
     };
     const rows = chosen
       ? shown.map((a) => part(a.symbol && isMarket(a.kind) ? label(a.kind, a.symbol) : a.name, [a], () => M.open(a)))
-      : kinds.map((k) => part(t('asset.kind.' + k), assets.filter((a) => a.kind === k), () => { A.prefs.homeKind = k; A.savePrefs(); A.refresh(); }));
+      : kinds.map((k) => part(A.assetKindName(k), assets.filter((a) => a.kind === k), () => { A.prefs.homeKind = k; A.savePrefs(); A.refresh(); }));
     const whole = rows.some((r) => r.weight === null) ? 0 : A.sum(rows, (r) => r.weight);
     rows.sort((a, b) => (b.weight || 0) - (a.weight || 0));
     const mix = rows.slice(0, 5).map((r) => {
@@ -497,7 +503,7 @@
     return el('section', { class: 'hero hero-assets' },
       tabs, chips,
       el('div', { class: 'hero-balance' },
-        el('div', { class: 'hero-label' }, A.eyeLabel(chosen ? t('home.assetKind', { kind: t('asset.kind.' + chosen) }) : t('asset.total')),
+        el('div', { class: 'hero-label' }, A.eyeLabel(chosen ? t('home.assetKind', { kind: A.assetKindName(chosen) }) : t('asset.total')),
           A.linkButton(t('acc.detail'), showAssets)),
         A.bigMoney(own ? own.balance : 0, main),
         A.otherBalances(totals, main),
@@ -563,7 +569,7 @@
         assets.length ? totalCard(assets) : null,
         priceBar(),
         assets.length
-          ? groups.map((kind) => A.section(t('asset.kind.' + kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow))))
+          ? groups.map((kind) => A.section(A.assetKindName(kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow))))
           : A.ui.empty('growth', t('asset.noneTitle'), t('asset.noneText'),
             el('button', { type: 'button', class: 'btn btn-primary', onclick: () => M.open() }, t('asset.add')))
       ],

@@ -546,6 +546,7 @@ function prosesPengingat_(now) {
   const debits = runAutoDebits_(now);
   inboxTransactions_(debits.created);
   notifyAutoDebits_(debits);
+  pushBudgets_(checkBudgets_(now));
   rollReminders_(today);
   const clock = Utilities.formatDate(now, zone, 'HH:mm');
   const usual = ('0' + settings.notify.hour).slice(-2) + ':00';

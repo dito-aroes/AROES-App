@@ -55,7 +55,8 @@ function quantity_(value, min, code) {
 
 function validateAsset_(a) {
   if (!a || typeof a !== 'object') fail_('invalid_asset');
-  if (ASSET_KINDS.indexOf(a.kind) < 0) fail_('invalid_asset');
+  /* "k_..." = jenis buatan sendiri (lihat Pengaturan). */
+  if (ASSET_KINDS.indexOf(a.kind) < 0 && !/^k_[a-z0-9]{4,20}$/.test(a.kind)) fail_('invalid_asset');
   const symbol = a.symbol ? marketSymbol_(a.kind, a.symbol) : '';
   if (a.symbol && MARKET_KINDS.indexOf(a.kind) >= 0 && !symbol) fail_('invalid_symbol');
   const name = str_(a.name, 60);

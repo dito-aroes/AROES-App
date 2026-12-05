@@ -1532,3 +1532,42 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .donut-actions .text-btn { min-height: 36px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .donut-slice { transition: none; } }
 .donut-detail { justify-self: center; min-height: 44px; }
+
+/* Sisa aman dan anggaran. */
+.safe-card { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.safe-card.short { border-color: rgba(240, 192, 90, 0.45); background: rgba(240, 192, 90, 0.08); }
+.safe-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.safe-more { color: var(--accent-text); }
+.safe-amount { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--income-text); overflow-wrap: anywhere; }
+.safe-card.short .safe-amount { color: var(--warn); }
+.safe-amount small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.safe-sub { font-size: 12.5px; color: var(--muted); }
+.safe-body { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.safe-body h3 { margin: 4px 0 0; font-size: 14px; }
+.safe-body dd.bad, .safe-bills small.bad { color: var(--warn); }
+.safe-body dd.good { color: var(--income-text); }
+.safe-bills li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.safe-bills li > span:first-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.safe-bills small { color: var(--muted); }
+.safe-bills li > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.budgets { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.budget-row { display: grid; gap: 6px; width: 100%; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.budget-line { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.budget-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.budget-name svg { width: 18px; height: 18px; flex: none; color: var(--accent-text); }
+.budget-sub { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.budget-track { display: block; height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.budget-fill { display: block; height: 100%; border-radius: 999px; background: var(--slice-1); }
+.budget-row.level-80 .budget-fill { background: var(--warn); }
+.budget-row.level-80 strong, .donut-budget.level-80 { color: var(--warn); }
+.budget-row.level-100 .budget-fill { background: var(--danger); }
+.budget-row.level-100 strong, .donut-budget.level-100 { color: var(--danger); }
+.donut-budget { font-size: 12.5px; color: var(--muted); }
+.budget-edit { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.budget-field { display: grid; gap: 6px; }
+.budget-field .budget-name small { display: block; font-size: 12px; color: var(--muted); }
+.budget-code { display: grid; place-items: center; padding: 0 12px; color: var(--muted); }
+
+/* Pilihan buatan sendiri. */
+.choices > .row-hint, .choice-count, .choice-full { margin: 0; }
+.choice-count { font-size: 12.5px; color: var(--muted); }

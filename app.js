@@ -79,6 +79,11 @@
     const parts = location.hash.replace(/^#/, '').split('/');
     route = ROUTES.includes(parts[0]) ? parts[0] : 'beranda';
     A.settingsPage = route === 'atur' ? parts[1] || '' : '';
+    /* Ketukan pada peringatan anggaran: tab dana, bulan ini. */
+    if (route === 'grafik' && parts[1] === 'anggaran') {
+      A.budgetView();
+      history.replaceState(null, '', '#grafik');
+    }
     if (!FOCUS.includes(route)) lastMain = route;
     if ((route === 'pengingat' || route === 'riwayat' || route === 'dana') && parts[1]) setPending(route, parts[1]);
   }
@@ -177,7 +182,7 @@
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
   function openServerUpdate() {
     const t = A.t;
-    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat', 'Push', 'Pasang'];
+    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Aset', 'Pengingat', 'Push', 'Pasang'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),

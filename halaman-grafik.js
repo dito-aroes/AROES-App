@@ -79,7 +79,6 @@
   const STALE = 5 * 60000;
   const BACKGROUND = 6 * 3600000;
   const KEEP = 1100;
-  const KINDS = ['saham', 'kripto', 'reksadana', 'emas', 'obligasi', 'lainnya'];
   const RANGES = [['1w', 7], ['1m', 30], ['3m', 91], ['1y', 365], ['all', 0]];
   const isMarket = (kind) => kind === 'saham' || kind === 'kripto';
 
@@ -382,7 +381,7 @@
     const codes = present.includes(main) ? [main].concat(present.filter((c) => c !== main)) : present;
     const code = codes.includes(view.assetCurrency) ? view.assetCurrency : codes[0];
     const inCode = days.map((d) => ({ date: d.date, items: d.items.filter((x) => x[6] === code) })).filter((d) => d.items.length);
-    const kinds = KINDS.filter((k) => inCode.some((d) => d.items.some((x) => x[1] === k)));
+    const kinds = A.assetKinds([].concat(...inCode.map((d) => d.items.map((x) => x[1])))).filter((k) => inCode.some((d) => d.items.some((x) => x[1] === k)));
     const kind = kinds.includes(view.kind) ? view.kind : '';
     const filtered = inCode.map((d) => ({ date: d.date, items: d.items.filter((x) => !kind || x[1] === kind) })).filter((d) => d.items.length);
 
@@ -394,7 +393,7 @@
     const now = totals[totals.length - 1];
     /* Aset yang sudah habis dijual: angka terakhirnya diberi tanggal. */
     const asOf = range[range.length - 1].date;
-    const title = kind ? t('graph.kindValue', { kind: t('asset.kind.' + kind) }) : t('graph.value');
+    const title = kind ? t('graph.kindValue', { kind: A.assetKindName(kind) }) : t('graph.value');
     const head = [
       el('div', { class: 'asset-top' }, el('span', { class: 'muted' }, asOf === today ? title : title + ', ' + day(asOf)), A.eyeButton()),
       el('p', { class: 'asset-value' }, A.money(now.value, code))
@@ -442,7 +441,7 @@
     const chips = kinds.length > 1 ? el('div', { class: 'chip-scroll kind-chips', role: 'radiogroup', 'aria-label': t('asset.kindLabel') }, [''].concat(kinds).map((k) => el('button', {
       type: 'button', role: 'radio', class: 'chip' + (k === kind ? ' on' : ''), 'aria-checked': k === kind ? 'true' : 'false', dataset: { kind: k },
       onclick: () => { view.kind = k; view.open = ''; A.refresh(); }
-    }, k ? t('asset.kind.' + k) : t('acc.all')))) : null;
+    }, k ? A.assetKindName(k) : t('acc.all')))) : null;
 
     /* Daftar hanya memuat aset yang masih dimiliki. */
     const current = latest.date === today ? latest.items.filter((x) => x[6] === code && (!kind || x[1] === kind)) : [];
@@ -473,10 +472,13 @@
       const summary = A.insights.summarize(transactions, range);
       const settings = data.settings;
 
+      /* Anggaran berlaku per bulan, jadi donat hanya membandingkannya bila yang dilihat bulan ini. */
+      const budgets = state.period === 'month' ? A.insights.budgetStatus(data, today, code) : [];
+
       const categoryContent = summary.categories.length
         ? [
           el('p', { class: 'muted' }, t('charts.total', { amount: money(summary.expense) }) + ', ' + A.rangeLabel(range)),
-          A.charts.categoryDonut(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end }))
+          A.charts.categoryDonut(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end }), budgets)
         ]
         : [el('p', { class: 'muted' }, t('charts.empty'))];
 
@@ -511,7 +513,8 @@
         ...A.columns([
           averageCard(transactions, today, code),
           A.periodBar(() => { view.mode = ''; A.refresh(); }),
-          A.section(t('charts.byCategory'), null, categoryContent)
+          A.section(t('charts.byCategory'), null, categoryContent),
+          A.budgetSection(code)
         ], [
         A.section(t('charts.trend'), null, trendControls, padded ? el('p', { class: 'muted' }, t('charts.padded')) : null, trendHost,
           tableToggle('trend', () => A.charts.table([t(mode === 'daily' ? 'charts.date' : 'charts.month'), metricName],

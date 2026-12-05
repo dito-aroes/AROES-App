@@ -260,6 +260,24 @@
     return base;
   };
 
+  /* Batas pilihan buatan sendiri, sama dengan server. */
+  A.CUSTOM_LIMIT = { pengeluaran: 4, pemasukan: 3, pindah: 2, aset: 3 };
+
+  /* Jenis aset: bawaan, lalu buatan sendiri sebelum "Lainnya". "present" =
+     jenis yang dipakai data, supaya yang sudah dihapus tetap tampil. */
+  const ASSET_BASE = ['saham', 'kripto', 'reksadana', 'emas', 'obligasi'];
+  const ownKinds = () => (A.store && A.store.data.settings.assetKinds) || [];
+  A.assetKinds = function (present) {
+    const own = ownKinds().map((k) => k.id);
+    const extra = (present || []).filter((k) => k !== 'lainnya' && !ASSET_BASE.includes(k) && !own.includes(k));
+    return ASSET_BASE.concat(own, Array.from(new Set(extra)), 'lainnya');
+  };
+  A.assetKindName = function (kind) {
+    if (ASSET_BASE.includes(kind) || kind === 'lainnya') return A.t('asset.kind.' + kind);
+    const found = ownKinds().find((k) => k.id === kind);
+    return found ? found.name : A.t('asset.kind.lainnya');
+  };
+
   A.categoryInfo = function (id, type, settings) {
     const types = [type, 'pengeluaran', 'pemasukan', 'pindah'].filter(Boolean);
     for (const t of types) {

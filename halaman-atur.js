@@ -51,29 +51,44 @@
       }));
   }
 
-  function customCategories(settings) {
+  /* Pilihan buatan sendiri: kategori dan jenis aset, jumlahnya dibatasi. */
+  function customChoices(settings) {
     const t = A.t;
-    const name = el('input', { type: 'text', maxlength: '24', placeholder: t('set.catName'), 'aria-label': t('set.catName'), value: draft.catName });
+    const kind = A.CUSTOM_LIMIT[draft.catType] ? draft.catType : 'pengeluaran';
+    const asset = kind === 'aset';
+    const all = asset ? settings.assetKinds || [] : settings.customCategories;
+    const list = asset ? all : all.filter((c) => c.type === kind);
+    const limit = A.CUSTOM_LIMIT[kind];
+    const store = (next) => {
+      if (asset && A.serverTooOld(A.store.data.version, A.SERVER_BUDGET)) return A.ui.toast(t('budget.oldServer'), 'error', 6000);
+      save(asset ? { assetKinds: next } : { customCategories: next });
+      A.refresh();
+    };
+    const latest = () => (asset ? A.store.data.settings.assetKinds || [] : A.store.data.settings.customCategories);
+    const tabs = A.ui.segmented(Object.keys(A.CUSTOM_LIMIT).map((v) => ({ value: v, label: t('choice.' + v) })), kind,
+      (v) => { draft.catType = v; draft.catName = ''; A.refresh(); }, t('set.categories'));
+    tabs.classList.add('choice-tabs');
+    const name = el('input', { type: 'text', maxlength: '18', class: 'choice-name', placeholder: t('choice.name'), 'aria-label': t('choice.name'), value: draft.catName });
     name.addEventListener('input', () => { draft.catName = name.value; });
-    const type = el('select', { value: draft.catType, 'aria-label': t('xl.type') },
-      ['pengeluaran', 'pemasukan'].map((v) => el('option', { value: v }, t('type.' + v))));
-    type.addEventListener('change', () => { draft.catType = type.value; });
-    const list = settings.customCategories;
     return [
-      list.length ? el('ul', { class: 'plain-list' }, list.map((c) => removable(c.name, t('type.' + c.type), async () => {
-        const yes = await A.ui.confirm({ title: t('set.catDeleteTitle', { name: c.name }), text: t('set.catDeleteText') });
-        if (!yes) return;
-        save({ customCategories: A.store.data.settings.customCategories.filter((x) => x.id !== c.id) });
-        A.refresh();
-      }))) : el('p', { class: 'muted' }, t('set.catNone')),
-      addRow([name, type], () => {
+      el('p', { class: 'row-hint' }, t('choice.hint')),
+      tabs,
+      el('p', { class: 'choice-count' }, t('choice.count', { n: list.length, max: limit })),
+      list.length ? el('ul', { class: 'plain-list' }, list.map((c) => removable(c.name, t('choice.' + kind), async () => {
+        const used = asset ? (A.store.data.assets || []).filter((x) => x.kind === c.id).length : 0;
+        if (used) return A.ui.toast(t('choice.assetUsed', { n: used }), 'error', 6000);
+        const yes = await A.ui.confirm({ title: t('set.catDeleteTitle', { name: c.name }), text: t(asset ? 'choice.assetDeleteText' : 'set.catDeleteText') });
+        if (yes) store(latest().filter((x) => x.id !== c.id));
+      }))) : null,
+      list.length >= limit ? el('p', { class: 'field-hint choice-full' }, t('choice.full')) : addRow([name], () => {
         const value = name.value.trim();
-        if (!value) { A.ui.toast(t('set.catErr'), 'error'); return A.ui.shake(name); }
-        const id = 'c_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
+        if (!value) { A.ui.toast(t('choice.err'), 'error'); return A.ui.shake(name); }
+        const taken = (asset ? A.assetKinds().map(A.assetKindName) : A.categoryList(kind, A.store.data.settings).map((c) => c.name));
+        if (taken.some((x) => x.toLowerCase() === value.toLowerCase())) { A.ui.toast(t('choice.dupe'), 'error'); return A.ui.shake(name); }
+        const id = (asset ? 'k_' : 'c_') + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
         draft.catName = '';
         name.blur();
-        save({ customCategories: list.concat({ id: id, name: value, type: type.value }) });
-        A.refresh();
+        store(latest().concat({ id: id, name: value, type: kind }));
       })
     ];
   }
@@ -150,7 +165,8 @@
         el('div', { class: 'row-block' }, emailField),
         el('div', { class: 'row-block' }, A.ui.field(t('set.hour'), hour, t('set.hourHint'))),
         block(t('set.defaultOffsets'), t('rem.dayHNote'), picker.node),
-        A.ui.toggle(t('adj.monthly'), t('adj.monthlyHint'), notify.monthly !== false, (v) => save({ notify: { monthly: v } })))
+        A.ui.toggle(t('adj.monthly'), t('adj.monthlyHint'), notify.monthly !== false, (v) => save({ notify: { monthly: v } })),
+        A.ui.toggle(t('budget.alerts'), t('budget.alertsHint'), notify.budget !== false, (v) => save({ notify: { budget: v } })))
     ];
   }
 
@@ -640,7 +656,7 @@
             block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
             ownKeywords(settings),
             el('div', { class: 'row-block stack' }, button(t('set.log'), openLog, 'btn-secondary btn-block', 'navList'), button(t('set.parser'), openParserTest, 'btn-secondary btn-block', 'search'))),
-          group(t('set.categories'), el('div', { class: 'row-block' }, customCategories(settings)))]],
+          group(t('set.categories'), el('div', { class: 'row-block stack choices' }, customChoices(settings)))]],
         ['notifikasi', 'bell', () => [...notifications(settings), group(t('cal.title'), A.calendar.panel().node)]],
         ['data', 'file', () => [
           server(),

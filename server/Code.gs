@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.15.0';
+const ARUS_VERSION = '1.16.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -117,8 +117,14 @@ const DEFAULT_SETTINGS = {
   watchlist: [],
   /* Pengingat disalin ke Google Calendar milik pemilik server. */
   calendarSync: false,
+  /* Jenis aset buatan sendiri: { id: "k_...", name }. */
+  assetKinds: [],
+  /* Anggaran bulanan per kategori: { idKategori: { amount, currency } }. */
+  budgets: {},
+  /* Sisa aman dibelanjakan: tanggal gajian, dan pilihan sumber dana {id: dihitung}. */
+  safe: { payday: 25, picks: {} },
   /* txPush: push transaksi "all" (semua), "auto" (hanya otomatis), atau "off". */
-  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true }
+  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true }
 };
 
 /* ---------------------------------------------------------------
@@ -253,14 +259,19 @@ function route_(body) {
 function recordThenPush_(handler, body, auto) {
   const created = [];
   const debits = { created: [], held: [] };
+  let alerts = [];
   const reply = withLock_(function () {
     const answer = handler(body, created, debits);
     /* Catatan otomatis dari notifikasi bank masuk ke daftar notifikasi. */
     if (auto) inboxTransactions_(created);
+    alerts = checkBudgets_(new Date());
+    /* Jawaban sinkron ikut memuat baris peringatan yang baru dibuat. */
+    if (alerts.length && answer && answer.data) answer.data.inbox = publicInbox_();
     return answer;
   });
   pushTransactions_(created, auto);
   notifyAutoDebits_(debits);
+  pushBudgets_(alerts);
   return reply;
 }
 
@@ -716,7 +727,7 @@ function restoreHistory_(row) {
 }
 
 function restoreInbox_(row) {
-  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem', 'acc', 'sync'].indexOf(row.kind) < 0) fail_('invalid_row');
+  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem', 'acc', 'sync', 'budget'].indexOf(row.kind) < 0) fail_('invalid_row');
   return row;
 }
 
@@ -791,7 +802,31 @@ function restoreSettings_(saved, report) {
     report.accounts++;
   });
 
+  Object.keys(saved.budgets || {}).forEach(function (id) {
+    if (s.budgets[id]) return;
+    const b = saved.budgets[id] || {};
+    try {
+      updateBudget_(s, { id: id, amount: b.amount, currency: b.currency });
+    } catch (err) {
+      if (!err.code) throw err;
+      report.invalid++;
+    }
+  });
+  if (saved.safe && s.safe.payday === 25 && !Object.keys(s.safe.picks || {}).length) {
+    try {
+      updateSafe_(s, { payday: saved.safe.payday });
+      Object.keys(saved.safe.picks || {}).forEach(function (id) { updateSafe_(s, { pick: { id: id, on: saved.safe.picks[id] } }); });
+    } catch (err) {
+      if (!err.code) throw err;
+      report.invalid++;
+    }
+  }
   const list = function (value) { return Array.isArray(value) ? value : []; };
+  const kinds = list(s.assetKinds).slice();
+  list(saved.assetKinds).forEach(function (k) {
+    if (k && kinds.length < CUSTOM_LIMIT.aset && !kinds.some(function (x) { return x.id === k.id; })) kinds.push(k);
+  });
+  if (kinds.length > list(s.assetKinds).length) updateKinds_(s, kinds);
   const categories = list(s.customCategories).slice();
   list(saved.customCategories).forEach(function (c) {
     if (c && !categories.some(function (x) { return x.id === c.id; })) categories.push(c);
@@ -1212,6 +1247,8 @@ function getSettings_() {
     merged.wallets[w] = merged.accounts.some(function (a) { return a.id === w && a.active; });
   });
   merged.rates = Object.assign({}, saved.rates || {});
+  merged.budgets = Object.assign({}, saved.budgets || {});
+  merged.safe = Object.assign({ payday: 25, picks: {} }, saved.safe || {});
   merged.profile = Object.assign({}, DEFAULT_SETTINGS.profile, saved.profile || {});
   merged.notify = Object.assign({}, DEFAULT_SETTINGS.notify, saved.notify || {});
   if (!merged.notify.email) merged.notify.email = ownerEmail_();
@@ -1246,10 +1283,17 @@ function updateSettings_(patch) {
       .filter(function (k) { return k.length >= 3; }).slice(0, 20);
   }
   if (patch.customCategories !== undefined) {
-    s.customCategories = (Array.isArray(patch.customCategories) ? patch.customCategories : [])
+    s.customCategories = limitCustom_(s.customCategories, (Array.isArray(patch.customCategories) ? patch.customCategories : [])
       .filter(function (c) { return c && /^c_[a-z0-9]{4,20}$/.test(c.id) && TX_TYPES.indexOf(c.type) >= 0 && str_(c.name, 24); })
-      .map(function (c) { return { id: c.id, name: str_(c.name, 24), type: c.type }; }).slice(0, 30);
+      .map(function (c) { return { id: c.id, name: str_(c.name, 24), type: c.type }; }), function (c) { return CUSTOM_LIMIT[c.type]; });
   }
+  if (patch.assetKinds !== undefined) {
+    s.assetKinds = limitCustom_(s.assetKinds, (Array.isArray(patch.assetKinds) ? patch.assetKinds : [])
+      .filter(function (k) { return k && /^k_[a-z0-9]{4,20}$/.test(k.id) && str_(k.name, 18); })
+      .map(function (k) { return { id: k.id, name: str_(k.name, 18), type: 'aset' }; }), function () { return CUSTOM_LIMIT.aset; });
+  }
+  if (patch.budget) updateBudget_(s, patch.budget);
+  if (patch.safe) updateSafe_(s, patch.safe);
   if (patch.profile) updateProfile_(s, patch.profile);
   if (patch.watchlist !== undefined) s.watchlist = cleanWatchlist_(patch.watchlist);
   if (patch.calendarSync !== undefined) s.calendarSync = !!patch.calendarSync;
@@ -1270,6 +1314,7 @@ function updateSettings_(patch) {
     if (n.txPush !== undefined) s.notify.txPush = ['all', 'auto', 'off'].indexOf(n.txPush) >= 0 ? n.txPush : 'all';
     if (n.txAmount !== undefined) s.notify.txAmount = !!n.txAmount;
     if (n.monthly !== undefined) s.notify.monthly = !!n.monthly;
+    if (n.budget !== undefined) s.notify.budget = !!n.budget;
   }
   delete s.wallets;
   setProp_('SETTINGS', JSON.stringify(s));
@@ -1293,6 +1338,60 @@ function recordAdjust_(patch, track) {
     id: 'j_' + Utilities.getUuid().replace(/-/g, '').slice(0, 16), at: nowIso_(), date: patch.openingDate,
     account: patch.id, currency: track.currency, before: track.before, after: Number(patch.opening), note: str_(patch.adjustNote, 200)
   });
+}
+
+/* Pilihan buatan sendiri dibatasi supaya tampilannya tetap rapi. Yang sudah
+   ada sebelum batas ini tidak dibuang. */
+const CUSTOM_LIMIT = { pengeluaran: 4, pemasukan: 3, pindah: 2, aset: 3 };
+
+function limitCustom_(before, list, limitOf) {
+  const old = {};
+  (before || []).forEach(function (c) { old[c.id] = true; });
+  const count = {};
+  list.forEach(function (c) { if (old[c.id]) count[c.type] = (count[c.type] || 0) + 1; });
+  return list.filter(function (c) {
+    if (old[c.id]) return true;
+    if ((count[c.type] || 0) >= limitOf(c)) return false;
+    count[c.type] = (count[c.type] || 0) + 1;
+    return true;
+  }).slice(0, 30);
+}
+
+/* Nilai 0 menghapus anggaran kategori itu. */
+function updateBudget_(s, patch) {
+  const id = String(patch.id || '');
+  if (!/^(c_[a-z0-9]{4,20}|[a-z_]{2,30})$/.test(id)) fail_('invalid_budget');
+  const amount = Number(patch.amount) || 0;
+  if (amount < 0 || amount > 1e12) fail_('invalid_budget');
+  if (!amount) delete s.budgets[id];
+  else {
+    if (!s.budgets[id] && Object.keys(s.budgets).length >= 60) fail_('invalid_budget');
+    s.budgets[id] = { amount: Math.round(amount * 100) / 100, currency: currencyCode_(patch.currency || s.currency) };
+  }
+  /* Anggaran yang baru diubah dinilai diam-diam: batas yang sudah terlewat
+     saat disimpan tidak perlu diberitahukan lagi. */
+  settleBudget_(s, id);
+}
+
+function updateKinds_(s, list) {
+  s.assetKinds = list.filter(function (k) { return /^k_[a-z0-9]{4,20}$/.test(k.id || '') && str_(k.name, 18); })
+    .map(function (k) { return { id: k.id, name: str_(k.name, 18), type: 'aset' }; }).slice(0, CUSTOM_LIMIT.aset);
+}
+
+function updateSafe_(s, patch) {
+  if (patch.payday !== undefined) {
+    const day = Number(patch.payday);
+    if (!(day >= 1 && day <= 31 && Math.floor(day) === day)) fail_('invalid_settings');
+    s.safe.payday = day;
+  }
+  if (patch.pick) {
+    const id = str_(patch.pick.id, 40);
+    if (id) {
+      const picks = Object.assign({}, s.safe.picks);
+      picks[id] = !!patch.pick.on;
+      s.safe.picks = picks;
+    }
+  }
 }
 
 function updateProfile_(s, patch) {

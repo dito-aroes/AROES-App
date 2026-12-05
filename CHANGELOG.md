@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.16.0 (5 Des 2026), website dan server
+- Sisa Aman Dibelanjakan di Beranda: saldo siap pakai (bank, e-wallet, tunai) dikurangi tagihan pengingat
+  sampai gajian berikutnya, dibagi per hari. Tanggal gajian (awal 25) dan sumber yang dihitung bisa diubah.
+- Anggaran per kategori per bulan kalender: bar di halaman Grafik, persen di tengah donat, pemberitahuan di
+  Beranda, dan notifikasi tanpa nominal saat 80% dan 100%.
+- Pilihan Tambahan di Pengaturan, Pencatatan: kategori pengeluaran (4), pemasukan (3), pindah dana (2),
+  dan jenis aset (3). Pilihan lama yang sudah melebihi batas tidak dihapus.
+- File berubah dibanding 1.15.0: web anggaran.js (baru), app.js, excel.js, grafik.js, halaman-aset.js,
+  halaman-atur.js, halaman-beranda.js, halaman-grafik.js, halaman-notif.js, i18n.js, index.html,
+  kategori.js, panduan.js, store.js, styles.css, sw.js, util.js, PDF panduan; server Code.gs, Aset.gs,
+  Pengingat.gs, Push.gs.
+
 ## 1.15.0 (5 Des 2026), website dan server
 - Bukan Saya? Amankan Akun: kode rahasia diganti, lalu setiap perangkat yang tersisa diminta kode 6 digit
   dari email, masing-masing satu kode sekali pakai. Data di perangkat itu tetap. Perangkat ini langsung

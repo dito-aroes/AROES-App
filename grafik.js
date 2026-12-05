@@ -62,7 +62,7 @@
     return 'M' + a + 'A' + outer + ' ' + outer + ' 0 ' + large + ' 1 ' + b + 'L' + c + 'A' + inner + ' ' + inner + ' 0 ' + large + ' 0 ' + d + 'Z';
   }
 
-  G.categoryDonut = function (categories, settings, currency, onSelect) {
+  G.categoryDonut = function (categories, settings, currency, onSelect, budgets) {
     const list = G.slices(categories);
     const infoOf = (s) => (s.rest ? { icon: 'dots', name: A.t('charts.others') } : A.categoryInfo(s.id, 'pengeluaran', settings));
     const percentOf = (s) => (s.share > 0 && s.share < 0.01 ? '<1%' : Math.round(s.share * 100) + '%');
@@ -95,9 +95,11 @@
       });
       chart.replaceChildren(...arcs, ...marks);
       const share = el('strong', { class: 'donut-share' }, percentOf(current));
+      const budget = (budgets || []).find((b) => b.id === current.id);
       center.replaceChildren(...[share,
         el('span', { class: 'donut-name' }, infoOf(current).name),
         el('span', { class: 'donut-amount' }, A.money(current.amount, currency)),
+        budget ? el('span', { class: 'donut-budget level-' + budget.level }, A.t('budget.donut', { pct: A.insights.percent(budget.ratio) })) : null,
         el('span', { class: 'donut-actions' }, A.eyeButton(),
           current.rest || !onSelect ? null : el('button', { type: 'button', class: 'text-btn donut-open', onclick: () => onSelect(current.id) }, A.t('charts.open')))].filter(Boolean));
     }

@@ -256,6 +256,97 @@ function pushMonthly_(count, settings) {
   }
 }
 
+/* ---------- Anggaran per kategori ---------- */
+
+/* Pengeluaran satu bulan per kategori dan mata uang. Biaya dihitung ke "biaya",
+   sama dengan donat di aplikasi. */
+function monthSpend_(month) {
+  const out = {};
+  const add = function (id, code, amount) { const key = id + '|' + code; out[key] = (out[key] || 0) + amount; };
+  readAll_(SHEETS.tx).forEach(function (t) {
+    if (String(t.date).slice(0, 7) !== month) return;
+    const code = t.currency || 'IDR';
+    if (t.type === 'pengeluaran') add(t.category, code, Number(t.amount) || 0);
+    if (Number(t.fee) > 0) add('biaya', code, Number(t.fee));
+  });
+  return out;
+}
+
+function budgetLevel_(spent, amount) {
+  const cents = Math.round(spent * 100);
+  const limit = Math.round(amount * 100);
+  return cents >= limit ? 100 : cents * 5 >= limit * 4 ? 80 : 0;
+}
+
+/* Batas yang sudah diberitahukan, direset tiap bulan. */
+function budgetSent_(month) {
+  let saved = {};
+  try { saved = JSON.parse(prop_('BUDGET_SENT') || '{}'); } catch (e) { saved = {}; }
+  return saved.month === month && saved.sent ? saved : { month: month, sent: {} };
+}
+
+function settleBudget_(s, id) {
+  const month = deviceToday_().slice(0, 7);
+  const state = budgetSent_(month);
+  const b = s.budgets[id];
+  if (b) state.sent[id] = budgetLevel_(monthSpend_(month)[id + '|' + b.currency] || 0, b.amount);
+  else delete state.sent[id];
+  setProp_('BUDGET_SENT', JSON.stringify(state));
+}
+
+/** Anggaran yang baru melewati 80% atau 100%: dicatat di daftar notifikasi. */
+function checkBudgets_(now) {
+  try {
+    const settings = getSettings_();
+    const ids = Object.keys(settings.budgets || {});
+    if (!ids.length || settings.notify.budget === false) return [];
+    const today = deviceToday_();
+    const month = today.slice(0, 7);
+    const spend = monthSpend_(month);
+    const state = budgetSent_(month);
+    const alerts = [];
+    ids.forEach(function (id) {
+      const b = settings.budgets[id];
+      const level = budgetLevel_(spend[id + '|' + b.currency] || 0, b.amount);
+      if (level <= (state.sent[id] || 0)) return;
+      state.sent[id] = level;
+      alerts.push({ id: id, level: level });
+    });
+    if (!alerts.length) return [];
+    setProp_('BUDGET_SENT', JSON.stringify(state));
+    alerts.forEach(function (a) {
+      inboxAppend_({ id: ('n_budget_' + month.replace('-', '') + '_' + a.level + '_' + a.id).slice(0, 80), at: now.toISOString(), kind: 'budget', ref: a.id, detail: String(a.level), due: today, read: false });
+    });
+    inboxTrim_();
+    return alerts;
+  } catch (err) {
+    console.error(err);
+    devNote_('anggaran', err.message || err);
+    return [];
+  }
+}
+
+/* Tanpa nominal: aman di layar kunci. */
+function pushBudgets_(alerts) {
+  try {
+    if (!alerts || !alerts.length || !getSubscriptions_().length) return;
+    const settings = getSettings_();
+    const en = settings.lang === 'en';
+    sendMessages_(alerts.slice(0, MAX_TX_PUSH).map(function (a) {
+      const name = categoryName_({ type: 'pengeluaran', category: a.id }, settings) || (en ? 'Category' : 'Kategori');
+      return {
+        t: 'tx', title: ((en ? 'Budget: ' : 'Anggaran: ') + name).slice(0, 120),
+        body: a.level >= 100 ? (en ? 'This month\'s budget is used up.' : 'Anggaran bulan ini sudah habis.')
+          : (en ? 'Over 80% of this month\'s budget has been used.' : 'Anggaran bulan ini sudah terpakai lebih dari 80%.'),
+        tag: 'arus-budget-' + a.id, url: './#grafik/anggaran'
+      };
+    }));
+  } catch (err) {
+    console.error(err);
+    devNote_('push', err.message || err);
+  }
+}
+
 function deviceDay_(iso) {
   const at = new Date(iso);
   return isNaN(at.getTime()) ? '' : Utilities.formatDate(at, deviceZone_(), 'yyyy-MM-dd');

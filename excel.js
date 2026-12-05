@@ -264,7 +264,7 @@
       /* Jumlah dan harga ditulis utuh: kripto bisa punya banyak desimal. */
       rows: owned.map((a) => {
         const v = A.assets.value(a);
-        return [t('asset.kind.' + a.kind), a.symbol || '', a.name || '', A.assets.fmtNumber(a.qty), v.currency,
+        return [A.assetKindName(a.kind), a.symbol || '', a.name || '', A.assets.fmtNumber(a.qty), v.currency,
           a.avgPrice ? A.assets.fmtPrice(a.avgPrice, a.currency) : '', v.source === 'none' ? '' : A.assets.fmtPrice(v.price, v.currency),
           t('xl.source.' + v.source), v.source === 'none' ? '' : money(v.value, v.currency), a.note || ''];
       })
@@ -275,7 +275,7 @@
       name: t('xl.sheetAssetHistory'), filter: true,
       columns: [col(t('xl.date'), 13, 'date'), col(t('xl.kind'), 16), col(t('asset.symbol'), 16), col(t('asset.name'), 28), col(t('xl.qty'), 18), col(t('xl.currency'), 11),
         col(t('xl.price'), 20), col(t('xl.priceSource'), 18), col(t('xl.value'), 20), col(t('xl.paid'), 20)],
-      rows: [].concat(...(A.assetHistory ? A.assetHistory.days() : []).map((d) => d.items.map((x) => [d.date, t('asset.kind.' + x[1]), x[2], x[3], A.assets.fmtNumber(x[4]), x[6],
+      rows: [].concat(...(A.assetHistory ? A.assetHistory.days() : []).map((d) => d.items.map((x) => [d.date, A.assetKindName(x[1]), x[2], x[3], A.assets.fmtNumber(x[4]), x[6],
         A.assets.fmtPrice(x[5], x[6]), t('xl.source.' + x[8]), money(A.cents(x[4] * x[5]), x[6]), x[7] === null || x[7] === undefined ? '' : money(x[7], x[6])])))
     };
 

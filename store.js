@@ -21,10 +21,13 @@
     askFee: false,
     ownKeywords: [],
     customCategories: [],
+    assetKinds: [],
     profile: { name: '', birthdate: '' },
     watchlist: [],
     calendarSync: false,
-    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true }
+    budgets: {},
+    safe: { payday: 25, picks: {} },
+    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true }
   });
   const emptyData = () => ({
     transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], calendar: {}, settings: defaultSettings(),
@@ -52,6 +55,16 @@
     out.accounts = mergeAccounts(p.accounts || base.accounts, p);
     out.notify = Object.assign({}, base.notify, p.notify || {});
     out.profile = Object.assign({}, base.profile, p.profile || {});
+    out.budgets = Object.assign({}, base.budgets, p.budgets || {});
+    if (p.budget) {
+      if (p.budget.amount > 0) out.budgets[p.budget.id] = { amount: p.budget.amount, currency: p.budget.currency };
+      else delete out.budgets[p.budget.id];
+    }
+    out.safe = Object.assign({}, base.safe, p.safe || {});
+    out.safe.picks = Object.assign({}, base.safe && base.safe.picks, p.safe && p.safe.picks);
+    if (p.safe && p.safe.pick) out.safe.picks[p.safe.pick.id] = p.safe.pick.on;
+    delete out.safe.pick;
+    delete out.budget;
     out.rates = Object.assign({}, base.rates, p.rates || {});
     if (p.rate) {
       if (p.rate.value > 0) out.rates[p.rate.code] = p.rate.value;

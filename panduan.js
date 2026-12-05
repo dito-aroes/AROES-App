@@ -261,6 +261,15 @@
       id: 'pantau',
       title: ['Beranda dan grafik', 'Home and charts'],
       items: [
+        item(['Sisa Aman Dibelanjakan', 'Safe to Spend'], [
+          'Kartu di Beranda: saldo siap pakai (bank, e-wallet, tunai yang saldonya sudah diisi) dikurangi tagihan pengingat yang jatuh tempo sebelum gajian berikutnya, termasuk yang terlewat, lalu dibagi jumlah hari. Ketuk Rincian untuk melihat tagihannya, mengubah tanggal gajian (awal 25), atau memilih sumber yang dihitung. Pengingat tanpa perkiraan biaya, urusan aset, dan autodebit dari kartu kredit tidak dihitung. Ini perkiraan dari catatanmu, bukan saldo bank. Menyimpan pengaturannya perlu server 1.16.0.',
+          'A card on Home: ready money (banks, e-wallets and cash with a balance entered) minus reminder bills due before your next payday, overdue ones included, divided by the days left. Tap Details to see the bills, change the payday (25 at first) or pick which sources count. Reminders without an estimated cost, asset ones and autodebits from a credit card are not counted. It is an estimate from your records, not a bank balance. Saving its settings needs server 1.16.0.']),
+        item(['Anggaran per kategori', 'Category budgets'], [
+          'Di Grafik, ketuk Atur Anggaran dan isi batas bulanan per kategori; kosongkan untuk menghapus. Hitungannya per bulan kalender, biaya admin masuk kategori Biaya, dan hanya mata uang anggaran itu. Saat terpakai 80% dan 100% muncul pemberitahuan di Beranda, daftar notifikasi, dan notifikasi HP tanpa nominal, masing-masing sekali sebulan. Matikan di Pengaturan, Notifikasi. Perlu server 1.16.0.',
+          'In Charts, tap Set Budgets and give categories a monthly limit; leave one empty to remove it. Budgets run per calendar month, admin fees count under Fees, and only that currency is counted. At 80% and 100% you get a notice on Home, in the notification list and on your phone without amounts, once each per month. Switch it off in Settings, Notifications. Needs server 1.16.0.']),
+        item(['Pilihan tambahan', 'Custom choices'], [
+          'Pengaturan, Pencatatan, Pilihan Tambahan: tambah kategori pengeluaran (4), pemasukan (3), pindah dana (2), atau jenis aset (3). Jumlahnya dibatasi supaya tampilan tetap rapi. Jenis aset yang masih dipakai tidak bisa dihapus. Jenis aset sendiri perlu server 1.16.0.',
+          'Settings, Recording, Custom Choices: add expense (4), income (3) or transfer (2) categories, or asset types (3). The number is limited to keep screens tidy. An asset type still in use cannot be removed. Own asset types need server 1.16.0.']),
         item(['Beranda', 'Home'], [
           'Total dana atau aset, pemasukan dan pengeluaran per periode, pengingat terdekat, dan insight.',
           'Total funds or assets, income and spending for a period, upcoming reminders and insights.']),
@@ -342,8 +351,8 @@
           'Menghapus semua catatan sesudah verifikasi. Pengaturan dan login tetap. Ekspor dulu bila ingin bisa memulihkan.',
           'Deletes all records after verification. Settings and login stay. Export first if you may want them back.']),
         item(['Tampilan', 'Appearance'], [
-          'Pengaturan dibagi per kategori; ketuk satu kategori untuk membukanya. Di HP aplikasi hanya tampil tegak (portrait). Bahasa Indonesia atau Inggris; tema siang, malam, atau ikut HP; kategori tambahan.',
-          'Settings are grouped by category; tap one to open it. On phones the app stays in portrait. Indonesian or English; day, night or match-phone theme; your own categories.']),
+          'Pengaturan dibagi per kategori; ketuk satu kategori untuk membukanya. Di HP aplikasi hanya tampil tegak (portrait). Bahasa Indonesia atau Inggris; tema siang, malam, atau ikut HP; pilihan tambahan.',
+          'Settings are grouped by category; tap one to open it. On phones the app stays in portrait. Indonesian or English; day, night or match-phone theme; your own choices.']),
         item(['Memperbarui AROES', 'Updating AROES'], [
           'Bila Apps Script tertinggal, muncul panel berisi langkah dan tombol salin tautan file (paling sering sekali sehari; bisa dibuka lagi dari Pengaturan → Data & cadangan). Perbarui website dulu. Bila file Apps Script berubah, tempel, simpan, lalu Deploy, Manage deployments, Version: New version. Tutup penuh AROES dan buka lagi; versinya ada di bagian bawah Pengaturan.',
           'When Apps Script is behind, a panel shows the steps and copy-link buttons for the files (at most once a day; reopen it from Settings → Data & backup). Update the website first. If Apps Script files changed, paste, save, then Deploy, Manage deployments, Version: New version. Fully close and reopen AROES; the version is at the bottom of Settings.']),

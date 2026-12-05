@@ -8,12 +8,12 @@
 'use strict';
 importScripts('pengingat-core.js');
 
-const VERSI = '1.15.0';
+const VERSI = '1.16.0';
 const SHELL = 'arus-shell-' + VERSI;
 const DATA = 'arus-data';
 const FILES = [
   './', 'index.html', 'styles.css', 'tema.js', 'manifest.webmanifest',
-  'util.js', 'bantuan.js', 'splash.js', 'i18n.js', 'panduan.js', 'perangkat.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'kurs.js', 'lokasi.js', 'store.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
+  'util.js', 'bantuan.js', 'splash.js', 'i18n.js', 'panduan.js', 'perangkat.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'kurs.js', 'anggaran.js', 'lokasi.js', 'store.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
   'lampiran.js', 'kunci.js', 'foto.js', 'mutasi.js', 'kartu.js', 'form-transaksi.js', 'form-pengingat.js', 'kalender.js', 'profil.js', 'halaman-beranda.js', 'halaman-dana.js', 'halaman-aset.js', 'halaman-grafik.js', 'halaman-riwayat.js', 'halaman-pengingat.js', 'halaman-notif.js', 'halaman-atur.js', 'app.js',
   'ikon-whatsapp.svg', 'logo-tanda.svg', 'logo-tulisan.svg', 'logo-tanda-terang.svg', 'logo-tulisan-terang.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'
 ];
@@ -104,7 +104,7 @@ async function showReminders() {
 /* Push transaksi membawa teks yang sudah dibuka sandinya oleh iPhone. */
 async function showTransaction(data) {
   const valid = !!data && (data.t === 'tx' || data.t === 'rem') && typeof data.title === 'string' && !!data.title;
-  const url = valid && /^\.\/#(riwayat|pengingat|dana)(\/[A-Za-z0-9_-]+)?$/.test(data.url || '') ? data.url : './#riwayat';
+  const url = valid && /^\.\/#(riwayat|pengingat|dana|grafik)(\/[A-Za-z0-9_-]+)?$/.test(data.url || '') ? data.url : './#riwayat';
   await self.registration.showNotification(valid ? data.title : 'AROES', {
     body: valid ? String(data.body || '') : 'Ada transaksi baru. Ketuk untuk meninjau.',
     tag: valid && data.tag ? String(data.tag) : 'arus-tx', icon: 'icon-192.png', data: { url: url }

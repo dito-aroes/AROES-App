@@ -319,7 +319,7 @@
         restoreSourceScroll(root);
         return;
       }
-      const parts = [A.periodBar(() => A.refresh()), hero(data, info)].filter(Boolean);
+      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.safeCard(), A.budgetNotice()].filter(Boolean);
       const side = [];
 
       if (reviewCount) {
