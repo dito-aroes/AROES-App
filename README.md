@@ -187,7 +187,8 @@ kredit/paylater bernama SPayLater. Pembelian mengurangi limitnya, pembayaran tag
 Notifikasi tanpa nominal dicatat Perlu Dicek untuk kamu isi.
 
 Di GoPay, DANA, OVO, dan ShopeePay: "terima" (atau dapat transferan/kiriman) menambah saldo, sedangkan
-"transfer" atau "transferan" ke orang lain mengurangi saldo.
+"transfer" atau "transferan" ke orang lain mengurangi saldo. "Budi transfer Rp..." (orang lain pengirimnya),
+"transferan dari ...", "dana masuk", dan top up menambah saldo; "pembayaran", "dana keluar", dan "dipotong" mengurangi.
 
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 

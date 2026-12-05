@@ -135,7 +135,7 @@ function amountRole_(prefix) {
   if (bal) {
     const before = prefix.slice(0, bal.index);
     const after = prefix.slice(bal.index);
-    const moving = /\b(bertambah|berkurang|masuk|terpotong|ditambahkan|dikirim|terkirim)\b[^.\n]{0,20}$/.test(after) ||
+    const moving = /\b(bertambah|berkurang|masuk|keluar|terpotong|dipotong|ditambahkan|dikirim|terkirim)\b[^.\n]{0,20}$/.test(after) ||
       /(top\s?up|isi(\s+ulang)?|pengisian|tambah|dari|pakai|menggunakan|dengan|via|ke|kirim|terima|menerima)\s+$/.test(before);
     if (!moving) return 'balance';
   }
@@ -249,22 +249,41 @@ function detectDirection_(text, lower) {
   return null;
 }
 
+/* "Budi transfer Rp50.000": pengirimnya orang lain, jadi uang masuk. */
+const PARSER_NOT_A_SENDER = /,|\b(kamu|km|anda|lo|lu|berhasil|sukses|selesai|pembayaran|bayar|biaya|transaksi|proses|pengiriman|permintaan|kirim|transfer|top|yeay|yay|hore|sip|oke|ok|mantap|asik|asyik|hai|halo|wah|yes|done|kini|mau|bisa|gagal|saldo|dana|uang|nominal|total|jumlah|info|notifikasi|status|bukti|riwayat|jadwal|auto|instan|instant|dengan|via|untuk|dari|ke)\b/;
+function senderTransfer_(flat) {
+  const re = /(?:^|[.!?|]\s*)([^.!?|]*?)\b(?:transfer|ngirim|kirim|mengirim)\s+(?:uang\s+)?(?:rp|idr)/g;
+  let m;
+  while ((m = re.exec(flat)) !== null) {
+    const who = m[1].replace(/\b(udah|sudah|telah|baru|barusan|aja|saja)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/[a-z]{2}/.test(who) && who.split(' ').length <= 4 && !PARSER_NOT_A_SENDER.test(who)) return true;
+  }
+  return false;
+}
+
 /* Dompet digital: "terima" menambah saldo, "transfer/transferan" menguranginya.
    null bila notifikasinya bukan soal kirim atau terima uang. */
 function walletTransfer_(flat) {
   if (/top\s?up|isi(\s+ulang)?\s+saldo|pengisian/.test(flat)) return null;
   const incoming = { type: 'pemasukan', strong: true, category: 'transfer_masuk' };
   const outgoing = { type: 'pengeluaran', strong: true, category: 'transfer_keluar' };
+  if (/\b(dana|uang)\s+masuk\b/.test(flat)) return incoming;
+  if (/\b(dana|uang)\s+keluar\b/.test(flat)) return outgoing;
+  /* "Transferan dari Budi", juga yang berlanjut "masuk ke GoPay": uang masuk. */
+  if (/\btransferan\s+dari\s+(?!(saldo|gopay|dana|ovo|shopeepay)\b)|\btransfer\s+dari\s+(?!(saldo|gopay|dana|ovo|shopeepay)\b)[^.]{0,30}\bke\s+(saldo|gopay|dana|ovo|shopeepay)\b/.test(flat)) return incoming;
   /* "Transferanmu sudah diterima Budi": uangmu yang keluar. */
   if (/\btransfer(an)?\s?(mu\b|(kamu|anda)\b[^.]{0,60}\bditerima\b(?!\s+dari))/.test(flat)) return outgoing;
   if (/\b(transfer(an)?|kirim|ngirim|mengirim|dikirim)\b[^.]{0,30}\bke\s+(kamu|km)\b|\b(ngirimin|mengirimi|kirimin|dikirimi)\s+(kamu|km)\b/.test(flat)) return incoming;
+  if (senderTransfer_(flat) && !/\bke\s+(?!kamu\b|km\b)/.test(flat)) return incoming;
   const mine = /\b(kamu|km|anda)\s+(\S+\s+){0,2}(terima|menerima|nerima|dapat|dapet)\b/.test(flat);
   if (!mine && /\b(transfer(an)?|kirim)\b[^.]{0,40}\bke\s+(?!kamu\b|km\b)/.test(flat)) {
     return /\btransfer(an)?\b/.test(flat) ? outgoing : null;
   }
   if (/\b(terima|menerima|nerima)\b(?!\s*kasih)|\bditerima\s+dari\b|\b(dapat|dapet)\s+(transfer(an)?|kiriman|uang)\b|\btransfer(an)?\s+masuk\b/.test(flat) ||
     (/\btransfer(an)?\b[^.]{0,40}\bdari\b/.test(flat) && !/\bke\b/.test(flat))) return incoming;
-  return /\btransfer(an)?\b/.test(flat) ? outgoing : null;
+  if (/\btransfer(an)?\b/.test(flat)) return outgoing;
+  /* "Saldo dipotong": keluar, tanpa memaksakan kategori transfer. */
+  return /\bdipotong\b/.test(flat) ? { type: 'pengeluaran', strong: true } : null;
 }
 
 /** Merapikan calon nama merchant atau orang. */

@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.24.2 (6 Des 2026), website dan Apps Script 1.24.2
+- Dompet digital: "Budi transfer Rp..." dan "transferan dari ..." dicatat sebagai uang masuk,
+  "transfer/transferan ke ..." sebagai uang keluar; "dana masuk" menambah; "dana keluar"
+  dan "dipotong" mengurangi saldo. Top up dan pembayaran tetap menambah dan mengurangi seperti sebelumnya.
+- File berubah dibanding 1.24.1: web app.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script: Code.gs, Parser.gs.
+
 ## 1.24.1 (6 Des 2026), website dan Apps Script 1.24.1
 - Dompet digital: "terima", "dapat transferan/kiriman", dan "transfer ke kamu" dicatat sebagai uang masuk;
   "transfer/transferan" lainnya sebagai uang keluar.
