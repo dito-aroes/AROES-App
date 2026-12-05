@@ -7,9 +7,9 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.2.0';
+  A.VERSION = '1.3.0';
   /* Server Apps Script di bawah versi ini belum menyimpan waktu cek saldo kartu. */
-  A.SERVER_NEEDS = '1.2.0';
+  A.SERVER_NEEDS = '1.3.0';
   const versionNumber = (v) => String(v || '').split('.').reduce((n, part) => n * 1000 + (Number(part) || 0), 0);
   A.serverTooOld = (v) => !!v && versionNumber(v) < versionNumber(A.SERVER_NEEDS);
   A.lang = 'id';

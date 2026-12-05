@@ -106,9 +106,8 @@
     const toRow = accountRow();
     const dateRow = el('div', { class: 'date-row' });
     /* Tiap kelompok isian punya kotaknya sendiri supaya tidak menumpuk. */
-    const block = (name, title, ...content) => el('div', { class: 'tx-block tx-block-' + name, role: 'group', 'aria-label': title },
-      /* Kotak sumber dana sudah berjudul lewat label barisnya sendiri. */
-      name === 'source' ? null : el('span', { class: 'tx-block-title', 'aria-hidden': 'true' }, title), content);
+    /* Judul kotak hanya untuk pembaca layar: semuanya harus muat satu layar. */
+    const block = (name, title, ...content) => el('div', { class: 'tx-block tx-block-' + name, role: 'group', 'aria-label': title }, content);
     const noteInput = el('input', { type: 'text', class: 'note-input', maxlength: '500', placeholder: t('tx.note'), 'aria-label': t('tx.note'), value: state.note, enterkeyhint: 'done' });
     noteInput.addEventListener('input', () => { state.note = noteInput.value; });
     noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') noteInput.blur(); });
@@ -239,8 +238,18 @@
 
     /* Pengeluaran bisa dikaitkan ke satu pengingat; bawaannya tidak terkait. */
     const reminderSelect = el('select', { class: 'tx-reminder' });
-    const reminderRow = A.ui.field(t('tx.reminder'), reminderSelect, t('tx.reminderHint'), true);
-    reminderRow.classList.add('reminder-link');
+    const remName = el('strong', null);
+    const remSub = el('small', null);
+    const reminderRow = el('label', { class: 'chip rem-chip reminder-link' }, A.icon('bell'), el('span', { class: 'rem-text' }, remName, remSub), reminderSelect);
+    const reminderHint = el('p', { class: 'field-hint rem-hint' }, t('tx.reminderHint'));
+    reminderSelect.setAttribute('aria-label', t('tx.reminder'));
+    function paintReminder() {
+      const linked = S.data.reminders.find((r) => r.id === state.reminderId);
+      A.setText(remName, linked ? linked.title : state.reminderId ? t('tx.reminderGone') : t('tx.reminderShort'));
+      A.setText(remSub, state.reminderId ? t('tx.reminderLinked') : t('common.optional'));
+      reminderRow.classList.toggle('on', !!state.reminderId);
+      reminderHint.hidden = reminderRow.hidden || !state.reminderId;
+    }
     function showReminders() {
       const active = window.ArusReminder.active(S.data.reminders).slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate));
       if (state.reminderId && !active.some((r) => r.id === state.reminderId)) {
@@ -251,9 +260,11 @@
       reminderSelect.replaceChildren(el('option', { value: '' }, t('tx.reminderNone')),
         ...active.map((r) => el('option', { value: r.id }, r.title + (r.dueDate ? ', ' + A.fmtDate(r.dueDate, { day: 'numeric', month: 'short' }) : ''))));
       reminderSelect.value = state.reminderId;
+      paintReminder();
     }
     reminderSelect.addEventListener('change', () => {
       state.reminderId = reminderSelect.value;
+      paintReminder();
       const linked = S.data.reminders.find((r) => r.id === state.reminderId);
       /* Kategori yang masih kosong mengikuti pengingatnya. */
       if (linked && !state.category && orderedCategories('pengeluaran', S.data.settings).some((c) => c.id === linked.category)) {
@@ -287,7 +298,8 @@
       dateRow.replaceChildren(
         el('button', { type: 'button', class: 'chip' + (state.date === today ? ' on' : ''), onclick: () => { state.date = today; showDates(); } }, t('common.today')),
         el('button', { type: 'button', class: 'chip' + (state.date === yesterday ? ' on' : ''), onclick: () => { state.date = yesterday; showDates(); } }, t('common.yesterday')),
-        el('label', { class: 'chip date-chip' + (other ? ' on' : '') }, A.icon('calendar'), el('span', null, other ? A.fmtDate(state.date, { day: 'numeric', month: 'short' }) : t('tx.date')), picker));
+        el('label', { class: 'chip date-chip' + (other ? ' on' : ' icon-only') }, A.icon('calendar'), other ? el('span', null, A.fmtDate(state.date, { day: 'numeric', month: 'short' })) : null, picker),
+        reminderRow);
     }
 
     async function save() {
@@ -415,11 +427,11 @@
 
     categoryBlock = block('category', t('tx.category'), categoryGrid, remember);
     const body = [
-      source, typeSwitch,
+      source,
       block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips)),
       block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),
       categoryBlock,
-      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderRow),
+      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderHint),
       editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('tx.delete')) : null
     ];
     const saveLabel = editing ? (tx.review ? t('tx.checked') : t('common.saveChanges')) : t('common.save');
@@ -438,13 +450,13 @@
     };
 
     const photoButton = !editing && !fromPhoto ? el('button', {
-      type: 'button', class: 'btn btn-small btn-secondary head-extra', onclick: () => { sheet.close(); A.openScan({}); }
-    }, A.icon('camera'), t('scan.fromPhoto')) : null;
+      type: 'button', class: 'head-photo', 'aria-label': t('scan.fromPhoto'), onclick: () => { sheet.close(); A.openScan({}); }
+    }, A.icon('camera'), el('small', { 'aria-hidden': 'true' }, t('tx.photoShort'))) : null;
 
     sheet = A.ui.sheet({
       title: t(editing ? 'tx.edit' : 'tx.add'),
       className: 'sheet-tx',
-      headExtra: photoButton,
+      headExtra: el('div', { class: 'tx-head' }, typeSwitch, photoButton),
       body: body,
       footer: footer,
       onClose: () => { document.removeEventListener('keydown', onKey); proof.dispose(); }

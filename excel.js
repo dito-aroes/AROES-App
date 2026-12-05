@@ -250,6 +250,15 @@
       })
     };
 
+    /* Riwayat harian aset, seperti yang terakhir dimuat dari spreadsheet. */
+    const assetHistorySheet = {
+      name: t('xl.sheetAssetHistory'), filter: true,
+      columns: [col(t('xl.date'), 13, 'date'), col(t('xl.kind'), 16), col(t('asset.symbol'), 16), col(t('asset.name'), 28), col(t('xl.qty'), 18), col(t('xl.currency'), 11),
+        col(t('xl.price'), 20), col(t('xl.priceSource'), 18), col(t('xl.value'), 20), col(t('xl.paid'), 20)],
+      rows: [].concat(...(A.assetHistory ? A.assetHistory.days() : []).map((d) => d.items.map((x) => [d.date, t('asset.kind.' + x[1]), x[2], x[3], A.assets.fmtNumber(x[4]), x[6],
+        A.assets.fmtPrice(x[5], x[6]), t('xl.source.' + x[8]), money(A.cents(x[4] * x[5]), x[6]), x[7] === null || x[7] === undefined ? '' : money(x[7], x[6])])))
+    };
+
     const first = txs.length ? txs[0].date : '';
     const last = txs.length ? txs[txs.length - 1].date : '';
     const perTotal = (label, key) => [label].concat(totals.map((x) => money(x.sum[key], x.code)));
@@ -305,7 +314,7 @@
       columns: [col(t('xl.title'), 30), col(t('xl.doneDate'), 15, 'date'), col(t('xl.due'), 13, 'date'), col(t('xl.cost'), 18), col(t('xl.fee'), 14), col(t('xl.note'), 32)],
       rows: data.reminderLog.slice().sort((a, b) => a.doneDate.localeCompare(b.doneDate)).map((r) => [r.title, r.doneDate, r.dueDate, money(r.cost || 0, A.currencyOf(r)), money(r.fee || 0, A.currencyOf(r)), r.note || ''])
     };
-    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog, assetSheet]);
+    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog, assetSheet, assetHistorySheet]);
   };
 
   /* Di iPhone membuka lembar Bagikan (Simpan ke File, Mail, Excel). */

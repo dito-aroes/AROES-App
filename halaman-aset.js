@@ -102,7 +102,7 @@
     return Array.from(seen.values());
   };
   const onHome = () => location.hash === '' || location.hash === '#' || location.hash.indexOf('#beranda') === 0;
-  const showing = () => (location.hash === '#dana' && A.prefs.fundTab === 'aset') || (onHome() && !!M.items().length);
+  const showing = () => (location.hash === '#dana' && A.prefs.fundTab === 'aset') || (location.hash === '#grafik' && A.prefs.chartTab === 'aset') || (onHome() && !!M.items().length);
 
   function redraw() {
     if (!showing()) return;
@@ -155,6 +155,7 @@
     cache = { quotes: {}, at: '' };
     Object.assign(state, { loading: false, error: '', tried: 0, wanted: '' });
     A.save(CACHE, null);
+    if (A.assetHistory) A.assetHistory.forget();
   };
 
   /* ---------- Isian ---------- */
@@ -519,6 +520,11 @@
       el('button', { type: 'button', class: 'btn btn-small btn-secondary price-refresh', disabled: state.loading, onclick: () => M.fetch(true) }, A.icon('sync'), t('asset.refresh')),
       state.error ? el('p', { class: 'notice warn price-error' }, state.error) : null);
   }
+
+  /* Dipakai juga oleh grafik aset. */
+  M.refreshIfStale = refreshIfStale;
+  M.iconOf = icon;
+  M.priceBar = priceBar;
 
   M.parts = function () {
     const t = A.t;
