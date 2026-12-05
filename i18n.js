@@ -635,6 +635,8 @@
     'tx.deleted': ['Transaksi dihapus.', 'Transaction deleted.'],
     'tx.remember': ['Ingat kategori ini untuk {merchant}', 'Remember this category for {merchant}'],
     'tx.checked': ['Sudah Benar', 'Looks Right'],
+    'tx.maybeDouble': ['Mungkin dobel: ada catatan {source} bernominal sama pukul {time}. Hapus salah satu, atau ketuk Sudah Benar.', 'Possible duplicate: a {source} record with the same amount at {time}. Delete one, or confirm.'],
+    'tx.manualEntry': ['manual', 'manual'],
     'tx.fromNotif': ['Tercatat otomatis dari {source}', 'Recorded automatically from {source}'],
     'tx.needsReview': ['Perlu Dicek', 'Review'],
     'tx.noAmount': ['Isi nominal', 'Add amount'],

@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.25.0 (6 Des 2026), website dan Apps Script 1.25.0
+- Baru: catatan manual dan otomatis dengan sumber dan nominal sama dalam 30 menit: yang masuk belakangan
+  ditandai Perlu Dicek, dengan keterangan kemungkinan dobel.
+- Baru: pembayaran kartu kredit/paylater BCA dicatat sebagai pindah dana dari myBCA ke kartu BCA.
+- Notifikasi cicilan BCA ("Installment spending") diabaikan.
+- File berubah dibanding 1.24.2: web app.js, sw.js, util.js, i18n.js, form-transaksi.js, panduan.js, PDF panduan.
+  README. Apps Script: Code.gs, Parser.gs.
+
 ## 1.24.2 (6 Des 2026), website dan Apps Script 1.24.2
 - Dompet digital: "Budi transfer Rp..." dan "transferan dari ..." dicatat sebagai uang masuk,
   "transfer/transferan ke ..." sebagai uang keluar; "dana masuk" menambah; "dana keluar"

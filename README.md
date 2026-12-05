@@ -190,6 +190,10 @@ Di GoPay, DANA, OVO, dan ShopeePay: "terima" (atau dapat transferan/kiriman) men
 "transfer" atau "transferan" ke orang lain mengurangi saldo. "Budi transfer Rp..." (orang lain pengirimnya),
 "transferan dari ...", "dana masuk", dan top up menambah saldo; "pembayaran", "dana keluar", dan "dipotong" mengurangi.
 
+myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber kartu yang namanya memuat BCA;
+"Installment spending" (cicilan) diabaikan. Catatan manual dan otomatis dengan sumber dan nominal sama dalam
+30 menit ditandai Perlu Dicek.
+
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 
 1. Buat makro dengan pemicu

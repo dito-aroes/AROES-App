@@ -7,6 +7,17 @@
  * ===================================================================== */
 (function () {
   'use strict';
+  /* Sama dengan findDouble_ di server: catatan manual dan notifikasi yang berdekatan. */
+  const entryKind = (s) => (['manual', 'foto', 'pengingat'].includes(s) ? 'manual' : s === 'mutasi' || s === 'autodebit' ? '' : 'auto');
+  window.Arus.doubleOf = (tx, list) => {
+    const kind = entryKind(tx.source);
+    const at = Date.parse(tx.createdAt);
+    const same = (a, b) => !!a && a === b;
+    if (!kind || !tx.amount || !at) return null;
+    return list.find((x) => x.id !== tx.id && entryKind(x.source) && entryKind(x.source) !== kind && Math.abs(x.amount - tx.amount) < 0.001 &&
+      (x.currency || 'IDR') === (tx.currency || 'IDR') && (x.type === 'pemasukan') === (tx.type === 'pemasukan') && Math.abs(Date.parse(x.createdAt) - at) <= 30 * 60000 &&
+      (same(x.account, tx.account) || (x.type === 'pindah' || tx.type === 'pindah') && same(x.toAccount, tx.toAccount))) || null;
+  };
   const A = window.Arus;
   const el = A.el;
   const FEE_PRESETS = [1000, 2500, 6500];
@@ -479,6 +490,8 @@
         el('p', null, el('strong', null, t('tx.fromNotif', { source: tx.source })), tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null),
         tx.raw ? el('p', { class: 'raw' }, A.maskText(tx.raw)) : null);
     }
+    const twin = editing && tx.review ? A.doubleOf(tx, S.data.transactions) : null;
+    const twinNote = twin ? el('p', { class: 'notice info' }, t('tx.maybeDouble', { source: twin.source === 'manual' || twin.source === 'foto' || twin.source === 'pengingat' ? t('tx.manualEntry') : twin.source, time: A.fmtTime(A.txTime(twin) || twin.time || '') })) : null;
     let remember = null;
     if (editing && tx.merchant) {
       const box = el('input', { type: 'checkbox', id: 'remember' });
@@ -517,6 +530,7 @@
 
     categoryBlock = block('category', t('tx.category'), categoryGrid, remember);
     const body = [
+      twinNote,
       source,
       block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips), fxBox),
       block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),

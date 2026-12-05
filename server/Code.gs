@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.24.2';
+const ARUS_VERSION = '1.25.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1007,9 +1007,31 @@ function convert_(amount, from, to, settings) {
   return to === 'IDR' || to === 'JPY' || to === 'KRW' || to === 'VND' ? Math.round(value) : cents_(value);
 }
 
+/* Catatan manual dan catatan notifikasi yang berdekatan, sumber dan nominalnya sama:
+   mungkin transaksi yang sama, jadi yang masuk belakangan minta ditinjau. */
+const DOUBLE_MINUTES = 30;
+const MANUAL_SOURCES = ['manual', 'foto', 'pengingat'];
+function entryKind_(source) {
+  if (MANUAL_SOURCES.indexOf(source) >= 0) return 'manual';
+  return source === 'mutasi' || source === 'autodebit' ? '' : 'auto';
+}
+function findDouble_(tx) {
+  const kind = entryKind_(tx.source);
+  const at = Date.parse(tx.createdAt);
+  if (!kind || !tx.amount || !at) return null;
+  const same = function (a, b) { return !!a && a === b; };
+  return readAll_(SHEETS.tx).slice(-80).filter(function (t) {
+    const other = entryKind_(t.source);
+    return !!other && other !== kind && Math.abs(t.amount - tx.amount) < 0.001 && (t.currency || 'IDR') === (tx.currency || 'IDR') &&
+      (t.type === 'pemasukan') === (tx.type === 'pemasukan') && Math.abs(Date.parse(t.createdAt) - at) <= DOUBLE_MINUTES * 60000 &&
+      (same(t.account, tx.account) || (t.type === 'pindah' || tx.type === 'pindah') && same(t.toAccount, tx.toAccount));
+  })[0] || null;
+}
+
 function txAdd_(t) {
   const tx = validateTx_(t);
   if (findRowById_(SHEETS.tx, tx.id)) return null;
+  if (findDouble_(tx)) tx.review = true;
   appendObj_(SHEETS.tx, tx);
   return tx;
 }
@@ -1154,7 +1176,7 @@ function handleNotif_(body, created) {
     currency: 'IDR'
   };
   const added = txAdd_(tx);
-  if (added) created.push(added);
+  if (added) { created.push(added); parsed.review = added.review; }
 
   /* Notifikasi dari sumber yang tidak dipakai: aktifkan lagi supaya terhitung. */
   const own = accountOfSource(parsed.source, settings);
@@ -1163,7 +1185,7 @@ function handleNotif_(body, created) {
   }
 
   logNotif_(parsed.source, 'tercatat', mismatch ? 'mata_uang' : parsed.review ? 'perlu_dicek' : '', parsed.amount, masked, tx.id);
-  return { ok: true, status: 'ok', id: tx.id, type: tx.type, category: tx.category, review: tx.review };
+  return { ok: true, status: 'ok', id: tx.id, type: tx.type, category: tx.category, review: added ? added.review : tx.review };
 }
 
 function applyRule_(parsed, settings) {

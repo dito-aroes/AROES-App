@@ -46,6 +46,15 @@ function accountOfSource(source, settings) {
   return source === 'Tokopedia Card' ? tokopediaCard_(settings) : '';
 }
 
+/* Kartu kredit atau paylater BCA: yang namanya menyebut BCA. */
+function bcaCard_(settings) {
+  return ((settings && settings.accounts) || []).filter(function (a) {
+    return a.kind === 'kartu' && a.active !== false && /bca/i.test(a.name || '');
+  }).map(function (a) { return a.id; });
+}
+/* "You spent IDR ... at Credit Card/Paylater BCA Payment": membayar tagihan, bukan belanja baru. */
+const PARSER_BCA_CARD_PAYMENT_RE = /(credit\s?card(\s*\/\s*pay\s?later)?\s+bca\s+payment|pembayaran\s+(tagihan\s+)?kartu\s+kredit(\s*\/\s*pay\s?later)?\s+bca)/;
+
 /* Sumber dana SPayLater: kartu kredit atau paylater yang namanya menyebut SPayLater. */
 function payLaterAccount_(settings) {
   const found = ((settings && settings.accounts) || []).filter(function (a) {
@@ -379,7 +388,16 @@ function parseNotification(input) {
      sudah dilaporkan aplikasi pembayarnya. */
   if (source === 'Tokopedia Card' && !/(tokopedia\s+card|kartu\s+kredit)/.test(lower)) return ignored('info');
 
+  /* Cicilan kartu kredit BCA tidak memotong saldo dan tidak mengubah limit. */
+  if (source === 'myBCA' && /\binstall?e?ment\s+(spending|pending)\b/.test(lower)) return ignored('info');
   const amounts = findAmounts(text);
+  if (source === 'myBCA' && amounts.length && PARSER_BCA_CARD_PAYMENT_RE.test(lower)) {
+    const cards = bcaCard_(settings);
+    return {
+      status: 'ok', reason: '', source: source, type: 'pindah', amount: amounts[0].value, fee: 0, category: 'antar_rekening',
+      merchant: '', note: 'Bayar kartu kredit/paylater BCA', account: 'mybca', toAccount: cards[0] || '', review: cards.length !== 1
+    };
+  }
   /* Pembayaran tagihan Tokopedia Card sering tanpa nominal: dicatat sebagai pindah
      dana ke kartu, nominalnya diisi sendiri di aplikasi. */
   if (source === 'Tokopedia Card' && /pembayaran\s+tagihan\s+kartu\s+kredit/.test(lower) && /berhasil/.test(lower)) {
