@@ -271,6 +271,7 @@
     const kindBox = account.builtIn ? null : el('div', { class: 'field' },
       el('span', { class: 'label' }, t('acc.kind')),
       kindPicker(account.kind, (kind) => {
+        if (serverRefuses(kind)) return;
         sheet.close();
         save({ account: { id: id, kind: kind } }, t('acc.kindSaved', { name: account.name }));
         A.openAccountSheet(id);
@@ -449,11 +450,19 @@
   }
 
   /* Pilihan jenis dengan ikonnya. picker.set(jenis) menandai tanpa memanggil onPick. */
-  function kindPicker(value, onPick) {
+  /* Jenis deposito baru dikenal server 1.8.2. */
+  function serverRefuses(kind) {
+    if (kind !== 'deposito' || !A.serverTooOld(A.store.data.version, A.SERVER_DEPOSIT)) return false;
+    A.ui.toast(A.t('acc.depositOldServer'), 'error', 6000);
+    return true;
+  }
+
+  function kindPicker(value, onPick, kinds) {
     const t = A.t;
     let current = value;
     const hint = el('p', { class: 'field-hint', 'aria-live': 'polite' });
-    const buttons = A.ACCOUNT_KINDS.map((kind) => el('button', {
+    const shown = kinds || A.ACCOUNT_KINDS;
+    const buttons = shown.map((kind) => el('button', {
       type: 'button', role: 'radio', class: 'cat', dataset: { kind: kind },
       onclick: () => { if (kind === current) return onPick(kind, true); set(kind); onPick(kind); }
     }, el('span', { class: 'cat-icon' }, A.icon(A.kindIcon(kind))), el('span', { class: 'cat-name' }, t('kind.' + kind))));
@@ -464,9 +473,9 @@
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       });
-      hint.textContent = kind ? t('kind.' + kind + '.hint') : t('acc.kindHint');
+      hint.textContent = !kind ? t('acc.kindHint') : shown.includes(kind) ? t('kind.' + kind + '.hint') : t('acc.guessEmoney');
     }
-    const grid = el('div', { class: 'kind-grid', role: 'radiogroup', 'aria-label': t('acc.kind') }, buttons);
+    const grid = el('div', { class: 'kind-grid' + (shown.length % 4 ? ' three' : ''), role: 'radiogroup', 'aria-label': t('acc.kind') }, buttons);
     const node = el('div', { class: 'kind-pick' }, grid, hint);
     node.set = set;
     node.chosen = () => current;
@@ -477,7 +486,8 @@
   function addForm() {
     const t = A.t;
     const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add'), value: draft.name });
-    const kinds = kindPicker(draft.kind, (kind) => { draft.kind = kind; draft.picked = true; });
+    /* Kartu e-money punya tombol sendiri di atas, jadi tidak diulang di sini. */
+    const kinds = kindPicker(draft.kind, (kind) => { draft.kind = kind; draft.picked = true; }, A.ACCOUNT_KINDS.filter((k) => k !== 'emoney'));
     input.addEventListener('input', () => {
       draft.name = input.value;
       /* Selama belum dipilih sendiri, jenisnya mengikuti nama. */
@@ -493,6 +503,7 @@
       if (nameTaken(value)) { A.ui.toast(t('acc.errDup'), 'error'); return A.ui.shake(input); }
       const kind = kinds.chosen();
       if (!kind) { A.ui.toast(t('acc.errKind'), 'error'); return A.ui.shake(kinds); }
+      if (serverRefuses(kind)) return A.ui.shake(kinds);
       const id = 'a_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
       Object.assign(draft, { name: '', currency: '', kind: '', picked: false });
       input.blur();

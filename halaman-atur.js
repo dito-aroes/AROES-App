@@ -497,6 +497,46 @@
         button(t('lock.turnOff'), L.turnOff, 'btn-link-danger')));
   }
 
+  /* ---------- Panduan ---------- */
+  const PDF = { id: 'panduan-aroes-id.pdf', en: 'aroes-guide-en.pdf' };
+
+  function openGuide() {
+    const t = A.t;
+    const i = A.lang === 'en' ? 1 : 0;
+    const say = (pair) => pair[i];
+    const device = A.device.type === 'ipad' ? 'iphone' : A.device.type;
+    const about = A.ABOUT;
+    A.ui.sheet({
+      title: t('guide.features'), className: 'sheet-form sheet-guide',
+      body: [
+        el('section', { class: 'guide-about' },
+          el('h3', null, say(about.title)),
+          el('p', { class: 'guide-tag' }, about.tagline),
+          about.text.map((p) => el('p', null, say(p))),
+          el('h4', null, say(about.usesTitle)),
+          el('ul', null, about.uses.map((u) => el('li', null, el('strong', null, say(u[0]) + ': '), say(u[1]))))),
+        A.GUIDE.map((section) => el('details', { class: 'guide-section', dataset: { guide: section.id } },
+          el('summary', null, say(section.title)),
+          section.items.map((x) => el('div', { class: 'guide-item' },
+            el('h4', null, say(x.name)),
+            el('p', null, say(x.text)),
+            x[device] ? el('p', { class: 'guide-device' }, say(x[device])) : null))))
+      ]
+    });
+  }
+
+  function guideGroup() {
+    const t = A.t;
+    const link = (lang, className, label) => el('a', Object.assign({ class: className, dataset: { lang: lang } },
+      A.device.outside(new URL(PDF[lang], window.location.href).href)), label);
+    const other = A.lang === 'en' ? 'id' : 'en';
+    return group(t('guide.group'), el('div', { class: 'row-block stack' },
+      el('p', { class: 'row-hint' }, t('guide.hint')),
+      button(t('guide.features'), openGuide, 'btn-secondary btn-block guide-open', 'search'),
+      link(A.lang === 'en' ? 'en' : 'id', 'btn btn-secondary btn-block guide-pdf', [A.icon('file'), t('guide.pdf')]),
+      link(other, 'text-btn guide-pdf-other', t('guide.pdfOther'))));
+  }
+
   A.pages.atur = {
     render: function (root) {
       const t = A.t;
@@ -555,6 +595,7 @@
         group(t('wipe.group'), el('div', { class: 'row-block stack' },
           el('p', { class: 'row-hint' }, t('wipe.groupHint')),
           button(t('wipe.open'), openWipe, 'btn-danger btn-block wipe-open', 'trash'))),
+        guideGroup(),
         group(t('contact.title'), el('div', { class: 'row-block stack' },
           el('p', { class: 'row-hint' }, t('contact.groupHint')),
           button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),

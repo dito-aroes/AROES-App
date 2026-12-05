@@ -1,5 +1,20 @@
 # Changelog AROES
 
+## 1.8.2 (5 Des 2026), website dan Apps Script
+- iPhone/iPad (AROES di Layar Utama): tautan halaman web Tokopedia dan Shopee terbuka di Safari,
+  tidak lagi sebagai lembar di dalam AROES.
+- Di luar negeri: perkiraan gabungan multi mata uang (saldo di Beranda dan Dana, juga pengeluaran
+  mata uang lain di Beranda) disertai "setara dengan" mata uang setempat.
+- Beranda: card kurs lokasi diringkas (negara di kiri, kurs di kanan), di bawah nama dan di atas tab.
+- Dana, Tambah sumber dana: kotak e-money (dobel dengan tombol di atasnya) diganti jenis Deposito.
+- Pengaturan punya "Panduan": Tentang AROES, penjelasan fitur, dan panduan PDF (Indonesia dan
+  Inggris).
+- File berubah dibanding 1.8.1: server Code.gs; web halaman-atur.js, halaman-beranda.js,
+  halaman-dana.js, i18n.js, index.html, kartu.js, kategori.js, lokasi.js, panduan.js (baru),
+  panduan-aroes-id.pdf (baru), aroes-guide-en.pdf (baru), perangkat.js, styles.css, sw.js, util.js.
+- Memperbarui: website dulu, lalu tempel Code.gs dan deploy **New version** (setup tidak perlu). Tanpa
+  itu semua tetap jalan, hanya jenis Deposito yang belum bisa dipakai.
+
 ## 1.8.1 (5 Des 2026), website dan Apps Script
 - Setiap perangkat baru harus memasukkan kode 6 digit dari email pemilik server, baik lewat kode
   sambung maupun isian manual. Pemilik mendapat email saat ada perangkat baru tersambung.

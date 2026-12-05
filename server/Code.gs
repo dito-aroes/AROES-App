@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.8.1';
+const ARUS_VERSION = '1.8.2';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -91,7 +91,7 @@ const SHEETS = {
 /* "talangan" menampung bagian teman saat kamu membayari split bill. */
 const ACCOUNT_BUILTIN = ['mybca', 'livin', 'brimo', 'jenius', 'gopay', 'ovo', 'dana', 'shopeepay', 'tunai', 'talangan'];
 /* Jenis sumber dana buatan sendiri. Harus sama dengan daftar di kategori.js. */
-const ACCOUNT_KINDS = ['bank', 'ewallet', 'emoney', 'kartu', 'tunai', 'tabungan', 'investasi', 'lainnya'];
+const ACCOUNT_KINDS = ['bank', 'ewallet', 'deposito', 'kartu', 'tunai', 'tabungan', 'investasi', 'emoney', 'lainnya'];
 
 const DEFAULT_SETTINGS = {
   lang: 'id',

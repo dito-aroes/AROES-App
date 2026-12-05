@@ -112,10 +112,11 @@
   A.otherBalances = function (balances, main) {
     const others = balances.filter((b) => b.currency !== main);
     if (!others.length) return null;
+    const list = balances.map((b) => ({ currency: b.currency, amount: b.balance }));
     return el('div', { class: 'hero-others' },
       el('ul', { 'aria-label': A.t('cur.others') }, others.map((b) => el('li', { class: b.balance < 0 && !A.privacy.hidden ? 'negative' : null }, A.money(b.balance, b.currency)))),
-      others.some((b) => b.balance) ? el('p', { class: 'estimate-line' },
-        A.estimateLine(balances.map((b) => ({ currency: b.currency, amount: b.balance })), main)) : null);
+      others.some((b) => b.balance) ? el('p', { class: 'estimate-line' }, A.estimateLine(list, main)) : null,
+      others.some((b) => b.balance) ? A.geo.combinedLine(list) : null);
   };
 
   /* Pemasukan dan pengeluaran mata uang selain mata uang utama. */
@@ -132,7 +133,8 @@
       el('ul', null, rows.map((x) => el('li', { dataset: { currency: x.code } },
         el('span', { class: 'flow-in' }, el('span', { class: 'key income' }), el('span', { class: 'sr-only' }, t('home.income')), A.money(x.income, x.code)),
         el('span', { class: 'flow-out' }, el('span', { class: 'key expense' }), el('span', { class: 'sr-only' }, t('home.expense')), A.money(x.expense, x.code))))),
-      el('p', { class: 'estimate-line' }, A.estimateLine(combined('expense'), main, 'cur.combinedOut')));
+      el('p', { class: 'estimate-line' }, A.estimateLine(combined('expense'), main, 'cur.combinedOut')),
+      A.geo.combinedLine(combined('expense')));
   }
 
   let sourceScroll = 0;
@@ -301,7 +303,8 @@
       const own = A.insights.inCurrency(data.transactions, main);
       const info = A.insights.insights(own, state.period, today, state.custom);
       const reviewCount = data.transactions.filter((x) => x.review).length;
-      const top = [A.profile.greeting()];
+      /* Di luar negeri: card kecil negara dan kurs, di bawah nama dan di atas tab. */
+      const top = [A.profile.greeting(), A.geo.rateCard()].filter(Boolean);
       /* Tampilan aset: periode dan ringkasan uang tidak berlaku, jadi kartu di
          bawahnya diganti dengan daftar aset dan pantauan harga. */
       if (A.prefs.homeCard === 'aset') {
@@ -310,13 +313,12 @@
            layar lebar pengingat tetap di bawah kartu, di kolom kiri. */
         const card = A.assets.homeHero(cardTabs('aset'));
         const reminders = reminderSection();
-        const rate = A.geo.rateCard();
         const wide = A.isWide();
-        root.replaceChildren(...top.concat(A.columns((wide ? [card, rate, reminders] : [card, rate, assetSide, reminders]).filter(Boolean), wide ? assetSide : [])));
+        root.replaceChildren(...top.concat(A.columns((wide ? [card, reminders] : [card, assetSide, reminders]).filter(Boolean), wide ? assetSide : [])));
         restoreSourceScroll(root);
         return;
       }
-      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.geo.rateCard()].filter(Boolean);
+      const parts = [A.periodBar(() => A.refresh()), hero(data, info)].filter(Boolean);
       const side = [];
 
       if (reviewCount) {

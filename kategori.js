@@ -135,8 +135,8 @@
 
   /* Jenis sumber dana buatan sendiri: [jenis, ikon]. Harus sama dengan di server. */
   const KINDS = [
-    ['bank', 'bank'], ['ewallet', 'ewallet'], ['emoney', 'emoney'], ['kartu', 'card'],
-    ['tunai', 'cash'], ['tabungan', 'piggy'], ['investasi', 'growth'], ['lainnya', 'coins']
+    ['bank', 'bank'], ['ewallet', 'ewallet'], ['deposito', 'lock'], ['kartu', 'card'],
+    ['tunai', 'cash'], ['tabungan', 'piggy'], ['investasi', 'growth'], ['emoney', 'emoney'], ['lainnya', 'coins']
   ];
   const BUILT_IN_KIND = { bank: 'bank', ewallet: 'ewallet', cash: 'tunai' };
   A.ACCOUNT_KINDS = KINDS.map((k) => k[0]);
@@ -147,7 +147,8 @@
     ['investasi', /reksa|saham|\bbibit\b|ajaib|stockbit|bareksa|pluang|\bemas\b|\bgold\b|kripto|crypto|indodax|binance|\bpintu\b|obligasi|\bsbn\b|invest/],
     ['kartu', /kredit|credit|pay ?later|\bcc\b|kredivo|akulaku|\bvisa\b|master ?card|\bamex\b|cicilan/],
     ['emoney', /\be ?money\b|\be ?toll\b|flazz|tap ?cash|brizzi|jak ?card|\bkmt\b|multi ?trip|mega ?cash|ez ?link|\bsuica\b|\boctopus\b/],
-    ['tabungan', /celengan|deposito|darurat|piggy|\bjar\b/],
+    ['deposito', /deposito|time deposit|fixed deposit/],
+    ['tabungan', /celengan|darurat|piggy|\bjar\b/],
     ['ewallet', /go ?pay|\bovo\b|shopee|link ?aja|\bdoku\b|paypal|\bwise\b|grab ?pay|\btng\b|touch n go|gcash|\bmaya\b|true ?money|\bmomo\b|alipay|we ?chat|sakuku|\bi ?saku\b|astra ?pay|e ?wallet|dompet digital|revolut/],
     ['bank', /bank|\bbca\b|\bbni\b|\bbri\b|brimo|mandiri|livin|\bcimb\b|niaga|permata|danamon|\bbtn\b|\bocbc\b|\buob\b|\bdbs\b|\bposb\b|\bbsi\b|\bmega\b|panin|\bjago\b|\bblu\b|\bneo\b|\ballo\b|\bhsbc\b|\bciti|jenius|aladin|muamalat|sinarmas|\brhb\b|\bbdo\b|\bbpi\b|kasikorn|\bbpd\b/],
     ['tabungan', /tabungan|saving/],

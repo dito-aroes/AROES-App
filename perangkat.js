@@ -27,6 +27,17 @@
   D.type = D.detect(window.navigator);
   D.isDesktop = () => D.type === 'desktop';
 
+  /* Atribut tautan ke situs lain. Di AROES yang dipasang di Layar Utama
+     iPhone/iPad, tautan biasa terbuka sebagai lembar peramban di dalam AROES
+     dan harus ditutup sendiri. Skema x-safari-https (iOS 17 ke atas, tidak
+     didokumentasikan Apple) menyerahkannya ke Safari. */
+  D.outside = function (href, info) {
+    const nav = info || window.navigator;
+    const old = /OS (\d+)_/.exec(String(nav.userAgent || ''));
+    if (nav.standalone === true && href.indexOf('https://') === 0 && !(old && Number(old[1]) < 17)) return { href: 'x-safari-' + href };
+    return { href: href, target: '_blank', rel: 'noopener noreferrer' };
+  };
+
   /* iPad bisa memakai Face ID atau Touch ID, jadi disebut "biometrik" saja. */
   D.bioKind = () => (D.type === 'iphone' ? 'face' : D.type === 'android' ? 'finger' : 'any');
   D.bioIcon = () => ({ face: 'face', finger: 'finger', any: 'bio' })[D.bioKind()];

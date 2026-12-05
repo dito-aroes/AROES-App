@@ -8,6 +8,12 @@ Excel. Tampilannya tersedia dalam Bahasa Indonesia dan Inggris.
 (Google Apps Script dan Google Sheet). Website-nya statis di GitHub Pages. Aplikasi ini tidak pernah
 meminta password atau PIN mobile banking.
 
+## Panduan
+
+Penjelasan fitur ada di aplikasi (**Pengaturan**, **Panduan**) dan sebagai PDF:
+[Bahasa Indonesia](panduan-aroes-id.pdf), [English](aroes-guide-en.pdf). Nama AROES berasal dari kata
+"arus".
+
 ## Isi repository
 
 | Bagian | Isi | Dipakai di |

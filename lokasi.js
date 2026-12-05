@@ -2,7 +2,7 @@
  * AROES - APLIKASI WEB
  * File   : lokasi.js
  * Fungsi : Kurs sesuai negara tempatmu berada: "setara dengan" di sumber
- *          dana dan kartu kurs kecil di Beranda. Termasuk simulasi negara
+ *          dana dan card kurs kecil di bawah nama di Beranda. Termasuk simulasi negara
  *          untuk catatan developer.
  * Privasi: hanya aktif bila kamu menyalakannya. Koordinat dibulatkan
  *          (sekitar 11 km) lalu dikirim ke servermu sendiri, yang menanya
@@ -62,6 +62,16 @@
     return text ? el('p', { class: 'estimate-line geo-equal' }, text) : null;
   };
 
+  /* Padanan setempat untuk perkiraan gabungan beberapa mata uang, dihitung
+     langsung dari nominal aslinya. list = [{ currency, amount }] */
+  G.combinedLine = function (list) {
+    const local = G.local();
+    if (!local) return null;
+    const result = A.estimate(list, local);
+    if (result.missing.length || !result.value) return null;
+    return el('p', { class: 'estimate-line geo-equal geo-combined' }, A.t('geo.equal', { amount: A.money(result.value, local) }));
+  };
+
   /* Kartu kecil di Beranda: 1 mata uang setempat = sekian mata uang utama. */
   G.rateCard = function () {
     const local = G.local();
@@ -79,10 +89,9 @@
     const shown = rate ? new Intl.NumberFormat('id-ID', rate < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 2 }).format(rate) : '';
     return el('div', { class: 'geo-card', dataset: { currency: local } },
       A.icon('pin'),
-      el('span', { class: 'geo-text' },
-        el('strong', null, rate ? '1 ' + local + ' = ' + main + ' ' + shown : A.t('cur.noRateFor', { codes: local })),
-        el('small', null, G.countryName(country))),
-      state().sim ? el('span', { class: 'badge geo-sim' }, A.t('geo.simBadge')) : null);
+      el('span', { class: 'geo-place' }, G.countryName(country)),
+      state().sim ? el('span', { class: 'badge geo-sim' }, A.t('geo.simBadge')) : null,
+      el('strong', { class: 'geo-rate' }, rate ? '1 ' + local + ' = ' + main + ' ' + shown : A.t('cur.noRateFor', { codes: local })));
   };
 
   /* Kurs harian diperbarui sendiri selama berada di luar negeri. */

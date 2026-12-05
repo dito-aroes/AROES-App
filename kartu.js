@@ -91,11 +91,11 @@
   /* Atribut tombol utama: tautan web dibuka di luar AROES, bukan menggantikannya. */
   C.appAttrs = function (web, store) {
     const href = C.appLink(web, store);
-    return href.indexOf('https:') === 0 ? { href: href, target: '_blank', rel: 'noopener noreferrer' } : { href: href };
+    return href.indexOf('https:') === 0 ? A.device.outside(href) : { href: href };
   };
   /* Tautan cadangan di bawah tombol: Shopee membuka aplikasinya, Tokopedia webnya. */
   C.altLink = function (web, store) {
-    if ((store || C.store()) !== 'shopee') return { href: C.webLink(web, store), target: '_blank', rel: 'noopener noreferrer', text: 'card.openWeb' };
+    if ((store || C.store()) !== 'shopee') return Object.assign({ text: 'card.openWeb' }, A.device.outside(C.webLink(web, store)));
     const home = A.device.type === 'android' ? intent(['home', 'shopeeid', 'com.shopee.id'], SHOPEE_WEB) : SHOPEE_APP;
     return { href: home, text: 'card.openHome' };
   };

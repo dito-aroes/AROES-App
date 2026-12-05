@@ -1392,11 +1392,11 @@ p.diff { margin: 0; padding: 0 4px; }
 .month-head { font-size: 14px; margin: 0; }
 
 /* ---------- Kurs setempat ---------- */
-.geo-card { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 13px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); font-size: 13px; }
-.geo-card .icon { width: 18px; height: 18px; flex: none; color: var(--accent-text); }
-.geo-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.geo-text strong { font-size: 13.5px; overflow-wrap: anywhere; }
-.geo-text small { color: var(--muted); font-size: 11.5px; }
+.geo-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin: 0; padding: 10px 13px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); font-size: 13px; line-height: 1.4; }
+.geo-card .icon { width: 17px; height: 17px; flex: none; color: var(--accent-text); }
+.geo-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.geo-card .geo-sim { flex: none; }
+.geo-rate { margin-left: auto; padding-left: 4px; white-space: nowrap; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 .geo-unknown { color: var(--muted); }
 .tx-sub.geo-equal { color: var(--accent-text); }
 .estimate-line.geo-equal { color: var(--accent-text); }
@@ -1405,3 +1405,19 @@ p.diff { margin: 0; padding: 0 4px; }
 .geo-status:empty { display: none; }
 .geo-result { display: flex; flex-direction: column; gap: 8px; }
 .sheet-dev .segmented button { font-size: 12.5px; padding-inline: 4px; }
+
+/* Panduan di Pengaturan */
+.guide-about { display: flex; flex-direction: column; gap: 8px; }
+.guide-about h3 { font-size: 17px; }
+.guide-tag { color: var(--accent-text); font-weight: 600; }
+.sheet-guide p, .sheet-guide li { font-size: 14px; line-height: 1.55; }
+.sheet-guide h4 { font-size: 14.5px; }
+.guide-about ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.guide-section { border-top: 1px solid var(--line); }
+.guide-section > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; list-style: none; }
+.guide-section > summary::-webkit-details-marker { display: none; }
+.guide-section > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.guide-section[open] > summary::after { transform: rotate(225deg); }
+.guide-item { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; }
+.guide-device { padding-left: 10px; border-left: 2px solid var(--line-strong); color: var(--muted); }
+.text-btn.guide-pdf-other { align-self: center; }
