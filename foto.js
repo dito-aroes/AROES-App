@@ -526,7 +526,7 @@
     let sheet = null;
     let ticket = 0;
 
-    const input = el('input', { type: 'file', accept: 'image/*', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+    const input = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
     input.addEventListener('change', () => {
       const file = input.files && input.files[0];
       input.value = '';
@@ -569,13 +569,22 @@
       const mine = ++ticket;
       loadingView();
       let data;
+      let keep = null;
       try {
+        if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+          /* PDF aslinya disimpan sebagai bukti bila ukurannya memungkinkan. */
+          keep = await A.attachments.prepare(file).catch(() => null);
+          const found = await A.statement.forScan(file);
+          if (!alive(mine)) return;
+          if (found.text) return read({ text: found.text }, keep);
+          file = found.image;
+        }
         data = await A.attachments.shrink(file, SCAN_SIDE, SCAN_CHARS);
       } catch (err) {
         if (alive(mine)) pickView(A.errorText(err.code || 'invalid_image'));
         return;
       }
-      if (alive(mine)) read({ image: data, mime: 'image/jpeg' }, A.attachments.item(data, 'foto ' + A.today(), 'image/jpeg'));
+      if (alive(mine)) read({ image: data, mime: 'image/jpeg' }, keep || A.attachments.item(data, 'foto ' + A.today(), 'image/jpeg'));
     }
 
     async function read(payload, image) {

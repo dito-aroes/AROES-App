@@ -12,14 +12,16 @@
   const G = (A.charts = {});
 
   /* Batang mendatar berperingkat: satu warna, nilai di tiap baris. */
-  G.categoryBars = function (categories, settings, currency, onSelect) {
+  G.categoryBars = function (categories, settings, currency, onSelect, colorOf) {
     const max = categories.reduce((m, c) => Math.max(m, c.amount), 0) || 1;
     return el('ul', { class: 'bars' }, categories.map((c) => {
       const info = A.categoryInfo(c.id, 'pengeluaran', settings);
       const fill = el('span', { class: 'bar-fill' });
       fill.style.width = Math.max(2, (c.amount / max) * 100) + '%';
+      const icon = el('span', { class: 'bar-icon' }, A.icon(info.icon));
+      if (colorOf) fill.style.background = icon.style.color = colorOf(c.id);
       const content = [
-        el('span', { class: 'bar-icon' }, A.icon(info.icon)),
+        icon,
         el('span', { class: 'bar-main' },
           el('span', { class: 'bar-line' }, el('span', { class: 'bar-name' }, info.name), el('span', { class: 'bar-value' }, A.money(c.amount, currency))),
           el('span', { class: 'bar-line' }, el('span', { class: 'bar-track' }, fill), el('span', { class: 'bar-share' }, Math.round(c.share * 100) + '%')))
@@ -28,6 +30,81 @@
         ? el('button', { type: 'button', class: 'bar-row', onclick: () => onSelect(c.id) }, content)
         : el('div', { class: 'bar-row' }, content));
     }));
+  };
+
+  /* ---------- Donat kategori ---------- */
+  const SLICES = 7;
+  let picked = '';
+
+  /* Tujuh kategori terbesar mendapat warna sendiri; sisanya digabung. */
+  G.slices = function (categories) {
+    if (categories.length <= SLICES + 1) return categories.slice(0, SLICES + 1).map((c, i) => Object.assign({ color: i < SLICES ? 'var(--slice-' + (i + 1) + ')' : 'var(--slice-rest)' }, c));
+    const rest = categories.slice(SLICES);
+    return categories.slice(0, SLICES).map((c, i) => Object.assign({ color: 'var(--slice-' + (i + 1) + ')' }, c)).concat({
+      id: '', rest: rest.map((c) => c.id), amount: A.cents(A.sum(rest, (c) => c.amount)), share: A.sum(rest, (c) => c.share), color: 'var(--slice-rest)'
+    });
+  };
+
+  const point = (turn, r) => {
+    const a = turn * 2 * Math.PI - Math.PI / 2;
+    return [+(150 + r * Math.cos(a)).toFixed(2), +(150 + r * Math.sin(a)).toFixed(2)];
+  };
+  function arc(from, to) {
+    const outer = 130;
+    const inner = 96;
+    if (to - from > 0.9999) to = from + 0.9999;
+    const large = to - from > 0.5 ? 1 : 0;
+    const a = point(from, outer);
+    const b = point(to, outer);
+    const c = point(to, inner);
+    const d = point(from, inner);
+    return 'M' + a + 'A' + outer + ' ' + outer + ' 0 ' + large + ' 1 ' + b + 'L' + c + 'A' + inner + ' ' + inner + ' 0 ' + large + ' 0 ' + d + 'Z';
+  }
+
+  G.categoryDonut = function (categories, settings, currency, onSelect) {
+    const list = G.slices(categories);
+    const infoOf = (s) => (s.rest ? { icon: 'dots', name: A.t('charts.others') } : A.categoryInfo(s.id, 'pengeluaran', settings));
+    const percentOf = (s) => (s.share > 0 && s.share < 0.01 ? '<1%' : Math.round(s.share * 100) + '%');
+    const chart = svg('svg', { viewBox: '0 0 300 300', class: 'donut-svg', role: 'group', 'aria-label': A.t('charts.byCategory') });
+    const center = el('div', { class: 'donut-center', 'aria-live': 'polite' });
+    let current = list.find((s) => (s.id || '_') === picked) || list[0];
+    function paint() {
+      let at = 0;
+      const marks = [];
+      const arcs = list.map((s) => {
+        const from = at;
+        at += s.share;
+        const gap = list.length > 1 ? Math.min(0.003, s.share / 4) : 0;
+        const info = infoOf(s);
+        const choose = () => { current = s; picked = s.id || '_'; paint(); };
+        const path = svg('path', { d: arc(from + gap, at - gap), class: 'donut-slice' + (s === current ? ' on' : ''), tabindex: '0', role: 'button', 'aria-label': info.name + ' ' + percentOf(s), 'aria-pressed': s === current ? 'true' : 'false' });
+        path.style.fill = s.color;
+        path.addEventListener('click', choose);
+        path.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
+        if (s === current || s.share >= 0.07) {
+          const xy = point(from + s.share / 2, 113);
+          const icon = A.icon(info.icon);
+          Object.entries({ x: xy[0] - 11, y: xy[1] - 11, width: 22, height: 22 }).forEach(([k, v]) => icon.setAttribute(k, v));
+          const mark = svg('g', { class: 'donut-mark' + (s === current ? ' on' : ''), 'aria-hidden': 'true' }, svg('circle', { cx: xy[0], cy: xy[1], r: 19 }), icon);
+          mark.style.color = s.color;
+          mark.addEventListener('click', choose);
+          if (s === current) marks.push(mark); else marks.unshift(mark);
+        }
+        return path;
+      });
+      chart.replaceChildren(...arcs, ...marks);
+      const share = el('strong', { class: 'donut-share' }, percentOf(current));
+      center.replaceChildren(...[share,
+        el('span', { class: 'donut-name' }, infoOf(current).name),
+        el('span', { class: 'donut-amount' }, A.money(current.amount, currency)),
+        el('span', { class: 'donut-actions' }, A.eyeButton(),
+          current.rest || !onSelect ? null : el('button', { type: 'button', class: 'text-btn donut-open', onclick: () => onSelect(current.id) }, A.t('charts.open')))].filter(Boolean));
+    }
+    paint();
+    const colors = {};
+    list.forEach((s) => (s.rest || [s.id]).forEach((id) => { colors[id] = s.color; }));
+    return el('div', { class: 'donut-block' }, el('div', { class: 'donut' }, chart, center),
+      G.categoryBars(categories, settings, currency, onSelect, (id) => colors[id]));
   };
 
   function niceMax(value) {

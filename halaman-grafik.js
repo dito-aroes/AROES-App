@@ -477,7 +477,7 @@
       const categoryContent = summary.categories.length
         ? [
           el('p', { class: 'muted' }, t('charts.total', { amount: money(summary.expense) }) + ', ' + A.rangeLabel(range)),
-          A.charts.categoryBars(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end })),
+          A.charts.categoryDonut(summary.categories, settings, code, (id) => A.showHistory({ category: id, currency: codes.length > 1 ? code : '', from: range.start, to: range.end })),
           tableToggle('category', () => A.charts.table([t('charts.category'), t('charts.amount'), t('charts.share')],
             summary.categories.map((c) => [name(c.id), money(c.amount), Math.round(c.share * 100) + '%'])))
         ]

@@ -1511,3 +1511,23 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .dev-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .dev-main strong { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dev-main .field-hint { margin: 0; }
+
+/* Donat kategori. Warna sudah diuji untuk buta warna pada urutan ini. */
+:root { --slice-1: #338ced; --slice-2: #e76624; --slice-3: #00a888; --slice-4: #d28e05; --slice-5: #e24d8b; --slice-6: #0aac23; --slice-7: #9887ef; --slice-rest: #7f8aa3; }
+:root[data-theme="light"] { --slice-1: #257de0; --slice-2: #f47230; --slice-3: #00b894; --slice-4: #f2a600; --slice-5: #ee7fac; --slice-6: #008a17; --slice-7: #6a4ce2; --slice-rest: #8d96a8; }
+.donut-block { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.donut { position: relative; width: 100%; max-width: 320px; margin: 0 auto; aspect-ratio: 1; }
+.donut-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.donut-slice { cursor: pointer; opacity: .86; transition: opacity .2s ease; }
+.donut-slice.on { opacity: 1; }
+.donut-slice:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
+.donut-mark { cursor: pointer; }
+.donut-mark circle { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.5; }
+.donut-mark.on circle { stroke: currentColor; stroke-width: 3; }
+.donut-center { position: absolute; inset: 22%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; pointer-events: none; }
+.donut-share { font-size: 22px; color: var(--accent-text); }
+.donut-name { font-size: 14px; line-height: 1.25; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.donut-amount { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
+.donut-actions { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+.donut-actions .text-btn { min-height: 36px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .donut-slice { transition: none; } }

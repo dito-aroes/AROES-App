@@ -169,7 +169,7 @@
   };
 
   /* ---------- Membaca file ---------- */
-  async function readPdf(file) {
+  async function pdfDoc(file) {
     const lib = await import('./pdfjs.js');
     lib.GlobalWorkerOptions.workerSrc = 'pdfjs-worker.js';
     const task = lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
@@ -179,14 +179,50 @@
     } catch (e) {
       throw new A.ApiError(e && e.name === 'PasswordException' ? 'statement_locked' : 'statement_unreadable');
     }
+    return { doc: doc, done: () => task.destroy().catch(() => {}) };
+  }
+  async function pageItems(doc, max) {
     const pages = [];
-    for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {
+    for (let n = 1; n <= Math.min(doc.numPages, max); n++) {
       const content = await (await doc.getPage(n)).getTextContent();
       pages.push(content.items.filter((i) => i.str.trim()).map((i) => ({ x: i.transform[4], y: i.transform[5], s: i.str })));
     }
-    await task.destroy().catch(() => {});
-    return M.parsePages(pages);
+    return pages;
   }
+  async function readPdf(file) {
+    const pdf = await pdfDoc(file);
+    try { return M.parsePages(await pageItems(pdf.doc, 40)); } finally { await pdf.done(); }
+  }
+
+  /* Untuk "Catat dari foto": PDF berteks dibaca di perangkat; PDF hasil scan
+     (tanpa teks) digambar menjadi satu gambar dari maksimal tiga halaman. */
+  M.forScan = async function (file) {
+    const pdf = await pdfDoc(file);
+    try {
+      const text = M.pdfLines(await pageItems(pdf.doc, 6)).trim();
+      if (text.replace(/\s/g, '').length >= 30) return { text: text.slice(0, 8000) };
+      const sheets = [];
+      for (let n = 1; n <= Math.min(pdf.doc.numPages, 3); n++) {
+        const page = await pdf.doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(3, 1400 / base.width) });
+        const canvas = A.el('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas: canvas, canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+        sheets.push(canvas);
+      }
+      const all = A.el('canvas');
+      all.width = Math.max(...sheets.map((c) => c.width));
+      all.height = A.sum(sheets, (c) => c.height);
+      let y = 0;
+      sheets.forEach((c) => { all.getContext('2d').drawImage(c, 0, y); y += c.height; });
+      const blob = await new Promise((resolve) => all.toBlob(resolve, 'image/jpeg', 0.9));
+      return { image: new File([blob], 'halaman.jpg', { type: 'image/jpeg' }) };
+    } finally {
+      await pdf.done();
+    }
+  };
 
   async function readImage(file) {
     const data = await A.attachments.shrink(file, 2200, 2600000);

@@ -211,6 +211,8 @@ contoh buatan, jadi periksa catatan pertamamu.
   menandai pengingatnya selesai.
 - **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
   total belanjanya di detail pengingat.
+- **Scan foto atau PDF** (website 1.14.0): semua layar scan menerima keduanya.
+- **Donat kategori** (website 1.14.0): halaman Grafik, ketuk irisan untuk rinciannya.
 - **Perangkat terhubung** (server 1.13.0): ikon gerigi, Keamanan & Privasi, **Lihat Perangkat**. Keluarkan
   perangkat atau amankan akun (keluarkan semua dan ganti kode rahasia, data tetap).
 - **Mata uang asing** (server 1.12.0): isi nominal asing atau nominal dari sumber dana, yang lain

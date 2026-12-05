@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.14.0 (5 Des 2026), website saja
+- Pengeluaran per Kategori di halaman Grafik berbentuk donat: ketuk irisan untuk persen, nama, dan
+  nominal di tengah; ikon kategori menempel di cincin; daftar di bawahnya sewarna.
+- Semua fitur scan foto kini juga menerima PDF.
+- File berubah dibanding 1.13.0: web foto.js, grafik.js, halaman-grafik.js, i18n.js, mutasi.js, panduan.js,
+  styles.css, sw.js, util.js, PDF panduan. Apps Script tidak berubah.
+
 ## 1.13.0 (5 Des 2026), website dan server
 - Daftar perangkat terhubung di Pengaturan, Keamanan & Privasi. Mengeluarkan perangkat memutus akses dan
   notifikasinya seketika, salinan data di sana dihapus saat tersambung, dan pemilik menerima email
