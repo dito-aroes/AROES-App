@@ -265,6 +265,7 @@ Perlu website dan server 1.16.1. File server yang berubah: `Code.gs`, `Aset.gs`,
 
 Transisi memudar singkat antar menu, geseran kecil untuk Pengaturan dan Riwayat, dan lembar bawah yang bisa ditarik turun dari
 bagian atasnya. Mengikuti pengaturan Kurangi Gerakan di HP.
+1.17.1 memperbaiki animasi yang patah saat masuk dan keluar Pengaturan serta Notifikasi.
 
 ## Kalau ada masalah
 

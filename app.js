@@ -712,11 +712,16 @@
     const root = document.documentElement;
     const turn = ++moving;
     root.dataset.turn = way;
+    /* Bilah atas dan menu bawah hanya ditahan diam bila ada di kedua halaman.
+       Di halaman penuh (Pengaturan, Notifikasi) keduanya hilang, jadi harus ikut
+       berganti bersama halaman; kalau ditahan, bagian atas dan bawah jadi bolong. */
+    if (!FOCUS.includes(from) && !FOCUS.includes(to)) root.dataset.bars = '1';
+    else delete root.dataset.bars;
     const transition = document.startViewTransition(() => {
       paint();
       view.classList.add('settled');
     });
-    const clear = () => { if (turn === moving) delete root.dataset.turn; };
+    const clear = () => { if (turn === moving) { delete root.dataset.turn; delete root.dataset.bars; } };
     transition.updateCallbackDone.then(after, after);
     transition.ready.catch(() => {});
     transition.finished.then(clear, clear);

@@ -182,18 +182,18 @@ x-sen { font-size: max(0.72em, 10px); letter-spacing: 0; }
 .view.enter-tab { animation: appear 0.2s ease-out; }
 .view.enter-next { animation: page-next 0.24s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .view.enter-prev { animation: page-prev 0.24s cubic-bezier(0.2, 0.7, 0.3, 1); }
-/* View Transitions: nama hanya dipasang selama perpindahan. */
-html[data-turn] .top { view-transition-name: bar-top; }
-html[data-turn] .nav { view-transition-name: bar-nav; }
+/* View Transitions: nama hanya dipasang selama perpindahan antar halaman berbilah. */
+html[data-bars] .top { view-transition-name: bar-top; }
+html[data-bars] .nav { view-transition-name: bar-nav; }
 ::view-transition { background: var(--bg); }
 ::view-transition-group(bar-top), ::view-transition-group(bar-nav) { animation: none; }
 ::view-transition-old(bar-top), ::view-transition-old(bar-nav) { display: none; }
 ::view-transition-new(bar-top), ::view-transition-new(bar-nav) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
 html[data-turn]::view-transition-old(root) { animation: turn-out 0.09s linear both; }
-html[data-turn="tab"]::view-transition-new(root) { animation: turn-in 0.2s cubic-bezier(0.2, 0.7, 0.3, 1) 0.07s both; }
-html[data-turn="next"]::view-transition-new(root) { animation: turn-in-next 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.07s both; }
-html[data-turn="prev"]::view-transition-new(root) { animation: turn-in-prev 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.07s both; }
+html[data-turn="tab"]::view-transition-new(root) { animation: turn-in 0.2s cubic-bezier(0.2, 0.7, 0.3, 1) 0.09s both; }
+html[data-turn="next"]::view-transition-new(root) { animation: turn-in-next 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.09s both; }
+html[data-turn="prev"]::view-transition-new(root) { animation: turn-in-prev 0.24s cubic-bezier(0.2, 0.7, 0.3, 1) 0.09s both; }
 @keyframes turn-out { to { opacity: 0; } }
 @keyframes turn-in { from { opacity: 0; } }
 @keyframes turn-in-next { from { opacity: 0; transform: translateX(12px); } }

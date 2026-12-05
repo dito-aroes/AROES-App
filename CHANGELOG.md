@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.17.1 (5 Des 2026), website saja
+- Diperbaiki: animasi masuk dan keluar Pengaturan serta Notifikasi patah di bagian atas dan bawah. Bilah
+  atas dan menu bawah kini ikut berganti bersama halaman di sana.
+- File berubah dibanding 1.17.0: web app.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.17.0 (5 Des 2026), website saja
 - Pindah halaman lebih halus, mengikuti pola aplikasi besar: antar menu bawah cukup memudar cepat;
   Pengaturan, Riwayat, dan Notifikasi bergeser sedikit. Bilah atas dan menu bawah diam.
