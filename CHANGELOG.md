@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.21.1 (5 Des 2026), website saja
+- Diperbaiki: judul dan tombol kembali di halaman Notifikasi ikut tergeser ke atas saat digulir.
+  Kini menempel di atas seperti di Pengaturan.
+- File berubah dibanding 1.21.0: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.21.0.
+
 ## 1.21.0 (5 Des 2026), website dan Apps Script 1.21.0
 - Baru: Atur Urutan di Dana (sumber dana, kartu e-money, kartu kredit) dan Aset (kelompok, aset,
   pantauan harga), dengan seret atau tombol naik dan turun, serta Kembalikan Urutan Awal.

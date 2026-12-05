@@ -743,8 +743,9 @@ tbody tr + tr, thead + tbody tr:first-child { border-top: 1px solid var(--line);
 #app[data-focus="1"] .view { padding-top: calc(var(--safe-top) + 12px); padding-bottom: calc(var(--safe-bottom) + 32px); }
 .page-head.with-back { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; }
 .page-head.with-back h1 { margin-right: auto; min-width: 0; }
-/* Judul dan tombol kembali di Atur tetap menempel di atas saat digulir. */
-.view[data-route="atur"] > .page-head.with-back {
+/* Judul dan tombol kembali di halaman penuh (Pengaturan, Notifikasi) tetap
+   menempel di atas saat digulir. */
+.view:is([data-route="atur"], [data-route="notif"]) > .page-head.with-back {
   position: sticky; top: 0; z-index: 20;
   margin: calc(-12px - var(--safe-top)) -16px -10px;
   padding: calc(var(--safe-top) + 12px) 16px 10px;
@@ -1355,7 +1356,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
   #app[data-shell="1"][data-focus="1"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "banner" "view"; }
   #app[data-focus="1"] .view { max-width: 720px; padding-top: 28px; }
   #app[data-focus="1"] .view[data-route="atur"] { max-width: 1080px; }
-  .view[data-route="atur"] > .page-head.with-back { margin: -28px -28px -10px; padding: 20px 28px 12px; }
+  .view:is([data-route="atur"], [data-route="notif"]) > .page-head.with-back { margin: -28px -28px -10px; padding: 20px 28px 12px; }
 
   .cols-main-side { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
   .view > .page-tabs, .view > .segmented { max-width: 560px; width: 100%; }
