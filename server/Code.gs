@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.13.0';
+const ARUS_VERSION = '1.15.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -132,7 +132,7 @@ function setup() {
   const savedId = props.getProperty('SHEET_ID');
   /* Salinan spreadsheet tidak boleh mewarisi kode rahasia spreadsheet asalnya. */
   if (ss && savedId && savedId !== ss.getId()) {
-    ['TOKEN', 'SAMBUNG', 'DEVICES', 'DEVICE_SEEN', 'DICABUT', 'MASUK', 'VERIFIKASI'].forEach(function (k) { props.deleteProperty(k); });
+    ['TOKEN', 'SAMBUNG', 'DEVICES', 'DEVICE_SEEN', 'DICABUT', 'ULANG', 'MASUK', 'VERIFIKASI'].forEach(function (k) { props.deleteProperty(k); });
     saveSubscriptions_([]);
   }
   if (!ss && savedId) ss = SpreadsheetApp.openById(savedId);
@@ -202,7 +202,7 @@ function doPost(e) {
     if (body.action === 'loginConfirm') return json_(selesaikanMasuk_(body));
 
     const rahasia = isTokenValid_(body.token);
-    if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: kunciDicabut_(body.token) ? 'device_removed' : 'unauthorized' });
+    if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: kunciDicabut_(body.token) ? 'device_removed' : kunciUlang_(body.token) ? 'verify_device' : 'unauthorized' });
     if (rahasia && wajibVerifikasi_()) {
       if (AKSI_KODE_RAHASIA.indexOf(body.action) < 0) return json_({ ok: false, error: 'verify_device' });
       if (body.action === 'ping') return json_({ ok: true, version: ARUS_VERSION, verify: true });

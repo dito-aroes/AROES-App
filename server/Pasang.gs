@@ -170,6 +170,7 @@ function keluarkanSemuaPerangkat() {
 function lupakanPerangkat_() {
   const props = PropertiesService.getScriptProperties();
   props.deleteProperty('DEVICES');
+  props.deleteProperty('ULANG');
   props.deleteProperty('MASUK');
 }
 
@@ -186,6 +187,18 @@ function kunciPerangkatSah_(token) {
 }
 
 /* ---------- Daftar perangkat terhubung ---------- */
+
+/* Perangkat yang diminta memasukkan kode email lagi sesudah akun diamankan.
+   Kunci lamanya tidak membuka apa pun; hanya boleh meminta kode. */
+function daftarUlang_() {
+  try { return JSON.parse(prop_('ULANG') || '[]') || []; } catch (e) { return []; }
+}
+
+function kunciUlang_(token) {
+  if (typeof token !== 'string' || !/^dev_[a-f0-9]{64}$/.test(token)) return false;
+  const sidik = sidik_(token);
+  return daftarUlang_().some(function (d) { return d.h === sidik; });
+}
 
 /* Pengenal pendek untuk aplikasi: sidik lengkapnya tidak pernah dikirim. */
 function idPerangkat_(sidik) { return String(sidik).replace(/[^A-Za-z0-9]/g, '').slice(0, 16); }
@@ -222,9 +235,9 @@ function perangkatTerhubung_(body) {
   const aktif = bacaAktif_();
   return {
     ok: true, max: MASUK.perangkat,
-    devices: daftarPerangkat_().map(function (d) {
+    devices: daftarPerangkat_().concat(daftarUlang_().map(function (d) { return { h: d.h, n: d.n, at: d.at, tunggu: true }; })).map(function (d) {
       const id = idPerangkat_(d.h);
-      return { id: id, name: d.n, at: d.at, seen: aktif[id] || '', current: id === kini };
+      return { id: id, name: d.n, at: d.at, seen: aktif[id] || '', current: id === kini, pending: !!d.tunggu };
     })
   };
 }
@@ -238,10 +251,12 @@ function hapusPerangkat_(body) {
   const sidik = sidik_(String(body.token));
   if (body.id === idPerangkat_(sidik)) fail_('device_current');
   const daftar = daftarPerangkat_();
-  const korban = daftar.filter(function (d) { return idPerangkat_(d.h) === body.id; })[0];
+  const ulang = daftarUlang_();
+  const korban = daftar.concat(ulang).filter(function (d) { return idPerangkat_(d.h) === body.id; })[0];
   if (!korban) return perangkatTerhubung_(body);
   const sisa = daftar.filter(function (d) { return d !== korban; });
   setProp_('DEVICES', JSON.stringify(sisa));
+  setProp_('ULANG', JSON.stringify(ulang.filter(function (d) { return d.h !== korban.h; })));
   cabut_(korban.h);
   saringLangganan_(sisa.map(function (d) { return idPerangkat_(d.h); }));
   const oleh = (daftar.filter(function (d) { return d.h === sidik; })[0] || {}).n || '-';
@@ -274,27 +289,37 @@ function hapusPerangkat_(body) {
   return Object.assign(perangkatTerhubung_(body), { mailed: kirim });
 }
 
-/** "Bukan saya": semua perangkat keluar dan kode rahasia diganti. Data tetap.
- *  Kode baru tidak dikirim ke aplikasi; pemilik membacanya sendiri di Apps Script. */
+/** "Bukan saya": kode rahasia diganti dan semua perangkat harus memasukkan kode
+ *  email lagi, masing-masing dengan kodenya sendiri. Data tetap. Kode rahasia
+ *  baru tidak dikirim ke aplikasi maupun email. */
 function amankanAkun_(body) {
   const sidik = sidik_(String(body.token));
-  daftarPerangkat_().forEach(function (d) { if (d.h !== sidik) cabut_(d.h); });
+  const semua = daftarUlang_().concat(daftarPerangkat_().map(function (d) { return { h: d.h, n: d.n, at: d.at }; })).slice(-MASUK.perangkat);
+  const ini = semua.filter(function (d) { return d.h === sidik; })[0];
   setProp_('TOKEN', buatKode_());
   lupakanPerangkat_();
-  saveSubscriptions_([]);
+  setProp_('ULANG', JSON.stringify(semua));
+  saringLangganan_([]);
   const en = body.lang === 'en';
   const kirim = beriTahuPemilik_(en ? 'AROES: your account was secured' : 'AROES: akunmu sudah diamankan', en ? [
-    'All devices were signed out and the secret code was replaced. Your data is unchanged.',
+    'The secret code was replaced and every device must enter a new email code before it can open your data again. Your data is unchanged.',
     '',
-    'To reconnect: open your AROES spreadsheet and use the AROES menu to connect a phone, or run lihatKodeRahasia in Apps Script.',
-    'Then put the new code in your phone shortcut.'
+    'Each device asks for its own 6-digit code; one code works once, on one device only.',
+    'A device you do not recognise: remove it in AROES under Connected Devices.',
+    'Your phone shortcut needs the new secret code: in Apps Script run lihatKodeRahasia, then paste it into the shortcut.'
   ] : [
-    'Semua perangkat sudah dikeluarkan dan kode rahasia sudah diganti. Datamu tidak berubah.',
+    'Kode rahasia sudah diganti, dan setiap perangkat harus memasukkan kode email baru sebelum bisa membuka datamu lagi. Datamu tidak berubah.',
     '',
-    'Untuk menyambung lagi: buka spreadsheet AROES-mu dan pakai menu AROES untuk menyambungkan HP, atau jalankan lihatKodeRahasia di Apps Script.',
-    'Lalu masukkan kode baru ke Pintasan di HP-mu.'
+    'Tiap perangkat meminta kode 6 digitnya sendiri; satu kode hanya bisa dipakai sekali, di satu perangkat.',
+    'Ada perangkat yang tidak kamu kenal: keluarkan lewat Perangkat Terhubung di AROES.',
+    'Pintasan di HP butuh kode rahasia baru: di Apps Script jalankan lihatKodeRahasia, lalu tempel ke Pintasan.'
   ]);
-  return { ok: true, mailed: kirim };
+  const hasil = { ok: true, mailed: kirim };
+  try {
+    const t = kirimKodeMasuk_({ lang: body.lang, device: (ini && ini.n) || body.device, token: body.token }, '');
+    hasil.challenge = { ticket: t.ticket, email: t.email, minutes: t.minutes };
+  } catch (e) { console.error(e); /* perangkat bisa meminta kode sendiri */ }
+  return hasil;
 }
 
 function namaPerangkat_(nama) {
@@ -359,7 +384,9 @@ function kirimKodeMasuk_(body, tiket) {
 
   const baru = tiket || buatKode_();
   const garam = Utilities.getUuid();
+  const lamaUlang = lama ? lama.o : (kunciUlang_(body.token) ? sidik_(body.token) : '');
   const catatan = { t: sidik_(baru), s: garam, h: lockHash_(garam, kode), exp: kini + MASUK.menit * 60000, salah: 0, n: nama };
+  if (lamaUlang) catatan.o = lamaUlang;
   const antre = keadaan.antre.filter(function (a) { return a.t !== catatan.t; }).concat(catatan).slice(-MASUK.antre);
   setProp_('MASUK', JSON.stringify({ kirim: keadaan.kirim.concat(kini), antre: antre }));
   return { ok: true, verify: true, ticket: baru, email: maskEmail_(pemilik), minutes: MASUK.menit };
@@ -368,7 +395,7 @@ function kirimKodeMasuk_(body, tiket) {
 /** Meminta kode: memakai kode rahasia, atau tiket yang masih berlaku (kirim ulang). */
 function mulaiMasuk_(body) {
   const tiket = typeof body.ticket === 'string' ? body.ticket : '';
-  if (!tiket && !isTokenValid_(body.token)) return { ok: false, error: 'unauthorized' };
+  if (!tiket && !isTokenValid_(body.token) && !kunciUlang_(body.token)) return { ok: false, error: 'unauthorized' };
   return withLock_(function () { return kirimKodeMasuk_(body, tiket); });
 }
 
@@ -385,6 +412,12 @@ function selesaikanMasuk_(body) {
     if (habis) keadaan.antre = keadaan.antre.filter(function (a) { return a !== catatan; });
     setProp_('MASUK', JSON.stringify(keadaan));
     if (!benar) fail_(habis ? 'lock_code_expired' : 'lock_code_wrong');
+    if (catatan.o) {
+      /* Dikeluarkan sementara menunggu: kodenya tidak berlaku lagi. */
+      const ulang = daftarUlang_();
+      if (!ulang.some(function (d) { return d.h === catatan.o; })) fail_('lock_code_expired');
+      setProp_('ULANG', JSON.stringify(ulang.filter(function (d) { return d.h !== catatan.o; })));
+    }
 
     const kunci = 'dev_' + buatKode_();
     const daftar = daftarPerangkat_().concat({ h: sidik_(kunci), n: catatan.n, at: nowIso_() }).slice(-MASUK.perangkat);

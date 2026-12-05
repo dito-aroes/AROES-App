@@ -213,6 +213,7 @@ contoh buatan, jadi periksa catatan pertamamu.
   total belanjanya di detail pengingat.
 - **Scan foto atau PDF** (website 1.14.0): semua layar scan menerima keduanya.
 - **Donat kategori** (website 1.14.0): halaman Grafik, ketuk irisan untuk rinciannya.
+- **Amankan Akun** (server 1.15.0): semua perangkat yang tersisa diminta kode email lagi.
 - **Perangkat terhubung** (server 1.13.0): ikon gerigi, Keamanan & Privasi, **Lihat Perangkat**. Keluarkan
   perangkat atau amankan akun (keluarkan semua dan ganti kode rahasia, data tetap).
 - **Mata uang asing** (server 1.12.0): isi nominal asing atau nominal dari sumber dana, yang lain
@@ -284,8 +285,21 @@ contoh buatan, jadi periksa catatan pertamamu.
 - Aplikasi ini tidak meminta password, PIN, atau CVV. Untuk kartu kredit cukup 4 angka terakhir.
 - Passcode dan biometrik mengunci layar, bukan mengenkripsi data di HP.
 - Kode "lupa passcode" dikirim ke email akun Google pemilik server. Kunci juga aplikasi email-mu.
-- Kalau kode bocor atau HP hilang: jalankan `gantiKodeRahasia` di editor skrip, sambungkan ulang dengan
-  kode baru, aktifkan lagi notifikasi, dan ganti token di setiap pintasan atau makro.
+- Kalau kode bocor atau HP hilang: buat kode rahasia baru (langkahnya di bawah).
+
+### Membuat kode rahasia baru
+
+Data tidak berubah. Kode lama langsung mati dan semua perangkat keluar.
+
+- **Dari aplikasi:** Pengaturan, Keamanan & Privasi, **Lihat Perangkat**, **Bukan Saya? Amankan Akun**,
+  lalu masukkan kode 6 digit dari email. Perangkat lain yang tersisa juga diminta kodenya sendiri
+  (satu kode, satu perangkat). Keluarkan dulu perangkat yang tidak dikenal.
+- **Dari Apps Script** (lebih nyaman di laptop): buka spreadsheet AROES, **Extensions**, **Apps Script**,
+  klik `Code.gs`, pilih fungsi **gantiKodeRahasia** di samping Debug, klik **Run**. Kode baru ada di
+  **Execution log**; tidak perlu deploy ulang. Sambungkan lagi lewat menu **AROES**, **2. Sambungkan HP**.
+
+Sesudah salah satu cara: jalankan `lihatKodeRahasia` untuk melihat kode baru, tempel ke setiap pintasan
+atau makro pencatat notifikasi, dan aktifkan lagi notifikasi. Jangan bagikan kode atau screenshot log.
 
 ## Batasan
 

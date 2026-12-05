@@ -479,6 +479,7 @@
     if (saved && saved.url === S.config.url) show(saved);
     else intro();
   }
+  A.openVerify = openVerify;
   function promptVerify() {
     if (verifyAsked || S.status !== 'verify' || !shell || connecting || A.ui.hasLayer() || A.lock.sealed()) return;
     verifyAsked = true;

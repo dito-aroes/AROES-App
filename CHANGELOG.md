@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.15.0 (5 Des 2026), website dan server
+- Bukan Saya? Amankan Akun: kode rahasia diganti, lalu setiap perangkat yang tersisa diminta kode 6 digit
+  dari email, masing-masing satu kode sekali pakai. Data di perangkat itu tetap. Perangkat ini langsung
+  menampilkan layar verifikasi. Perangkat yang dikeluarkan tetap ter-logout.
+- Daftar perangkat menandai yang masih Menunggu OTP dan bisa mengeluarkannya.
+- Panduan: langkah membuat kode rahasia baru ditambahkan ke halaman Tentang, PDF, dan README.
+- File berubah dibanding 1.14.2: web app.js, halaman-atur.js, i18n.js, panduan.js, store.js, sw.js, util.js,
+  PDF panduan; server Code.gs, Pasang.gs.
+
 ## 1.14.2 (5 Des 2026), website saja
 - Halaman Grafik lebih ringkas: daftar kategori di bawah donat disembunyikan, buka lewat Lihat Rincian.
   Tombol tabel kategori dihapus karena isinya sama.

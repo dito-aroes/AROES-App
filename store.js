@@ -495,6 +495,8 @@
     return S.connect(pair.url, got.token);
   };
 
+  S.asChallenge = (r) => asChallenge(S.config.url, r);
+
   S.disconnect = function () {
     S.config = null;
     S.data = emptyData();

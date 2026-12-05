@@ -321,7 +321,7 @@
     function paint(res) {
       list.replaceChildren(...res.devices.slice().reverse().sort((a, b) => b.current - a.current).map((d) => el('div', { class: 'dev-row' },
         el('div', { class: 'dev-main' },
-          el('strong', null, kind(d.name), d.current ? el('em', { class: 'badge' }, t('dev.this')) : null),
+          el('strong', null, kind(d.name), d.current ? el('em', { class: 'badge' }, t('dev.this')) : null, d.pending ? el('em', { class: 'badge warn' }, t('dev.pending')) : null),
           el('span', { class: 'field-hint' }, t('dev.since', { date: when(d.at) })),
           el('span', { class: 'field-hint' }, t('dev.seen', { date: when(d.seen) }))),
         d.current ? null : el('button', { type: 'button', class: 'btn btn-small btn-secondary dev-remove', onclick: () => remove(d) }, t('dev.remove')))));
@@ -338,14 +338,22 @@
       } catch (e) { A.ui.toast(A.errorText(e.code), 'error'); }
     }
     secure.addEventListener('click', async () => {
+      if (A.serverTooOld(S.data.version, '1.15.0')) return A.ui.toast(t('dev.secureOld'), 'error', 8000);
       const yes = await A.ui.confirm({ title: t('dev.secureTitle'), text: t('dev.secureText'), confirmLabel: t('dev.secureConfirm') });
       if (!yes) return;
+      let next = null;
       try {
-        await A.api('secure', { lang: A.lang });
+        const res = await A.api('secure', { lang: A.lang, device: A.device.type });
+        if (res.challenge) next = S.asChallenge(res.challenge);
       } catch (e) { return A.ui.toast(A.errorText(e.code), 'error'); }
       sheet.close();
-      await A.forgetDevice({ skipLogout: true });
-      A.ui.toast(t('dev.secured'), 'success', 12000);
+      /* Data dan antrean di sini tetap; hanya perlu kode email lagi. */
+      if (next) S.keepChallenge(next);
+      setTimeout(() => {
+        A.openVerify();
+        S.sync();
+        A.ui.toast(t(next ? 'dev.securedCode' : 'dev.secured'), 'success', 12000);
+      }, 350);
     });
     try { paint(await A.api('devices')); } catch (e) { list.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code))); }
   }
