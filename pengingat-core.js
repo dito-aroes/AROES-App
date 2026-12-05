@@ -24,6 +24,17 @@
   R.statusOf = (r) => (R.STATUSES.indexOf(r.status) >= 0 ? r.status : 'aktif');
   R.isOpen = (r) => r.status !== 'selesai' && r.status !== 'batal';
 
+  /* ---------- Autodebit ---------- */
+  /* Dicatat sendiri oleh server pada harinya. Bila tidak bisa, periodenya
+     ditahan ("jatuh tempo|alasan|kekurangan") sampai diperiksa. */
+  R.isAuto = (r) => !!(r.autoDebit && r.repeatEvery > 0 && R.isOpen(r));
+  R.holdOf = function (r) {
+    const p = String(r.debitHold || '').split('|');
+    return R.isAuto(r) && p[0] === r.dueDate ? { reason: p[1], short: Number(p[2]) || 0 } : null;
+  };
+  /* Masih urusan server: tidak perlu keputusan apa pun darimu. */
+  R.waiting = (r) => R.isAuto(r) && !R.holdOf(r);
+
   R.addInterval = function (date, every, unit) {
     if (unit === 'hari') return iso(parse(date) + every * DAY);
     if (unit === 'minggu') return iso(parse(date) + every * 7 * DAY);
@@ -142,8 +153,10 @@
     .filter((r) => R.isOpen(r) && /^\d{4}-\d{2}-\d{2}$/.test(r.dueDate))
     .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.title.localeCompare(b.title)));
 
-  /* Sudah lewat jatuh tempo dan belum diputuskan: selesai, batal, atau ditunda. */
-  R.overdue = (reminders, today) => R.active(R.rolled(reminders, today)).filter((r) => r.dueDate < today);
+  /* Menunggu keputusanmu: lewat jatuh tempo (selesai, batal, atau tunda),
+     atau autodebit yang ditahan. */
+  R.overdue = (reminders, today) => R.active(R.rolled(reminders, today))
+    .filter((r) => (R.holdOf(r) ? r.dueDate <= today : r.dueDate < today && !R.waiting(r)));
 
   /* Jadwal yang perlu diberitahukan hari ini: hari yang dipilih, hari H, dan
      setiap hari setelah lewat. Yang ditunda diam sampai tanggal barunya.
@@ -151,7 +164,7 @@
      jamnya baru saja tiba didahulukan, supaya yang lain tidak ikut berbunyi. */
   R.notices = function (reminders, today, clock) {
     const list = R.active(R.rolled(reminders, today)).map((r) => ({ r: r, days: R.daysUntil(today, r.dueDate) }));
-    let due = list.filter((x) => x.days <= 0 || (x.r.status !== 'tunda' && (x.r.offsets || []).map(Number).indexOf(x.days) >= 0));
+    let due = list.filter((x) => (x.days <= 0 ? !R.waiting(x.r) : x.r.status !== 'tunda' && (x.r.offsets || []).map(Number).indexOf(x.days) >= 0));
     if (clock && due.length) {
       const minutes = (x) => { const p = R.timeOf(x.r, clock.fallback).split(':'); return p[0] * 60 + Number(p[1]); };
       /* Jam HP dan server bisa berbeda sedikit. */
@@ -162,7 +175,8 @@
     return due.sort((a, b) => a.days - b.days);
   };
 
-  R.attentionCount = (reminders, today) => R.active(R.rolled(reminders, today)).filter((r) => R.daysUntil(today, r.dueDate) <= 0).length;
+  R.attentionCount = (reminders, today) => R.active(R.rolled(reminders, today))
+    .filter((r) => R.daysUntil(today, r.dueDate) <= 0 && !R.waiting(r)).length;
 
   R.dueText = function (days, lang) {
     if (lang === 'en') {

@@ -3,7 +3,7 @@
  * File   : profil.js
  * Fungsi : Nama pengguna dan tanggal lahir: sapaan pagi, siang, sore, atau
  *          malam di Beranda, topi pesta kecil di samping nama saat ulang tahun, dan
- *          ucapannya di bagian insight.
+ *          ucapan kecil di bawah nama.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -50,16 +50,8 @@
       el('p', { class: 'greet-time' }, me.name ? hello + ',' : hello),
       el('button', { type: 'button', class: 'greet-name', onclick: P.open, 'aria-label': me.name ? t('hi.edit', { name: me.name }) : null },
         me.name ? el('span', { class: 'greet-who' }, me.name) : el('span', { class: 'greet-ask' }, t('hi.ask')),
-        birthday ? P.hat('on-name') : null));
-  };
-
-  P.wish = function () {
-    if (!P.todayIsBirthday()) return null;
-    const me = P.get();
-    return el('div', { class: 'wish', role: 'note' }, P.hat(),
-      el('div', null,
-        el('strong', null, me.name ? A.t('hi.birthday', { name: me.name }) : A.t('hi.birthdayPlain')),
-        el('p', null, A.t('hi.birthdayWish'))));
+        birthday ? P.hat('on-name') : null),
+      birthday ? el('p', { class: 'greet-wish', role: 'note' }, el('span', null, t('hi.birthday')), ' ', el('span', null, t('hi.birthdayWish'))) : null);
   };
 
   /* Isian nama dan tanggal lahir. */

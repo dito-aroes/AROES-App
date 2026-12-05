@@ -75,6 +75,32 @@
     const status = R.statusOf(r);
     return el('span', { class: 'status status-' + status }, A.statusName(status));
   };
+  A.autoBadge = (r) => (!R.isAuto(r) ? null : R.holdOf(r)
+    ? el('span', { class: 'status status-held' }, A.t('ad.held'))
+    : el('span', { class: 'status status-auto' }, A.t('ad.short')));
+
+  /* ---------- Autodebit ---------- */
+  /* Alasan satu periode ditahan, dengan nama sumber dananya. */
+  A.holdReason = function (r) {
+    const held = R.holdOf(r);
+    if (!held) return '';
+    const name = A.accountInfo(r.debitAccount, A.store.data.settings).name;
+    const key = 'ad.reason.' + (['funds', 'nobalance', 'nolimit', 'account', 'currency', 'past'].includes(held.reason) ? held.reason : 'funds');
+    const text = A.t(key, { name: name });
+    return held.reason === 'funds' && held.short ? text + ' ' + A.t('ad.shortBy', { amount: A.money(held.short, A.currencyOf(r)) }) : text;
+  };
+  A.holdNote = (r) => (R.holdOf(r) ? el('p', { class: 'ad-note' }, A.holdReason(r), ' ', A.t('ad.nothing')) : null);
+
+  A.retryDebit = (r) => A.setReminderStatus(r, R.statusOf(r), { retryDebit: true, debitHold: '' }, A.t('ad.retrying'));
+
+  /* Yang bisa dipakai sekarang: sisa limit untuk kartu, saldo untuk yang lain.
+     null bila belum diisi. Rumusnya sama dengan di server. */
+  function available(account) {
+    const credit = A.insights.isCredit(account);
+    if (credit ? typeof account.limit !== 'number' : account.opening === null) return null;
+    const balance = A.insights.balanceOf(A.store.data.transactions, account);
+    return A.cents(credit ? account.limit + balance : balance);
+  }
   A.overdueReminders = () => R.overdue(A.store.data.reminders, A.today());
 
   /* Menyimpan status baru tanpa mengubah isian lain. */
@@ -140,16 +166,22 @@
   /* Tiga keputusan untuk yang sudah lewat jatuh tempo. */
   A.decideButtons = function (reminder, before) {
     const t = A.t;
+    const held = R.holdOf(reminder);
     const run = (action) => () => { if (before) before(); action(reminder); };
-    return el('div', { class: 'decide' },
-      el('button', { type: 'button', class: 'btn btn-small btn-primary', onclick: run(A.openCompleteForm) }, A.icon('check'), t('rem.complete')),
+    const buttons = el('div', { class: 'decide' },
+      el('button', { type: 'button', class: 'btn btn-small ' + (held ? 'btn-secondary' : 'btn-primary'), onclick: run(A.openCompleteForm) }, A.icon('check'), t('rem.complete')),
       el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: run(A.openHoldForm) }, A.icon('pause'), t('rem.hold')),
       el('button', { type: 'button', class: 'btn btn-small btn-secondary btn-stop', onclick: run(A.cancelReminder) }, A.icon('ban'), t('rem.cancelShort')));
+    if (!held) return buttons;
+    return el('div', { class: 'decide-auto' },
+      el('button', { type: 'button', class: 'btn btn-small btn-primary btn-block ad-retry', onclick: run(A.retryDebit) }, A.icon('repeat'), t('ad.retry')),
+      buttons);
   };
 
   A.openActionSheet = function () {
     const t = A.t;
     const list = el('ul', { class: 'decide-list' });
+    const lead = el('p', { class: 'field-hint' });
     let sheet = null;
     let stop = null;
     function render() {
@@ -159,14 +191,16 @@
         el('div', { class: 'decide-head' },
           el('strong', null, r.title),
           el('span', { class: 'due due-overdue' }, R.dueText(R.daysUntil(A.today(), r.dueDate), A.lang))),
-        el('p', { class: 'decide-meta' }, A.statusBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))),
+        el('p', { class: 'decide-meta' }, A.statusBadge(r), A.autoBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))),
+        A.holdNote(r),
         A.decideButtons(r))));
+      lead.textContent = t(items.some(R.holdOf) ? 'ad.actionLead' : 'rem.actionLead');
     }
     if (!A.overdueReminders().length) return;
     sheet = A.ui.sheet({
       title: t('rem.actionTitle'),
       className: 'sheet-form sheet-decide',
-      body: [el('p', { class: 'field-hint' }, t('rem.actionLead')), list],
+      body: [lead, list],
       footer: [el('button', { type: 'button', class: 'btn btn-block btn-secondary', onclick: () => sheet.close() }, t('rem.later'))],
       onClose: () => { if (stop) stop(); stop = null; sheet = null; }
     });
@@ -235,15 +269,70 @@
     }
 
     const picker = A.offsetPicker(offsets, () => R.maxDays(...chosenRepeat()));
+    /* Autodebit: hanya untuk yang berulang. Server lama belum mengenalnya. */
+    const supported = !A.serverTooOld(S.data.version);
+    let auto = !!(editing && existing.autoDebit && existing.repeatEvery);
+    const accounts = A.accountList(S.data.settings).filter((a) => a.active && A.isMoneyAccount(a.id));
+    if (auto && existing.debitAccount && !accounts.some((a) => a.id === existing.debitAccount)) {
+      accounts.push(A.accountInfo(existing.debitAccount, S.data.settings));
+    }
+    const debit = el('select', { value: (editing && existing.debitAccount) || '', class: 'ad-account' },
+      el('option', { value: '' }, t('acc.choose')),
+      accounts.map((a) => el('option', { value: a.id }, a.name + (A.isMultiCurrency() ? ' (' + a.currency + ')' : ''))));
+    const autoNow = el('p', { class: 'field-hint ad-now', role: 'status' });
+    const autoWhen = el('p', { class: 'field-hint ad-when' });
+    const autoFields = el('div', { class: 'ad-fields' }, A.ui.field(t('ad.account'), debit), autoNow, autoWhen,
+      el('p', { class: 'field-hint' }, t('ad.only')));
+    const autoToggle = A.ui.toggle(t('ad.title'), t('ad.hint'), auto, (v) => { auto = v; syncAuto(); });
+    autoToggle.classList.add('ad-toggle');
+    const autoBox = el('div', { class: 'ad-box' }, supported ? [autoToggle, autoFields] : el('p', { class: 'field-hint' }, t('ad.oldServer')));
+    let costField = null;
+
+    function syncAuto() {
+      const repeats = repeat.value !== 'none';
+      const on = auto && repeats;
+      autoBox.hidden = !repeats;
+      autoFields.hidden = !on;
+      fixedToggle.hidden = !repeats || on;
+      if (costField) {
+        costField.querySelector('label').replaceChildren(...[t(on ? 'ad.amount' : 'rem.fieldCost'), on ? null : A.ui.optTag()].filter(Boolean));
+      }
+      /* Mata uangnya mengikuti sumber yang ditarik. */
+      const account = accounts.find((a) => a.id === debit.value);
+      const follows = !!(on && account && account.active);
+      currencyButton.disabled = follows;
+      if (follows && account.currency !== currency) {
+        currency = account.currency;
+        currencyButton.set(currency);
+      }
+      if (!on) return;
+      const left = account ? available(account) : null;
+      const credit = !!account && A.insights.isCredit(account);
+      const short = left !== null && cost.amount() > Math.max(0, left);
+      autoNow.hidden = !account;
+      autoNow.classList.toggle('warn', !!account && (left === null || short));
+      if (account) {
+        A.setText(autoNow, left === null ? t(credit ? 'ad.noLimit' : 'ad.noBalance')
+          : t(credit ? 'ad.limitNow' : 'ad.balanceNow', { amount: A.money(Math.max(0, left), account.currency) }) + (short ? ' ' + t('ad.notEnough') : ''));
+      }
+      const clock = time.value.slice(0, 5) || defaultTime;
+      const date = due.value;
+      const soon = date === today && clock <= A.timeNow();
+      A.setText(autoWhen, !A.isDate(date) ? '' : soon ? t('ad.now') : t('ad.when', { date: A.fmtDate(date), time: A.fmtTime(clock) }));
+    }
+
     function syncRepeat() {
       custom.hidden = repeat.value !== 'custom';
-      fixedToggle.hidden = repeat.value === 'none';
       picker.render();
+      syncAuto();
     }
     repeat.addEventListener('change', syncRepeat);
     every.addEventListener('input', picker.render);
     unit.addEventListener('change', picker.render);
-    syncRepeat();
+    debit.addEventListener('change', syncAuto);
+    cost.addEventListener('input', syncAuto);
+    due.addEventListener('change', syncAuto);
+    time.addEventListener('change', syncAuto);
 
     const location = el('input', { type: 'text', maxlength: '300', placeholder: t('rem.locationPh'), value: base.location || '' });
     const link = el('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', maxlength: '500', placeholder: 'https://', value: base.link || '' });
@@ -268,8 +357,15 @@
       const url = R.normalizeLink(link.value);
       if (url === null) return fail(t('err.invalid_link'), link);
       if (!R.validPhone(phone.value)) return fail(t('err.invalid_phone'), phone);
-      const now = new Date().toISOString();
+      const debiting = auto && repeatEvery > 0;
       const dueChanged = editing && due.value !== existing.dueDate;
+      const newlyAuto = debiting && !(editing && existing.autoDebit);
+      if (debiting) {
+        if (!(cost.amount() > 0)) return fail(t('ad.errAmount'), cost);
+        if (!debit.value) return fail(t('ad.errAccount'), debit);
+        if ((newlyAuto || dueChanged) && due.value < today) return fail(t('ad.errPast'), due);
+      }
+      const now = new Date().toISOString();
       const sameSchedule = editing && !dueChanged && repeatEvery === existing.repeatEvery && repeatUnit === existing.repeatUnit;
       const record = {
         id: editing ? existing.id : A.uid(),
@@ -282,7 +378,12 @@
         repeatUnit: repeatUnit,
         offsets: R.cleanOffsets(Array.from(offsets), R.maxDays(repeatEvery, repeatUnit)),
         notifyTime: R.isTime(time.value.slice(0, 5)) && time.value.slice(0, 5) !== defaultTime ? time.value.slice(0, 5) : '',
-        autoNext: repeatEvery > 0 && fixed,
+        autoNext: repeatEvery > 0 && fixed && !debiting,
+        autoDebit: debiting,
+        debitAccount: debiting ? debit.value : '',
+        /* Penahanan hanya lepas bila yang menyebabkannya diubah (server memutuskan). */
+        debitHold: debiting && editing && existing.autoDebit && !dueChanged && existing.debitAccount === debit.value &&
+          existing.estCost === cost.amount() && A.currencyOf(existing) === currency ? existing.debitHold || '' : '',
         anchor: !repeatEvery ? '' : sameSchedule ? R.anchorOf(existing) : due.value,
         location: location.value.trim(),
         link: url,
@@ -337,9 +438,12 @@
         else if (status === 'tunda') A.openHoldForm(existing);
         else A.setReminderStatus(existing, status);
       };
+      const held = R.holdOf(existing);
       let control;
-      if (open && days < 0) {
-        control = el('div', { class: 'decide-box' }, el('p', { class: 'decide-ask' }, t('rem.actionOne')), A.decideButtons(existing, leave));
+      if (open && (held || (days < 0 && !R.waiting(existing)))) {
+        control = el('div', { class: 'decide-box' }, el('p', { class: 'decide-ask' }, t(held ? 'ad.ask' : 'rem.actionOne')), A.holdNote(existing), A.decideButtons(existing, leave));
+      } else if (open && days < 0) {
+        control = el('p', { class: 'ad-note quiet' }, t('ad.waiting'));
       } else if (open) {
         control = el('div', { class: 'status-pick' },
           el('span', { class: 'label' }, t('rem.status')),
@@ -380,7 +484,7 @@
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.fieldNotify'), A.ui.optTag()), picker.node, el('p', { class: 'field-hint' }, t('rem.dayHNote'))),
         A.ui.field(t('rem.fieldTime'), time, t('rem.timeHint', { zone: A.zoneName(), time: A.fmtTime(defaultTime) })),
         A.ui.field(t('rem.fieldRepeat'), repeat), custom, fixedToggle,
-        A.moneyField(t('rem.fieldCost'), cost, currencyButton, null, true),
+        (costField = A.moneyField(t('rem.fieldCost'), cost, currencyButton, null, true)), autoBox,
         A.ui.field(t('rem.fieldCategory'), category),
         A.ui.field(t('rem.fieldLocation'), location, null, true),
         A.ui.field(t('rem.fieldLink'), link, null, true),
@@ -394,6 +498,8 @@
       onClose: () => attached.dispose()
     });
     sheet.body.addEventListener('input', clearError);
+    sheet.body.addEventListener('change', clearError);
+    syncRepeat();
   };
 
   A.openCompleteForm = function (reminder) {
@@ -414,7 +520,8 @@
       .map((x) => (S.data.transactions.find((y) => y.id === x.txId) || {}).account)
       .find((id) => accounts.some((a) => a.id === id));
     const multi = A.isMultiCurrency();
-    const account = el('select', { value: paid || (accounts.length === 1 ? accounts[0].id : '') },
+    const usual = reminder.autoDebit && accounts.some((a) => a.id === reminder.debitAccount) ? reminder.debitAccount : paid;
+    const account = el('select', { value: usual || (accounts.length === 1 ? accounts[0].id : '') },
       el('option', { value: '' }, t('acc.choose')),
       accounts.map((a) => el('option', { value: a.id }, a.name + (multi ? ' (' + a.currency + ')' : ''))));
     const accountField = A.ui.field(t('rem.account'), account);
@@ -455,7 +562,7 @@
         const fromDue = R.nextFrom(R.anchorOf(reminder), reminder.repeatEvery, reminder.repeatUnit, after);
         const fromDone = R.addInterval(done, reminder.repeatEvery, reminder.repeatUnit);
         out.push({ id: 'due', date: fromDue, label: t('rem.nextFromDue', { date: A.fmtDate(fromDue) }) });
-        if (!reminder.autoNext && fromDone !== fromDue) out.push({ id: 'done', date: fromDone, label: t('rem.nextFromDone', { date: A.fmtDate(fromDone) }) });
+        if (!reminder.autoNext && !reminder.autoDebit && fromDone !== fromDue) out.push({ id: 'done', date: fromDone, label: t('rem.nextFromDone', { date: A.fmtDate(fromDone) }) });
       } else {
         [1, 3, 6].forEach((n) => out.push({ id: 'm' + n, date: A.addMonths(done, n), label: t('rem.plusMonth', { n: n }) + ' (' + A.fmtDate(A.addMonths(done, n)) + ')' }));
         out.push({ id: 'y1', date: A.addMonths(done, 12), label: t('rem.plusYear') + ' (' + A.fmtDate(A.addMonths(done, 12)) + ')' });

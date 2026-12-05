@@ -403,24 +403,6 @@
   /* ---------- Kartu utama di Beranda ---------- */
   M.showOnHome = (card) => { A.prefs.homeCard = card; A.savePrefs(); A.refresh(); };
 
-  /* Ringkasan aset di bawah total dana. */
-  M.summaryRow = function () {
-    const t = A.t;
-    const assets = ordered();
-    if (!assets.length) return null;
-    refreshIfStale();
-    const main = A.mainCurrency();
-    const totals = M.totals(assets);
-    const first = totals.find((x) => x.currency === main) || totals[0];
-    const others = totals.filter((x) => x !== first);
-    return el('button', { type: 'button', class: 'hero-credit hero-asset', onclick: () => M.showOnHome('aset') },
-      el('span', null, t('home.assetRow', { n: assets.length })),
-      el('strong', null, A.money(first.balance, first.currency)),
-      others.length ? el('strong', { class: 'hero-asset-other' }, others.map((x) => A.money(x.balance, x.currency)).join(', ')) : null,
-      first.gain === null ? el('small', null, t('asset.separate'))
-        : el('small', null, t(first.gain < 0 ? 'asset.loss' : 'asset.gain') + ': ', el('b', { class: tone(first.gain) }, signed(first))));
-  };
-
   /* Isi kartu utama saat Beranda menampilkan aset: pilihan jenis, nilai,
      untung atau rugi, sebaran, dan waktu harga diambil. */
   M.homeHero = function (tabs) {

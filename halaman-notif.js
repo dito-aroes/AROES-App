@@ -49,7 +49,8 @@
     const r = data.reminders.find((i) => i.id === entry.ref);
     if (!r) return { icon: 'navReminder', title: t('inbox.gone'), lines: [], record: null };
     const due = A.fmtDate(entry.due, { day: 'numeric', month: 'short' });
-    const text = entry.detail === 'lewat' ? t('inbox.overdue', { date: due })
+    const text = String(entry.detail).indexOf('ad:') === 0 ? t('ad.inbox', { date: due, reason: t('ad.inbox.' + entry.detail.slice(3)) })
+      : entry.detail === 'lewat' ? t('inbox.overdue', { date: due })
       : entry.detail === '0' ? t('inbox.dueDay', { date: due }) : t('inbox.before', { n: entry.detail, date: due });
     return { icon: 'navReminder', title: r.title, lines: [text], record: r };
   };

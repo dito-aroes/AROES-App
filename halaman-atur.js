@@ -3,7 +3,7 @@
  * File   : halaman-atur.js
  * Fungsi : Pengaturan: bahasa, tampilan, mata uang dan kurs, kunci
  *          aplikasi, privasi, pencatatan otomatis, kategori, notifikasi,
- *          data, dan sambungan.
+ *          data, sambungan, dan hapus semua data.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -322,6 +322,45 @@
     A.store.disconnect();
   };
 
+  /* ---------- Hapus semua data ---------- */
+  const GONE = ['tx', 'funds', 'assets', 'reminders', 'learned', 'files'];
+  const KEPT = ['settings', 'login'];
+
+  async function runWipe() {
+    const t = A.t;
+    try {
+      const done = await A.lock.guard(() => A.store.wipe());
+      if (!done) return;
+      const left = done.value && done.value.filesLeft;
+      A.go('beranda');
+      A.ui.toast(t(left ? 'wipe.doneFiles' : 'wipe.done'), left ? 'error' : 'success', 9000);
+    } catch (e) {
+      A.ui.toast(t('wipe.failed', { reason: A.errorText(e.code) }), 'error', 9000);
+    }
+  }
+
+  function openWipe() {
+    const t = A.t;
+    const list = (title, keys, kind) => el('div', { class: 'wipe-group ' + kind },
+      el('h3', null, title), el('ul', null, keys.map((k) => el('li', null, A.lock.t('wipe.item.' + k)))));
+    const outdated = A.serverTooOld(A.store.data.version);
+    let sheet = null;
+    sheet = A.ui.sheet({
+      title: t('wipe.title'), className: 'sheet-form sheet-wipe',
+      body: [
+        el('p', { class: 'wipe-warn', role: 'alert' }, t('wipe.warn')),
+        list(t('wipe.gone'), GONE, 'gone'),
+        list(t('wipe.kept'), KEPT, 'kept'),
+        el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => A.excel.export() }, A.icon('download'), t('wipe.export')),
+        outdated ? el('p', { class: 'form-error' }, t('wipe.oldServer')) : null
+      ],
+      footer: el('button', {
+        type: 'button', class: 'btn btn-danger btn-block wipe-next', disabled: outdated,
+        onclick: () => { sheet.close(); runWipe(); }
+      }, t('wipe.next'))
+    });
+  }
+
   function lockSettings() {
     const t = A.t;
     const L = A.lock;
@@ -400,6 +439,9 @@
           button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
           sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
           button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
+        group(t('wipe.group'), el('div', { class: 'row-block stack' },
+          el('p', { class: 'row-hint' }, t('wipe.groupHint')),
+          button(t('wipe.open'), openWipe, 'btn-danger btn-block wipe-open', 'trash'))),
         group(t('contact.title'), el('div', { class: 'row-block stack' },
           el('p', { class: 'row-hint' }, t('contact.groupHint')),
           button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),

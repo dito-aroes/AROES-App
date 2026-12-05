@@ -205,7 +205,6 @@
         estimate ? el('p', { class: 'estimate-line' }, estimate) : null,
         chosen ? null : A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         chosen ? null : A.creditSummary(data, accounts, () => A.showFunds()),
-        chosen ? null : A.assets.summaryRow(),
         credit ? A.creditMeter(credit, currency) : null,
         chosen && chosen.number ? A.ui.numberLine(chosen) : null,
         unset ? el('button', { type: 'button', class: 'hero-hint', onclick: () => (chosen ? A.openAccountSheet(chosen.id) : A.showFunds()) },
@@ -234,17 +233,18 @@
     if (!active.length) return null;
     let soon = active.filter((r) => R.daysUntil(today, r.dueDate) <= 14);
     if (!soon.length) soon = active.slice(0, 1);
-    const late = A.overdueReminders().length;
+    const waiting = A.overdueReminders();
+    const late = waiting.length;
     return A.section(t('home.reminders'), A.linkButton(t('common.seeAll'), () => A.go('pengingat')),
       late ? el('button', { type: 'button', class: 'notice warn', onclick: A.openActionSheet },
-        el('span', null, t('rem.overdueNotice', { n: late })), el('strong', null, t('rem.overdueAct'))) : null,
+        el('span', null, t(waiting.some(R.holdOf) ? 'ad.notice' : 'rem.overdueNotice', { n: late })), el('strong', null, t('rem.overdueAct'))) : null,
       el('ul', { class: 'list' }, soon.slice(0, 3).map((r) => {
         const days = R.daysUntil(today, r.dueDate);
         const info = A.categoryInfo(r.category, 'pengeluaran', A.store.data.settings);
         return el('li', null, el('button', { type: 'button', class: 'tx', onclick: () => A.openReminderForm({ reminder: r }) },
           el('span', { class: 'tx-icon reminder' }, A.icon(info.icon)),
           el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, r.title),
-            el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })))),
+            el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })))),
           el('span', { class: 'tx-side' }, el('span', { class: 'due due-' + R.group(r, today) }, R.dueText(days, A.lang)),
             r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null)));
       })));
@@ -272,7 +272,6 @@
     if (current.largest) row(t('insight.largest'), money(current.largest.amount), (current.largest.merchant || current.largest.note || A.categoryInfo(current.largest.category, 'pengeluaran', settings).name) + ', ' + A.fmtDate(current.largest.date, { day: 'numeric', month: 'short' }));
     if (info.projection) row(t('insight.projection'), money(info.projection));
     return A.section(t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : ''), null,
-      A.profile.wish(),
       current.expense ? el('dl', { class: 'insights' }, rows) : el('p', { class: 'muted' }, t('insight.empty')));
   }
 
@@ -291,7 +290,6 @@
          bawahnya diganti dengan daftar aset dan pantauan harga. */
       if (A.prefs.homeCard === 'aset') {
         const assetSide = A.assets.homeSections();
-        if (A.profile.todayIsBirthday()) assetSide.unshift(A.section(t('home.insights'), null, A.profile.wish()));
         /* Di HP urutannya kartu, daftar aset dan pantauan, baru pengingat. Di
            layar lebar pengingat tetap di bawah kartu, di kolom kiri. */
         const card = A.assets.homeHero(cardTabs('aset'));
@@ -311,7 +309,6 @@
       parts.push(A.cards.draftNotice(), A.cards.section(), reminderSection());
 
       if (!data.transactions.length) {
-        if (A.profile.todayIsBirthday()) side.push(A.section(t('home.insights'), null, A.profile.wish()));
         side.push(A.ui.empty('wallet', t('home.emptyTitle'), t('home.emptyText')));
       } else {
         side.push(insightSection(info, state.period, main));

@@ -28,7 +28,7 @@
   });
   const emptyData = () => ({
     transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], calendar: {}, settings: defaultSettings(),
-    rates: { idr: {}, updatedAt: '', error: '' },
+    rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
 
@@ -125,6 +125,7 @@
           if (rem) {
             if (op.nextDue) { rem.dueDate = op.nextDue; rem.anchor = op.nextAnchor || ''; rem.status = 'aktif'; }
             else rem.status = 'selesai';
+            rem.debitHold = '';
           }
         }
         break;
@@ -139,7 +140,8 @@
     status: 'idle',
     errorCode: '',
     lastSync: 0,
-    onBackgroundError: null
+    onBackgroundError: null,
+    onDataReset: null
   });
   S.applyOp = applyOp;
   /* Jadwal tetap yang sudah lewat dimajukan (server melakukan hal yang sama). */
@@ -210,13 +212,24 @@
   const waiting = new Map();
   let running = null;
   let again = false;
+  /* Sedang menghapus semua data: sinkron lain menunggu. */
+  let wiping = false;
+
+  /* Data di server sudah dihapus: salinan turunannya di HP ini ikut dibuang. */
+  function forgetCopies() {
+    A.save('arus.topup', null);
+    if (A.assets) A.assets.forget();
+    if (A.attachments) A.attachments.clear();
+    A.prefs.account = '';
+    A.savePrefs();
+  }
 
   function settle(op, result) {
     const resolve = waiting.get(op.opId);
     if (resolve) {
       waiting.delete(op.opId);
       resolve(result);
-    } else if (!result.ok && !result.queued && S.onBackgroundError) {
+    } else if (!result.ok && !result.queued && result.error !== 'data_reset' && S.onBackgroundError) {
       S.onBackgroundError(result);
     }
   }
@@ -226,10 +239,12 @@
       again = false;
       const config = S.config;
       const batch = S.outbox.slice(0, 100);
+      /* Penanda penghapusan data terakhir yang sudah diketahui HP ini. */
+      const known = S.data.version ? S.data.resetAt || '' : undefined;
       S.status = 'syncing';
       S.emit();
       try {
-        const res = await A.api('sync', { ops: batch });
+        const res = await A.api('sync', { ops: batch, reset: known });
         if (S.config !== config) return;
         const done = new Map((res.results || []).map((r) => [r.opId, r]));
         batch.forEach((op) => {
@@ -237,6 +252,13 @@
           if (r && !r.ok && A.log) A.log('simpan', op.type + ' ditolak: ' + r.error);
         });
         S.outbox = S.outbox.filter((op) => !done.has(op.opId));
+        /* Dihapus dari perangkat lain: semua antrean dibuat sebelum HP ini tahu. */
+        const wiped = known !== undefined && (res.data.resetAt || '') !== known;
+        const dropped = wiped ? S.outbox : [];
+        if (wiped) {
+          S.outbox = [];
+          forgetCopies();
+        }
         const next = normalize(res.data);
         S.outbox.forEach((op) => applyOp(next, op));
         S.data = next;
@@ -245,10 +267,15 @@
         S.lastSync = Date.now();
         S.persist();
         S.emit();
+        let lost = dropped.length;
         batch.forEach((op) => {
           const r = done.get(op.opId);
-          if (r) settle(op, r.ok ? { ok: true } : { ok: false, error: r.error });
+          if (!r) return;
+          if (r.error === 'data_reset') lost++;
+          settle(op, r.ok ? { ok: true } : { ok: false, error: r.error });
         });
+        dropped.forEach((op) => settle(op, { ok: false, error: 'data_reset' }));
+        if (lost && S.onDataReset) S.onDataReset(lost);
         if (S.outbox.length && done.size) again = true;
       } catch (err) {
         if (S.config !== config) return;
@@ -264,7 +291,7 @@
   }
 
   S.sync = function () {
-    if (!S.config) return Promise.resolve();
+    if (!S.config || wiping) return Promise.resolve();
     if (running) {
       again = true;
       return running;
@@ -288,6 +315,32 @@
     return Promise.all(results).then((list) => list.find((r) => !r.ok && !r.queued) || list.find((r) => !r.ok) || { ok: true });
   };
   S.enqueue = (op) => S.enqueueMany([op]);
+
+  /* Menghapus semua data di server (pengaturan dan login tetap), lalu di HP. */
+  S.wipe = async function () {
+    const config = S.config;
+    if (!config) throw new ApiError('not_connected');
+    while (running) await running;
+    wiping = true;
+    let res;
+    try {
+      res = await A.api('wipe', { confirm: 'HAPUS-SEMUA-DATA' }, config, 180000);
+      if (S.config !== config) return res;
+      const dropped = S.outbox;
+      S.outbox = [];
+      forgetCopies();
+      S.data = normalize(res.data);
+      S.status = 'ok';
+      S.errorCode = '';
+      S.lastSync = Date.now();
+      S.persist();
+      S.emit();
+      dropped.forEach((op) => settle(op, { ok: true }));
+    } finally {
+      wiping = false;
+    }
+    return res;
+  };
 
   A.isServerUrl = (url) => /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url);
 

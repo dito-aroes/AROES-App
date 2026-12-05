@@ -384,7 +384,11 @@
 
     let source = null;
     if (fromPhoto) source = el('p', { class: 'notice info' }, t('tx.fromPhoto'));
-    else if (editing && tx.source && !['manual', 'pengingat', 'foto'].includes(tx.source)) {
+    else if (editing && tx.source === 'autodebit') {
+      source = el('div', { class: 'source-note' },
+        el('p', null, el('strong', null, t('tx.fromAuto')), tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null),
+        tx.raw ? el('p', { class: 'raw' }, A.maskText(tx.raw)) : null);
+    } else if (editing && tx.source && !['manual', 'pengingat', 'foto'].includes(tx.source)) {
       source = el('div', { class: 'source-note' },
         el('p', null, el('strong', null, t('tx.fromNotif', { source: tx.source })), tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null),
         tx.raw ? el('p', { class: 'raw' }, A.maskText(tx.raw)) : null);

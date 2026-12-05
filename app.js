@@ -351,15 +351,30 @@
     S.enqueue({ type: 'settings', patch: { lang: lang } });
   };
 
+  /* ---------- Pindah menu ---------- */
+  /* Halaman masuk dari arah menu yang dituju: kanan bila lebih ke kanan di
+     navigasi (atau dibuka dari bilah atas), kiri bila sebaliknya. */
+  function slideIn(from, to) {
+    if (!shell || from === to) return;
+    const view = shell.view;
+    view.classList.remove('enter-next', 'enter-prev');
+    /* Dibaca sekali supaya animasinya bisa diulang. */
+    void view.offsetWidth;
+    view.classList.add(ROUTES.indexOf(to) > ROUTES.indexOf(from) ? 'enter-next' : 'enter-prev');
+  }
+
   /* ---------- Peristiwa ---------- */
   S.subscribe(onStore);
   S.onBackgroundError = (result) => A.ui.toast(A.t('save.failed', { reason: A.errorText(result.error) }), 'error');
+  S.onDataReset = (n) => A.ui.toast(A.t('wipe.dropped', { n: n }), 'error', 9000);
 
   window.addEventListener('hashchange', () => {
+    const from = route;
     parseHash();
     if (!shell) return;
     A.refresh();
     window.scrollTo(0, 0);
+    slideIn(from, route);
     openPending();
   });
   window.addEventListener('online', () => S.sync());

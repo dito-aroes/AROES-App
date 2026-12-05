@@ -44,6 +44,7 @@
     const meta = [A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short', year: r.dueDate.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })];
     if (r.notifyTime) meta.push(A.fmtTime(r.notifyTime));
     if (r.repeatEvery) meta.push(A.repeatLabel(r).toLowerCase());
+    if (R.isAuto(r)) meta.push(A.accountInfo(r.debitAccount, A.store.data.settings).short);
     const actions = A.reminderActions(r, true);
     const files = A.attachments.countFor(r, 'rem');
     return el('li', { class: 'rem rem-' + group },
@@ -51,15 +52,16 @@
         el('span', { class: 'tx-icon reminder' }, A.icon(info.icon)),
         el('span', { class: 'tx-main' },
           el('span', { class: 'tx-title' }, r.title),
-          el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r),
+          el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r),
             files ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: files }) }, A.icon('clip')) : null,
             el('span', null, meta.join(', '))),
           r.location && !/^https?:/i.test(r.location) ? el('span', { class: 'tx-sub' }, el('span', null, r.location)) : null),
         el('span', { class: 'tx-side' },
           open ? el('span', { class: 'due due-' + group }, R.dueText(R.daysUntil(today, r.dueDate), A.lang)) : null,
           r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null)),
-      !open ? null : group === 'overdue'
-        ? el('div', { class: 'rem-foot rem-foot-late' }, actions, A.decideButtons(r))
+      !open ? null : R.holdOf(r) || (group === 'overdue' && !R.waiting(r))
+        ? el('div', { class: 'rem-foot rem-foot-late' }, A.holdNote(r), actions, A.decideButtons(r))
+        : group === 'overdue' ? el('div', { class: 'rem-foot' }, el('p', { class: 'ad-note quiet' }, t('ad.waiting')), actions)
         : el('div', { class: 'rem-foot' },
           actions || el('span'),
           el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.openCompleteForm(r) }, A.icon('check'), t('rem.done'))));

@@ -298,12 +298,18 @@
     };
 
     const repeat = (r) => (r.repeatEvery ? A.repeatLabel(r) + (r.autoNext ? ', ' + t('rem.fixedShort') : '') : '');
+    const debit = (r) => {
+      if (!r.autoDebit) return '';
+      const name = A.accountInfo(r.debitAccount, data.settings).name;
+      const held = window.ArusReminder.holdOf(r);
+      return held ? name + ' (' + t('ad.held') + ': ' + t('ad.inbox.' + held.reason) + ')' : name;
+    };
     const reminders = {
       name: t('xl.sheetReminders'), filter: true,
-      columns: [col(t('xl.title'), 30), col(t('xl.due'), 13, 'date'), col(t('xl.category'), 18), col(t('xl.estimate'), 18), col(t('xl.repeat'), 18),
+      columns: [col(t('xl.title'), 30), col(t('xl.due'), 13, 'date'), col(t('xl.category'), 18), col(t('xl.estimate'), 18), col(t('xl.repeat'), 18), col(t('xl.autodebit'), 30),
         col(t('xl.notify'), 44), col(t('xl.location'), 28), col(t('xl.link'), 32), col(t('xl.phone'), 18), col(t('xl.note'), 32), col(t('xl.status'), 16), col(t('xl.proof'), 60)],
       rows: data.reminders.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map((r) => [
-        r.title, r.dueDate, cat(r.category, 'pengeluaran'), money(r.estCost || 0, A.currencyOf(r)), repeat(r),
+        r.title, r.dueDate, cat(r.category, 'pengeluaran'), money(r.estCost || 0, A.currencyOf(r)), repeat(r), debit(r),
         (r.offsets || []).concat(0).map((o) => window.ArusReminder.offsetLabel(o, A.lang)).join(', ') + ' (' + A.fmtTime(window.ArusReminder.timeOf(r, window.ArusReminder.hourTime((data.settings.notify || {}).hour || 8))) + ')',
         r.location || '', r.link || '', r.phone || '', r.note || '',
         t('rem.status.' + window.ArusReminder.statusOf(r)),

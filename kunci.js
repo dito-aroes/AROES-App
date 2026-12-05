@@ -3,7 +3,8 @@
  * File   : kunci.js
  * Fungsi : Kunci layar: passcode 6 digit (wajib dibuat di awal), biometrik
  *          (Face ID, sidik jari) sebagai cara utama di HP, "Lupa passcode"
- *          lewat kode email, dan pintasan kartu e-money.
+ *          lewat kode email, pintasan kartu e-money, dan verifikasi ulang
+ *          sebelum menghapus semua data.
  *          Passcode tidak disimpan apa adanya, hanya sidik (hash) bergaram.
  * Batasan: Ini mengunci tampilan, bukan mengenkripsi data di HP. Akses ke
  *          server tetap dijaga oleh kode rahasia.
@@ -38,6 +39,10 @@
   let timer = 0;
   /* Yang diminta dari pintasan e-money, dijalankan sesudah kunci terbuka. */
   let wanted = null;
+  /* Verifikasi sebelum menghapus data: pekerjaan yang menunggu, dan apakah
+     aplikasi sempat ditinggal lebih lama dari batas kunci. */
+  let guarded = null;
+  let strayed = false;
 
   const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const toBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -191,7 +196,10 @@
     saved = null;
     A.save(KEY, null);
     A.save(SENT_KEY, null);
+    const job = guarded;
+    guarded = null;
     unseal();
+    if (job) job.resolve(null);
   };
 
   /* ---------- Layar kunci ---------- */
@@ -267,13 +275,16 @@
   }
 
   /* Harus dipanggil langsung dari ketukan (aturan Safari). */
-  function openWithFace(error, control) {
+  function openWithFace(error, control, then) {
     if (asking) return;
     error.textContent = '';
+    const mine = view;
     const work = L.verify();
     control.disabled = true;
     work.then(() => {
+      if (view !== mine) return;
       forgive();
+      if (then) return then();
       /* Pengguna lama yang belum punya passcode membuatnya sekarang. */
       if (L.needsPin()) go('create', { flow: 'setup' });
       else unseal();
@@ -306,13 +317,19 @@
     });
   }
 
+  /* Kode email berlaku hanya untuk keperluan saat diminta. */
+  const verifying = () => !!view && view.flow === 'verify';
+  const purpose = () => (verifying() ? 'wipe' : 'passcode');
+
   async function sendCode(button, error) {
     button.disabled = true;
     button.textContent = t('lock.sending');
     error.textContent = '';
+    const wanted = purpose();
     try {
-      const res = await A.api('lockCodeSend', { lang: A.lang });
-      A.save(SENT_KEY, { at: Date.now(), email: res.email, minutes: res.minutes });
+      const res = await A.api('lockCodeSend', { lang: A.lang, purpose: wanted });
+      A.save(SENT_KEY, { at: Date.now(), email: res.email, minutes: res.minutes, purpose: wanted });
+      if (!screen || purpose() !== wanted) return;
       go('code', { message: '' });
     } catch (e) {
       button.disabled = false;
@@ -322,7 +339,7 @@
   }
   const recentCode = () => {
     const sent = A.load(SENT_KEY, null);
-    return sent && Date.now() - sent.at < (sent.minutes || 10) * 60000 ? sent : null;
+    return sent && (sent.purpose || 'passcode') === purpose() && Date.now() - sent.at < (sent.minutes || 10) * 60000 ? sent : null;
   };
 
   const VIEWS = {
@@ -399,19 +416,22 @@
         el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: () => finish(t('lock.saved')) }, t('lock.later'))];
     },
     forgot: function () {
+      const wipe = verifying();
       const error = errorLine();
       const send = el('button', { type: 'button', class: 'btn btn-primary btn-block' }, t('lock.send'));
       send.addEventListener('click', () => sendCode(send, error));
-      return [title(t('lock.forgot')), note(t('lock.forgotText')), error, send,
+      return [title(t(wipe ? 'wipe.mailTitle' : 'lock.forgot')), note(t(wipe ? 'wipe.mailText' : 'lock.forgotText')), error, send,
         recentCode() ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => go('code') }, t('lock.haveCode')) : null,
-        el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: () => go('enter') }, t('common.cancel')),
-        link(t('lock.noEmail'), () => go('erase'))];
+        wipe && (L.hasPin() || L.canFace()) ? link(t('common.back'), () => go('verify', { usePin: false, message: '' })) : null,
+        el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: wipe ? abandon : () => go('enter') }, t('common.cancel')),
+        wipe ? null : link(t('lock.noEmail'), () => go('erase'))];
     },
     code: function () {
       const sent = recentCode() || { email: '', minutes: 10 };
       const input = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '12', class: 'lock-code', 'aria-label': t('lock.codeLabel'), placeholder: '••••••' });
       const error = errorLine(view.message);
-      const check = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, t('lock.codeCheck'));
+      const label = t(verifying() ? 'wipe.codeCheck' : 'lock.codeCheck');
+      const check = el('button', { type: 'submit', class: 'btn btn-block ' + (verifying() ? 'btn-danger' : 'btn-primary') }, label);
       input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, LENGTH); error.textContent = ''; });
       const form = el('form', { class: 'lock-form', novalidate: true }, input, error, check);
       form.addEventListener('submit', async (e) => {
@@ -420,15 +440,18 @@
         if (input.value.length !== LENGTH) { error.textContent = t('lock.codeShort'); return A.ui.shake(input); }
         check.disabled = true;
         check.textContent = t('lock.checking');
+        const mine = view;
         try {
-          await A.api('lockCodeCheck', { code: input.value });
+          await A.api('lockCodeCheck', { code: input.value, purpose: purpose() });
+          if (view !== mine) return;
           /* Passcode lama tetap berlaku sampai yang baru tersimpan. */
           forgive();
           A.save(SENT_KEY, null);
-          go('create', { flow: 'recover', message: '' });
+          if (verifying()) passed();
+          else go('create', { flow: 'recover', message: '' });
         } catch (err) {
           check.disabled = false;
-          check.textContent = t('lock.codeCheck');
+          check.textContent = label;
           error.textContent = err.code === 'unknown_action' ? t('lock.oldServer') : A.errorText(err.code);
           input.value = '';
           A.ui.shake(input);
@@ -439,8 +462,31 @@
         await sendCode(resend, error);
         if (resend.isConnected) resend.textContent = t('lock.resend');
       });
-      return [title(t('lock.codeTitle')), note(t('lock.codeText', { email: sent.email, n: sent.minutes })), form, resend,
-        link(t('common.cancel'), () => go('enter', { message: '' }))];
+      return [title(t('lock.codeTitle')), note(t('lock.codeText', { email: sent.email, n: sent.minutes })),
+        verifying() ? note(t('wipe.codeWarn')) : null, form, resend,
+        link(t('common.cancel'), verifying() ? abandon : () => go('enter', { message: '' }))];
+    },
+    /* Verifikasi ulang sebelum menghapus: biometrik, passcode, atau kode email. */
+    verify: function () {
+      const mail = link(t('wipe.useMail'), () => go('forgot', { message: '' }));
+      const cancel = el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: abandon }, t('common.cancel'));
+      if (L.canFace() && !view.usePin) {
+        const error = errorLine(view.message);
+        const open = el('button', { type: 'button', class: 'btn btn-danger btn-block lock-open' }, bioIcon(), t('wipe.withBio'));
+        open.addEventListener('click', () => openWithFace(error, open, passed));
+        return [title(t('wipe.verifyTitle')), note(t('wipe.verifyText')), error, open,
+          el('div', { class: 'lock-choices' }, L.hasPin() ? link(t('wipe.usePin'), () => go('verify', { usePin: true, message: '' })) : null, mail), cancel];
+      }
+      if (L.hasPin()) {
+        return currentPad(t('wipe.enterPin'), t('wipe.verifyText'), false, passed).concat(
+          el('div', { class: 'lock-links' }, L.canFace() ? link(t('wipe.useBio'), () => go('verify', { usePin: false, message: '' })) : null, mail,
+            link(t('common.cancel'), abandon)));
+      }
+      return [title(t('wipe.verifyTitle')), note(t('wipe.verifyText')),
+        el('button', { type: 'button', class: 'btn btn-danger btn-block', onclick: () => go('forgot', { message: '' }) }, t('wipe.useMail')), cancel];
+    },
+    working: function () {
+      return [el('p', { class: 'loading-line', role: 'status' }, el('span', { class: 'spinner' }), t('wipe.running')), note(t('wipe.keepOpen'))];
     },
     erase: function () {
       const erase = el('button', { type: 'button', class: 'btn btn-danger btn-block' }, t('lock.reset'));
@@ -544,6 +590,48 @@
     }
     paint();
   }
+  /* ---------- Verifikasi sebelum pekerjaan berbahaya ---------- */
+  /* Menjalankan "work" hanya sesudah pemilik terverifikasi. Hasilnya
+     { value } bila selesai, null bila dibatalkan; kegagalan diteruskan. */
+  L.guard = function (work) {
+    if (screen) return Promise.resolve(null);
+    return new Promise((resolve, reject) => {
+      guarded = { work: work, resolve: resolve, reject: reject };
+      strayed = false;
+      seal('verify', 'verify');
+    });
+  };
+  /* Menutup layar verifikasi. Bila sempat ditinggal lama, kunci diminta lagi. */
+  function leave() {
+    const relock = strayed && L.isOn();
+    strayed = false;
+    if (relock) seal('enter', 'unlock');
+    else unseal();
+  }
+  function abandon() {
+    const job = guarded;
+    guarded = null;
+    leave();
+    if (job) job.resolve(null);
+  }
+  function passed() {
+    const job = guarded;
+    if (!job) return;
+    strayed = false;
+    go('working', { message: '' });
+    job.work().then((value) => {
+      if (guarded !== job) return;
+      guarded = null;
+      leave();
+      job.resolve({ value: value });
+    }, (error) => {
+      if (guarded !== job) return;
+      guarded = null;
+      leave();
+      job.reject(error);
+    });
+  }
+
   /* Isi layar di belakang tidak diubah, jadi isian yang belum disimpan tetap ada. */
   function unseal() {
     leftAt = 0;
@@ -583,6 +671,16 @@
 
   document.addEventListener('visibilitychange', () => {
     if (!L.isOn() || !A.store.config || asking) return;
+    /* Layar verifikasi sendiri sudah menutup isi aplikasi, dan membuka email
+       untuk mengambil kode tidak boleh membatalkannya. */
+    if (view && view.flow === 'verify') {
+      if (document.visibilityState === 'hidden') awayAt = Date.now();
+      else {
+        if (awayAt && Date.now() - awayAt >= L.grace() * 1000) strayed = true;
+        awayAt = 0;
+      }
+      return;
+    }
     if (unfinished()) {
       if (document.visibilityState === 'hidden') awayAt = Date.now();
       else if (awayAt && Date.now() - awayAt >= L.grace() * 1000) seal('enter', 'unlock');
