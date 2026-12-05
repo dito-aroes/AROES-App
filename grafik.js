@@ -51,7 +51,7 @@
   };
   function arc(from, to) {
     const outer = 130;
-    const inner = 96;
+    const inner = 104;
     if (to - from > 0.9999) to = from + 0.9999;
     const large = to - from > 0.5 ? 1 : 0;
     const a = point(from, outer);
@@ -82,7 +82,7 @@
         path.addEventListener('click', choose);
         path.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
         if (s === current || s.share >= 0.07) {
-          const xy = point(from + s.share / 2, 113);
+          const xy = point(from + s.share / 2, 117);
           const icon = A.icon(info.icon);
           Object.entries({ x: xy[0] - 11, y: xy[1] - 11, width: 22, height: 22 }).forEach(([k, v]) => icon.setAttribute(k, v));
           const mark = svg('g', { class: 'donut-mark' + (s === current ? ' on' : ''), 'aria-hidden': 'true' }, svg('circle', { cx: xy[0], cy: xy[1], r: 19 }), icon);

@@ -1512,13 +1512,13 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .dev-main strong { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dev-main .field-hint { margin: 0; }
 
-/* Donat kategori. Warna sudah diuji untuk buta warna pada urutan ini. */
-:root { --slice-1: #338ced; --slice-2: #e76624; --slice-3: #00a888; --slice-4: #d28e05; --slice-5: #e24d8b; --slice-6: #0aac23; --slice-7: #9887ef; --slice-rest: #7f8aa3; }
-:root[data-theme="light"] { --slice-1: #257de0; --slice-2: #f47230; --slice-3: #00b894; --slice-4: #f2a600; --slice-5: #ee7fac; --slice-6: #008a17; --slice-7: #6a4ce2; --slice-rest: #8d96a8; }
+/* Donat kategori. Palet kalem senada aplikasi; irisan bersebelahan sengaja berselang terang dan gelap. */
+:root { --slice-1: #3f86d6; --slice-2: #6fcfc0; --slice-3: #6d6fc9; --slice-4: #8ecbf2; --slice-5: #2f7f86; --slice-6: #b4a0e0; --slice-7: #47689f; --slice-rest: #7283a6; }
+:root[data-theme="light"] { --slice-1: #2f74c0; --slice-2: #4fb7a8; --slice-3: #5a58b0; --slice-4: #74b6e4; --slice-5: #1f6a73; --slice-6: #9d88d0; --slice-7: #34528a; --slice-rest: #a9b3c6; }
 .donut-block { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .donut { position: relative; width: 100%; max-width: 320px; margin: 0 auto; aspect-ratio: 1; }
 .donut-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.donut-slice { cursor: pointer; opacity: .86; transition: opacity .2s ease; }
+.donut-slice { cursor: pointer; opacity: .82; transition: opacity .2s ease; }
 .donut-slice.on { opacity: 1; }
 .donut-slice:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
 .donut-mark { cursor: pointer; }
