@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.19.0 (5 Des 2026), website saja
+- Developer Mode, tab Alat: Simulasi Tanggal (hanya di Mode Demo), Kesehatan Server, Antrean Belum Terkirim,
+  Pemakaian Penyimpanan, dan Paksa Perbarui Aplikasi (hanya perangkat itu, data tidak dihapus).
+- Alat dibuat buka-tutup supaya ringkas.
+- File berubah dibanding 1.18.1: web alatdev.js (baru), app.js, bantuan.js, i18n.js, index.html, panduan.js,
+  splash.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.18.1 (5 Des 2026), website saja
 - Desain ulang jam transaksi: kini kecil di kanan, di bawah nominal. Keterangan biaya turun ke baris sendiri,
   jadi nama sumber dan kategori tidak lagi terdesak.

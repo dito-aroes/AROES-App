@@ -272,6 +272,11 @@ bagian atasnya. Mengikuti pengaturan Kurangi Gerakan di HP.
 Mode Developer punya tab Alat berisi Mode Demo: data contoh di ruang simpan terpisah, tanpa permintaan ke Google Sheet,
 dan dibuang saat dimatikan. Riwayat menampilkan jam tiap transaksi di bawah nominal (1.18.1); ekspor Excel memuat kolom Jam dan Dicatat Pada.
 
+## Alat developer (1.19.0)
+
+Tab Alat di Mode Developer: simulasi tanggal (Mode Demo), simulasi lokasi, kesehatan server, antrean belum terkirim,
+pemakaian penyimpanan, dan paksa perbarui aplikasi.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |

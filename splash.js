@@ -79,6 +79,8 @@
     try { return Number(localStorage.getItem(SEEN)) || 0; } catch (e) { return 0; }
   };
   const mark_ = () => {
+    /* Tanggal palsu dari simulasi tidak ditulis ke simpanan bersama. */
+    if (window.Arus && window.Arus.simDate) return;
     try { localStorage.setItem(SEEN, String(Date.now())); } catch (e) { /* penyimpanan diblokir */ }
   };
   const idle = (since) => !since || Date.now() - since >= IDLE_MS;

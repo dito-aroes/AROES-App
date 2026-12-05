@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.18.1';
+  A.VERSION = '1.19.0';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
@@ -297,6 +297,29 @@
   A.isDemo = false;
   try { A.isDemo = localStorage.getItem(A.DEMO_FLAG) === '1' && localStorage.getItem('demo.arus.config') !== null; } catch (e) { /* penyimpanan diblokir */ }
   A.storageKey = (key) => (A.isDemo && !SHARED.includes(key) ? 'demo.' + key : key);
+
+  /* Simulasi tanggal (alatdev.js), hanya di Mode Demo: jam aplikasi digeser
+     sejumlah hari penuh. A.realNow tetap jam asli. */
+  A.SIM_KEY = 'arus.simdate';
+  A.simDate = '';
+  A.realNow = () => Date.now();
+  if (A.isDemo) {
+    try {
+      const want = JSON.parse(localStorage.getItem(A.storageKey(A.SIM_KEY)) || '""');
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(want);
+      if (m) {
+        const Real = Date;
+        const now = new Real();
+        const shift = Real.UTC(+m[1], +m[2] - 1, +m[3]) - Real.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        window.Date = class extends Real {
+          constructor(...args) { if (args.length) super(...args); else super(Real.now() + shift); }
+          static now() { return Real.now() + shift; }
+        };
+        A.realNow = () => Real.now();
+        A.simDate = want;
+      }
+    } catch (e) { /* tanggal asli */ }
+  }
 
   /* Penyimpanan lokal yang tidak membuat aplikasi macet bila ditolak. */
   A.load = function (key, fallback) {

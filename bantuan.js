@@ -167,7 +167,7 @@
     const sheet = A.ui.sheet({ title: t('dev.title'), className: 'sheet-form sheet-devgate', body: [form] });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (Date.now() < until) { error.textContent = t('dev.wait', { n: Math.ceil((until - Date.now()) / 1000) }); return; }
+      if (A.realNow() < until) { error.textContent = t('dev.wait', { n: Math.ceil((until - A.realNow()) / 1000) }); return; }
       if (input.value.length !== 6) { error.textContent = t('dev.six'); return A.ui.shake(form); }
       submit.disabled = true;
       const ok = (await devHash(input.value)) === A.load(DEV_KEY, DEV_DEFAULT);
@@ -175,7 +175,7 @@
       if (ok) { wrong = 0; sheet.close(); return H.openDeveloper(); }
       input.value = '';
       wrong += 1;
-      if (wrong >= DEV_TRIES) { wrong = 0; until = Date.now() + DEV_PAUSE; error.textContent = t('dev.wait', { n: DEV_PAUSE / 1000 }); } else error.textContent = t('dev.wrong');
+      if (wrong >= DEV_TRIES) { wrong = 0; until = A.realNow() + DEV_PAUSE; error.textContent = t('dev.wait', { n: DEV_PAUSE / 1000 }); } else error.textContent = t('dev.wrong');
       A.ui.shake(form);
     });
     setTimeout(() => input.focus(), 50);
@@ -290,7 +290,7 @@
       return [
         box('demo', t('demo.title'), el('p', { class: 'field-hint' }, t('demo.hint')),
           el('button', { type: 'button', class: 'btn btn-block dev-demo ' + (A.isDemo ? 'btn-secondary' : 'btn-primary'), onclick: () => (A.isDemo ? A.demo.askExit() : A.demo.askEnter()) }, t(A.isDemo ? 'demo.off' : 'demo.on'))),
-        box('sim', t('dev.simGroup'), ...A.geo.devPanel()),
+        ...A.devTools.sections(),
         box('pass', t('dev.passGroup'), el('p', { class: 'field-hint' }, t('dev.changeHint')),
           el('button', { type: 'button', class: 'btn btn-secondary btn-block dev-change', onclick: changeDeveloperCode }, A.icon('lock'), t('dev.change')))
       ];

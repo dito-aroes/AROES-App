@@ -1486,6 +1486,18 @@ p.diff { margin: 0; padding: 0 4px; }
 .setup-answer ul { list-style: disc; margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
 .dev-tool { display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
 .dev-tool h3 { font-size: 15px; }
+.dev-fold { padding: 0; gap: 0; display: block; }
+.dev-fold summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 0 14px; list-style: none; cursor: pointer; }
+.dev-fold summary::-webkit-details-marker { display: none; }
+.dev-fold summary .icon { width: 18px; height: 18px; color: var(--faint); transform: rotate(90deg); transition: transform 0.2s ease; }
+.dev-fold[open] summary .icon { transform: rotate(-90deg); }
+.dev-fold-body { display: grid; gap: 10px; min-width: 0; padding: 0 14px 14px; }
+.dev-health, .dev-queue-box { display: grid; gap: 10px; min-width: 0; }
+.dev-health:empty { display: none; }
+.dev-verdict { margin: 0; font-weight: 650; font-size: 13.5px; }
+.dev-verdict.good { color: var(--income-text); }
+.dev-verdict.warn { color: var(--warn); }
+.dev-verdict.bad { color: var(--expense-text); }
 /* Penanda Mode Demo: kecil sekali di samping logo; diketuk untuk keluar. */
 html.demo .top .brand { margin-right: 0; }
 html.demo .top .sync { display: none; }
