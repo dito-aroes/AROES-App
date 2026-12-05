@@ -7,7 +7,9 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.4.0';
+  A.VERSION = '1.5.0';
+  /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
+  A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data. */
   A.SERVER_NEEDS = '1.4.0';
   const versionNumber = (v) => String(v || '').split('.').reduce((n, part) => n * 1000 + (Number(part) || 0), 0);

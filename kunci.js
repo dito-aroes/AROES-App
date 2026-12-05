@@ -515,13 +515,14 @@
     const done = el('p', { class: 'lock-copied', role: 'status' });
     const tap = A.cards.canTap(card);
     const web = A.cards.typeOf(card.name).web;
+    const shopee = A.cards.store() === 'shopee';
     /* Update saldo tidak mencatat apa pun, jadi boleh dibuka tanpa passcode. */
     const update = tap
-      ? el('a', { class: 'btn btn-secondary tokopedia-app', href: A.cards.appLink(web), dataset: { card: 'update' } }, A.icon('emoney'), t('card.update'))
+      ? el('a', { class: 'btn btn-secondary store-app', href: A.cards.appLink(web), dataset: { card: 'update' } }, A.icon('emoney'), t('card.update'))
       : null;
-    const topUp = A.cards.usesTokopedia(card)
+    const topUp = A.cards.usesStore(card)
       ? el('a', {
-        class: 'btn btn-primary tokopedia-app' + (tap ? ' btn-block' : ''), href: A.cards.appLink(web), dataset: { card: 'topup' },
+        class: 'btn btn-primary store-app' + (tap ? ' btn-block' : ''), href: A.cards.appLink(web), dataset: { card: 'topup' },
         onclick: () => {
           if (card.number) A.ui.copyText(A.copyValue(card.number)).then((ok) => { if (ok) done.textContent = t('lockcard.copied'); });
         }
@@ -538,6 +539,7 @@
           A.icon(tap ? 'sync' : 'check'), t(tap ? 'card.check' : 'card.enter')),
         tap ? update : topUp),
       tap ? topUp : null,
+      shopee && topUp ? el('p', { class: 'lock-card-when store-path' }, t('card.shopeePath')) : null,
       done);
   }
 
@@ -551,10 +553,10 @@
       el('div', { class: 'lock-cards-head' }, title(t('card.title')), cards.length ? eye : null),
       note(t(cards.length ? 'lockcard.note' : 'lockcard.none')),
       cards.length ? el('ul', { class: 'lock-cards' }, cards.map(cardBox)) : null,
-      cards.length ? null : el('a', { class: 'btn btn-primary btn-block tokopedia-app', href: A.cards.appLink('emoney/') }, A.icon('plus'), t('card.openTokopedia')),
+      cards.length ? null : el('a', { class: 'btn btn-primary btn-block store-app', href: A.cards.appLink('emoney/') }, A.icon('plus'), t('card.openStore', { store: A.cards.storeName() })),
       cards.length ? null : el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => afterUnlocking(() => A.cards.add()) }, t('lockcard.add')),
-      cards.length && !cards.some(A.cards.usesTokopedia) ? null
-        : el('a', { class: 'text-btn', href: A.cards.TOKOPEDIA_WEB + 'emoney/', target: '_blank', rel: 'noopener noreferrer' }, t('card.openWeb')),
+      cards.length && !cards.some(A.cards.usesStore) ? null
+        : el('a', { class: 'text-btn store-web', href: A.cards.webLink('emoney/'), target: '_blank', rel: 'noopener noreferrer' }, t('card.openWeb', { store: A.cards.storeName() })),
       el('button', { type: 'button', class: 'btn btn-quiet btn-block lock-back', onclick: () => go('enter', { message: '' }) }, t('common.back'))
     ];
   }

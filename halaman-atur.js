@@ -426,6 +426,12 @@
         group(t('set.recording'),
           A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
           A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v }))),
+        group(t('card.storeGroup'), block(null, t('card.storeHint'),
+          A.ui.segmented(A.cards.STORES.map((s) => ({ value: s, label: A.cards.storeName(s) })), A.cards.chosen() ? A.cards.store() : '', (v) => {
+            A.cards.setStore(v);
+            A.refresh();
+          }, t('card.storeGroup'))),
+          A.device.type === 'iphone' ? el('p', { class: 'row-block row-hint' }, t('card.storeIphone')) : null),
         group(t('set.auto'),
           block(t('set.funds'), t('set.fundsHint'), button(t('set.fundsAction'), () => A.go('dana'), 'btn-secondary btn-block', 'wallet')),
           ownKeywords(settings),
@@ -445,7 +451,7 @@
         group(t('contact.title'), el('div', { class: 'row-block stack' },
           el('p', { class: 'row-hint' }, t('contact.groupHint')),
           button(t('contact.open'), A.help.openContact, 'btn-secondary btn-block contact-open', 'chat'))),
-        el('p', { class: 'footnote' }, t('set.install')),
+        A.installed() ? null : el('p', { class: 'footnote install-hint' }, t('set.install')),
         el('div', { class: 'about' }, A.brand(true), el('p', { class: 'footnote version-tap', onclick: A.help.versionTap }, t('set.version', { v: A.VERSION })))
         ]));
     }

@@ -2,13 +2,14 @@
  * AROES - APLIKASI WEB
  * File   : kartu.js
  * Fungsi : Kartu e-money (Mandiri e-money, Flazz, BRIZZI, TapCash, dan
- *          lainnya): cek saldo, top up lewat Tokopedia, dan menjaga saldo
- *          di aplikasi tetap sama dengan saldo di kartu.
+ *          lainnya): cek saldo, top up lewat Tokopedia atau Shopee, dan
+ *          menjaga saldo di aplikasi tetap sama dengan saldo di kartu.
  * Batas  : aplikasi web tidak bisa membaca chip kartu, baik di iPhone maupun
  *          Android. Saldonya dilihat di aplikasi lain, lalu diketik atau
- *          diambil dari screenshot di sini. Di Android disediakan tombol
- *          Cek saldo dan Update saldo yang membuka Tokopedia, tempat kartu
- *          ditempelkan ke HP.
+ *          diambil dari screenshot di sini. Tombol Cek saldo dan Update
+ *          saldo membuka aplikasi pilihan, tempat kartu ditempelkan ke HP:
+ *          di Android untuk Tokopedia dan Shopee, di iPhone hanya untuk
+ *          Mandiri e-money lewat Shopee.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -20,13 +21,20 @@
      Tokopedia untuk aplikasi iOS dan Android-nya. */
   const TOKOPEDIA_PATH = 'digital/form?category_id=34';
   const TOKOPEDIA_WEB = 'https://www.tokopedia.com/top-up/';
+  /* Shopee tidak menyediakan tautan resmi langsung ke Uang Elektronik, jadi
+     aplikasinya dibuka dan menunya disebutkan di AROES. */
+  const SHOPEE_APP = 'shopeeid://';
+  const SHOPEE_WEB = 'https://shopee.co.id/produk-digital/lainnya';
+  const STORES = { tokopedia: 'Tokopedia', shopee: 'Shopee' };
   const DRAFT = 'arus.topup';
   const NOMINALS = [20000, 50000, 100000, 200000, 500000];
   const FEES = [0, 1000, 1500, 2500];
   /* Pembayaran yang tampaknya memang untuk mengisi kartu. */
   const TOPUP_WORDS = /tokopedia|e-?\s?money|e-?\s?toll|flazz|brizzi|tap\s?cash|jak\s?card/i;
+  /* "Shopee" hanya dianggap petunjuk bila memang lewat Shopee kamu top up. */
+  const SHOPEE_WORDS = /shopee(?!\s?food)/i;
 
-  /* [jenis, nama, halaman top up Tokopedia, aplikasi bank untuk cek saldo] */
+  /* [jenis, nama, halaman top up Tokopedia (kosong: tidak dilayani), aplikasi bank] */
   const TYPES = [
     ['emoney', 'Mandiri e-money', 'emoney/', "Livin' by Mandiri"],
     ['flazz', 'BCA Flazz', 'flazz/', 'myBCA'],
@@ -49,16 +57,35 @@
   };
   C.is = (account) => !!account && account.kind === 'emoney';
   C.list = (settings) => A.accountList(settings).filter((a) => a.active && C.is(a));
-  /* Tokopedia hanya melayani kartu rupiah. */
-  C.usesTokopedia = (account) => account.currency === A.BASE && !!C.typeOf(account.name).web;
-  /* Cek saldo dan Update saldo (kartu ditempel ke HP) hanya ditawarkan di Android. */
-  C.canTap = (account) => A.device.type === 'android' && C.usesTokopedia(account);
+  /* ---------- Tokopedia atau Shopee ---------- */
+  /* Pilihan disimpan di HP ini: tergantung aplikasi yang terpasang di sini. */
+  C.STORES = Object.keys(STORES);
+  C.store = () => (A.prefs && STORES[A.prefs.cardStore] ? A.prefs.cardStore : 'tokopedia');
+  C.chosen = () => !!(A.prefs && STORES[A.prefs.cardStore]);
+  C.setStore = function (store) {
+    if (!STORES[store]) return;
+    A.prefs.cardStore = store;
+    A.savePrefs();
+  };
+  C.storeName = (store) => STORES[store || C.store()];
+  /* Keduanya hanya melayani kartu rupiah. */
+  C.usesStore = (account) => account.currency === A.BASE && !!C.typeOf(account.name).web;
+  /* Cek saldo dan Update saldo (kartu ditempel ke HP). Di iPhone hanya yang
+     disebut pusat bantuan Shopee: Mandiri e-money lewat Shopee. */
+  C.canTap = function (account, store) {
+    if (!C.usesStore(account)) return false;
+    if (A.device.type === 'android') return true;
+    return A.device.type === 'iphone' && (store || C.store()) === 'shopee' && C.typeOf(account.name).id === 'emoney';
+  };
+  C.webLink = (web, store) => ((store || C.store()) === 'shopee' ? SHOPEE_WEB : TOKOPEDIA_WEB + web);
   /* Di Android dipakai tautan intent: bila aplikasinya belum terpasang,
-     Chrome membuka halaman web Tokopedia. */
-  C.appLink = function (web) {
-    if (A.device.type !== 'android') return 'tokopedia://' + TOKOPEDIA_PATH;
-    return 'intent://' + TOKOPEDIA_PATH + '#Intent;scheme=tokopedia;package=com.tokopedia.tkpd;S.browser_fallback_url=' +
-      encodeURIComponent(TOKOPEDIA_WEB + web) + ';end';
+     Chrome membuka halaman webnya. */
+  C.appLink = function (web, store) {
+    const shopee = (store || C.store()) === 'shopee';
+    if (A.device.type !== 'android') return shopee ? SHOPEE_APP : 'tokopedia://' + TOKOPEDIA_PATH;
+    const target = shopee ? ['home', 'shopeeid', 'com.shopee.id'] : [TOKOPEDIA_PATH, 'tokopedia', 'com.tokopedia.tkpd'];
+    return 'intent://' + target[0] + '#Intent;scheme=' + target[1] + ';package=' + target[2] + ';S.browser_fallback_url=' +
+      encodeURIComponent(C.webLink(web, store)) + ';end';
   };
 
   C.checkedText = function (account, today) {
@@ -99,7 +126,10 @@
   /* ---------- Hitungan (fungsi murni, mudah diuji) ---------- */
 
   const paidBy = (x) => A.cents(x.amount + (x.fee || 0));
-  C.looksLikeTopUp = (x) => TOPUP_WORDS.test([x.merchant, x.note, x.raw].join(' '));
+  C.looksLikeTopUp = (x) => {
+    const text = [x.merchant, x.note, x.raw].join(' ');
+    return TOPUP_WORDS.test(text) || (C.store() === 'shopee' && SHOPEE_WORDS.test(text));
+  };
 
   /* Pengeluaran yang baru tercatat (biasanya dari notifikasi) yang
      tampaknya pembayaran top up ini. */
@@ -182,7 +212,7 @@
   };
 
   /* ---------- Top up yang belum dicatat ---------- */
-  /* Berpindah ke Tokopedia bisa membuat iOS menutup AROES; isiannya disimpan
+  /* Berpindah aplikasi bisa membuat iOS menutup AROES; isiannya disimpan
      di HP supaya tidak hilang. */
   C.draft = function () {
     const d = A.load(DRAFT, null);
@@ -242,20 +272,48 @@
     }, text(value))));
   }
 
-  function tokopediaLinks(account, onLeave, label) {
+  function storeLinks(account, store, onLeave, label) {
     const t = A.t;
     const type = C.typeOf(account.name);
+    const name = { store: C.storeName(store) };
     return [
-      el('a', { class: 'btn btn-secondary btn-block tokopedia-app', href: C.appLink(type.web), onclick: () => onLeave() },
-        A.icon('link'), t(label || (account.number ? 'card.openCopy' : 'card.openTokopedia'))),
-      el('a', { class: 'text-btn tokopedia-web', href: TOKOPEDIA_WEB + type.web, target: '_blank', rel: 'noopener noreferrer', onclick: () => onLeave() }, t('card.openWeb'))
+      el('a', { class: 'btn btn-secondary btn-block store-app', href: C.appLink(type.web, store), dataset: { store: store }, onclick: () => onLeave() },
+        A.icon('link'), t(label || (account.number ? 'card.openCopy' : 'card.openStore'), name)),
+      store === 'shopee' ? el('p', { class: 'field-hint store-path' }, t('card.shopeePath')) : null,
+      el('a', { class: 'text-btn store-web', href: C.webLink(type.web, store), target: '_blank', rel: 'noopener noreferrer', onclick: () => onLeave() }, t('card.openWeb', name))
     ];
+  }
+  /* Pindah aplikasi untuk kali ini saja; pilihan utamanya tidak berubah. */
+  function storeSwitch(current, onChange) {
+    return el('div', { class: 'field store-switch' }, el('span', { class: 'label' }, A.t('card.via')),
+      A.ui.segmented(C.STORES.map((s) => ({ value: s, label: STORES[s] })), current, onChange, A.t('card.via')));
   }
   const copyNumber = (account) => {
     if (account.number) A.ui.copy(A.copyValue(account.number), A.t('acc.copied', { name: account.name }));
   };
-  /* Dipakai layar kunci, yang memberi kabarnya sendiri. */
-  C.TOKOPEDIA_WEB = TOKOPEDIA_WEB;
+  /* Ditanyakan sekali saat aplikasi pertama dipakai; bisa diganti di Pengaturan. */
+  C.askStore = function () {
+    const t = A.t;
+    let sheet = null;
+    const pick = (store) => () => {
+      C.setStore(store);
+      sheet.close();
+      A.ui.toast(t('card.storeSaved', { store: STORES[store] }));
+      A.refresh();
+    };
+    sheet = A.ui.sheet({
+      title: t('card.storeTitle'),
+      className: 'sheet-store',
+      body: [
+        el('p', { class: 'field-hint' }, t('card.storeText')),
+        el('div', { class: 'choices' }, C.STORES.map((store) => el('button', {
+          type: 'button', class: 'choice store-choice', dataset: { value: store }, onclick: pick(store)
+        }, el('span', { class: 'tx-icon', 'aria-hidden': 'true' }, A.icon('emoney')),
+        el('span', { class: 'choice-text' }, el('strong', null, STORES[store]), el('small', null, t('card.storeMenu.' + store)))))),
+        A.device.type === 'iphone' ? el('p', { class: 'field-hint' }, t('card.storeIphone')) : null
+      ]
+    });
+  };
 
   function sheetFooter(label, onSave) {
     const error = el('p', { class: 'form-error', role: 'alert' });
@@ -369,10 +427,17 @@
 
     const type = C.typeOf(card.name);
     const tap = C.canTap(card);
-    const apps = [type.app, C.usesTokopedia(card) ? 'Tokopedia' : ''].filter(Boolean).join(t('card.or'));
-    const howTo = code !== A.BASE ? t('card.howToOther')
-      : tap ? t('card.howToTap', { app: type.app || t('card.reader') })
-        : t(A.device.type === 'iphone' ? 'card.howTo' : 'card.howToAny', { apps: apps || t('card.reader') });
+    let store = C.store();
+    const howTo = el('p', { class: 'field-hint card-howto' });
+    const links = el('div', { class: 'card-links' });
+    function drawStore() {
+      const apps = [type.app, C.usesStore(card) ? C.storeName(store) : ''].filter(Boolean).join(t('card.or'));
+      howTo.textContent = code !== A.BASE ? t('card.howToOther')
+        : tap ? t(store === 'shopee' ? 'card.howToTapShopee' : 'card.howToTap', { app: type.app || t('card.reader') })
+          : t(A.device.type === 'iphone' ? 'card.howTo' : 'card.howToAny', { apps: apps || t('card.reader') });
+      if (tap) links.replaceChildren(...storeLinks(card, store, () => {}, 'card.openCheck').filter(Boolean));
+    }
+    drawStore();
     const onPrivacy = () => draw();
     document.addEventListener('arus-privacy', onPrivacy);
     sheet = A.ui.sheet({
@@ -381,8 +446,10 @@
       onClose: () => document.removeEventListener('arus-privacy', onPrivacy),
       footer: foot.nodes,
       body: [
-        el('p', { class: 'field-hint' }, howTo),
-        tap ? el('div', { class: 'card-links' }, tokopediaLinks(card, () => {}, 'card.openCheck')) : null,
+        /* Di iPhone hanya Shopee yang bisa, jadi tidak ada yang perlu dipilih. */
+        tap && A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
+        howTo,
+        tap ? links : null,
         A.ui.field(t('card.seen', { code: code }), seen),
         el('button', {
           type: 'button', class: 'btn btn-quiet btn-block', onclick: () => A.openScan({
@@ -395,8 +462,8 @@
     draw();
   };
 
-  /* ---------- Update saldo (Android) ---------- */
-  /* Menulis saldo ke chip dilakukan oleh Tokopedia; AROES hanya mengantar ke
+  /* ---------- Update saldo ---------- */
+  /* Menulis saldo ke chip dilakukan oleh Tokopedia atau Shopee; AROES hanya mengantar ke
      sana, lalu mencatat hasilnya lewat panel cek saldo. */
   C.update = function (id) {
     const t = A.t;
@@ -404,6 +471,14 @@
     const type = C.typeOf(card.name);
     const waiting = C.recentTopUps(A.store.data.transactions, card, A.today())[0];
     let sheet = null;
+    let store = C.store();
+    const how = el('p', { class: 'field-hint card-howto' });
+    const links = el('div', { class: 'card-links' });
+    function drawStore() {
+      how.textContent = t(store === 'shopee' ? 'card.updateHowShopee' : 'card.updateHow', { app: type.app || t('card.reader') });
+      links.replaceChildren(...storeLinks(card, store, () => {}, 'card.openUpdate').filter(Boolean));
+    }
+    drawStore();
     sheet = A.ui.sheet({
       title: t('card.updateTitle', { name: card.name }),
       className: 'sheet-form sheet-card sheet-update',
@@ -412,8 +487,9 @@
         waiting ? el('p', { class: 'notice info' }, t('card.updateWaiting', {
           amount: A.money(A.insights.received(waiting), card.currency), date: A.fmtDate(waiting.date, { day: 'numeric', month: 'short' })
         })) : null,
-        el('p', { class: 'field-hint' }, t('card.updateHow', { app: type.app || t('card.reader') })),
-        el('div', { class: 'card-links' }, tokopediaLinks(card, () => {}, 'card.openUpdate'))
+        A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
+        how,
+        links
       ]
     });
   };
@@ -491,9 +567,12 @@
       if (amount.amount() > 0) C.setDraft({ card: id, amount: amount.amount(), fee: fee.amount(), from: state.from, at: Date.now() });
     }
     const links = el('div', { class: 'card-links' });
+    let store = C.store();
+    const after = el('p', { class: 'field-hint card-after' });
     function drawLinks() {
       const account = A.accountInfo(id, S.data.settings);
-      links.replaceChildren(...(C.usesTokopedia(account) ? tokopediaLinks(account, leave) : [el('p', { class: 'notice info' }, t('card.noTokopedia'))]));
+      links.replaceChildren(...(C.usesStore(account) ? storeLinks(account, store, leave).filter(Boolean) : [el('p', { class: 'notice info' }, t('card.noStore'))]));
+      after.textContent = t(store === 'shopee' ? 'card.updateHintShopee' : 'card.updateHint');
     }
 
     function save() {
@@ -514,7 +593,7 @@
       C.forget();
       sheet.close();
       if (!ops.length) return A.refresh();
-      A.ui.saveFeedback(S.enqueueMany(ops), t(C.usesTokopedia(card) ? 'card.recorded' : 'card.recordedPlain'));
+      A.ui.saveFeedback(S.enqueueMany(ops), t(C.usesStore(card) ? 'card.recorded' : 'card.recordedPlain'));
     }
 
     amount.addEventListener('input', draw);
@@ -534,8 +613,9 @@
         payerRow(card, state.from, (v) => { state.from = v; draw(); }),
         el('div', { class: 'field-group' }, A.ui.field(t('tx.fee') + ' (' + code + ')', fee, null, true), rupiah ? amountChips(FEES, fee, number, draw) : null),
         numberBox,
+        C.usesStore(card) ? storeSwitch(store, (v) => { store = v; drawLinks(); }) : null,
         links,
-        C.usesTokopedia(card) ? el('p', { class: 'field-hint' }, t('card.updateHint')) : null,
+        C.usesStore(card) ? after : null,
         dupBox
       ]
     });

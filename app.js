@@ -124,6 +124,16 @@
     A.openActionSheet();
   }
 
+  /* Pertama kali dipakai: pilih Tokopedia atau Shopee untuk uang elektronik.
+     Ditutup tanpa memilih tidak ditanyakan lagi sampai aplikasi dibuka ulang. */
+  let storeAsked = false;
+  function promptStore() {
+    if (storeAsked || A.cards.chosen() || !shell || connecting || pending || A.ui.hasLayer() || A.lock.sealed()) return;
+    if (!S.lastSync && S.status !== 'offline') return;
+    storeAsked = true;
+    A.cards.askStore();
+  }
+
   /* Susunan berganti saat jendela laptop melebar atau menyempit; grafik juga
      digambar ulang karena lebarnya dihitung saat digambar. */
   function watchWidth() {
@@ -186,7 +196,8 @@
       el('p', { class: 'muted' }, t('connect.intro')),
       A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')),
       form,
-      el('p', { class: 'field-hint' }, t('connect.iosNote'))));
+      /* Hanya iPhone dan iPad yang memisahkan penyimpanan Safari dan aplikasinya. */
+      /iphone|ipad/.test(A.device.type) && !A.installed() ? el('p', { class: 'field-hint ios-note' }, t('connect.iosNote')) : null));
   }
 
   /* ---------- Kerangka utama ---------- */
@@ -328,6 +339,7 @@
     }
     openPending();
     promptOverdue();
+    promptStore();
   }
 
   function start() {
@@ -379,7 +391,7 @@
   });
   window.addEventListener('online', () => S.sync());
   let hiddenAt = 0;
-  A.lock.afterUnlock = () => { openPending(); promptOverdue(); };
+  A.lock.afterUnlock = () => { openPending(); promptOverdue(); promptStore(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();
