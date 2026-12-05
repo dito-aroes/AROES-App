@@ -114,39 +114,124 @@
   };
 
   /* ---------- Mandiri e-Statement ----------
-     text: teks baris demi baris (dari PDF atau OCR). */
-  M.parseMandiri = function (text) {
-    const money = (s) => Number(s.replace(/[\s+.]/g, '').replace(',', '.'));
-    const DATE = /\b(\d{1,2}) (Jan|Feb|Peb|Mar|Apr|May|Mei|Jun|Jul|Aug|Agu|Agt|Sep|Oct|Okt|Nov|Nop|Dec|Des)[a-z]* (20\d\d)\b/gi;
-    const day = (m) => iso(Number(m[3]), MONTHS[m[2].toLowerCase()], Number(m[1]));
-    let body = String(text || '');
-    const period = body.match(new RegExp(DATE.source + '\\s*[-–]\\s*' + DATE.source, 'i'));
-    const to = period ? iso(Number(period[6]), MONTHS[period[5].toLowerCase()], Number(period[4])) : '';
-    if (period) body = body.replace(period[0], ' ');
-    body = body.replace(/(Dicetak pada|Issued on)[^\n]*?\d{1,2} [A-Za-z]+ 20\d\d/gi, ' ').split(/ini adalah batas|Disclaimer/i)[0];
-    /* Tanggal cetak bisa terpisah dari labelnya: hanya tanggal dalam periode yang dipakai. */
-    const from = period ? iso(Number(period[3]), MONTHS[period[2].toLowerCase()], Number(period[1])) : '';
-    const dates = Array.from(body.matchAll(DATE)).filter((m) => !period || (day(m) >= from && day(m) <= to));
-    const SIGNED = /(^|[\s:])([+-]\s?\d{1,3}(?:\.\d{3})*,\d\d)(?!\d)/g;
-    let signed = Array.from(body.matchAll(SIGNED)).map((m) => ({ at: m.index + m[1].length, raw: m[2] }));
-    /* Ringkasan "Dana Masuk" dan "Dana Keluar" berada di atas tabel. */
-    if (signed.length === dates.length + 2) signed = signed.slice(2);
-    if (!dates.length || signed.length !== dates.length) return null;
-    const unsigned = Array.from(body.matchAll(/(^|[\s:])(\d{1,3}(?:\.\d{3})*,\d\d)(?!\d)/g)).map((m) => money(m[2]));
-    const rows = dates.map((d, i) => {
-      const end = i + 1 < dates.length ? dates[i + 1].index : body.length;
-      const part = body.slice(d.index + d[0].length, end)
-        .replace(SIGNED, ' ').replace(/\d{1,3}(\.\d{3})*,\d\d/g, ' ').replace(/\d\d:\d\d:\d\d( WIB)?/g, ' ').replace(/^\s*\d{1,3}\s*$/gm, ' ');
-      const value = money(signed[i].raw);
-      return { date: day(d), amount: Math.abs(value), dir: signed[i].raw.trim()[0] === '-' ? 'out' : 'in', desc: mask(part).slice(0, 120) };
-    });
-    const opening = unsigned.length ? unsigned[0] : null;
-    let closing = null;
-    if (opening !== null) {
-      const expect = cents(rows.reduce((n, r) => n + (r.dir === 'in' ? r.amount : -r.amount), opening));
-      closing = unsigned.slice(1).some((v) => Math.abs(v - expect) < 0.005) ? expect : unsigned[unsigned.length - 1];
+     text: teks dari PDF atau OCR. Susunan hasil OCR tidak selalu per baris,
+     jadi nominal dan arahnya dipastikan dari rantai saldo berjalan. */
+  /* nums: semua angka uang menurut urutan teks. Mencari n saldo berurutan yang
+     selisihnya masing-masing ada sebagai nominal tersendiri. */
+  const same = (a, b) => Math.abs(a - b) < 0.005;
+  /* Kotak ringkasan: empat angka dengan awal + masuk - keluar = akhir. */
+  function summaryOf(nums) {
+    const head = nums.slice(0, 8);
+    for (let a = 0; a < head.length; a++) for (let b = 0; b < head.length; b++) for (let c = 0; c < head.length; c++) for (let d = 0; d < head.length; d++) {
+      if (new Set([a, b, c, d]).size < 4 || head[a].sign || head[d].sign || head[b].sign < 0) continue;
+      if (same(head[a].value + head[b].value - head[c].value, head[d].value) && a < d && b < c) return { at: [a, b, c, d], opening: head[a].value, closing: head[d].value };
     }
-    return finish({ bank: 'mandiri', rows: rows, opening: opening, closing: closing, to: to });
+    return null;
+  }
+  function chain(nums, n, summary, labelled) {
+    const plain = nums.filter((t) => !t.sign).map((t) => t.value);
+    /* Halaman berringkasan harus mulai dari saldo awal tercetak; halaman lanjutan dihitung mundur. */
+    const starts = summary ? [summary.opening] : plain.slice(0, labelled ? 1 : plain.length);
+    if (!labelled && n > 1) nums.forEach((t) => { if (t.sign) nums.forEach((u) => { if (!u.sign) starts.push(cents(u.value - t.sign * t.value)); }); });
+    const skip = summary ? summary.at : [];
+    let budget = 40000;
+    const used = new Set();
+    function walk(prev, after, i, out) {
+      if (i === n) return out;
+      for (let j = after + 1; j < nums.length; j++) {
+        if (nums[j].sign || used.has(j) || --budget < 0) continue;
+        const diff = cents(nums[j].value - prev);
+        const way = diff < 0 ? -1 : 1;
+        /* Nominal tanpa tanda selalu tercetak sebelum saldonya. */
+        const fits = (t, k) => k !== j && !used.has(k) && same(t.value, Math.abs(diff)) && (t.sign ? !diff || t.sign === way : k < j);
+        let k = nums.findIndex((t, x) => t.sign && fits(t, x));
+        if (k < 0) k = nums.findIndex(fits);
+        if (k < 0) continue;
+        used.add(j); used.add(k);
+        const found = walk(nums[j].value, j, i + 1, out.concat({ diff: diff, balance: nums[j].value }));
+        if (found) return found;
+        used.delete(j); used.delete(k);
+      }
+      return null;
+    }
+    for (const start of starts) {
+      if (start < 0 || budget < 0) continue;
+      used.clear();
+      skip.forEach((i) => used.add(i));
+      /* Saldo awal yang tercetak tidak boleh dipakai lagi sebagai saldo baris. */
+      const at = nums.findIndex((t) => !t.sign && same(t.value, start));
+      if (at >= 0) used.add(at);
+      const found = walk(start, -1, 0, []);
+      if (found) return { opening: start, steps: found };
+    }
+    return null;
+  }
+
+  M.parseMandiri = function (text) {
+    const MONTH = '(Jan|Feb|Peb|Mar|Apr|May|Mei|Jun|Jul|Aug|Agu|Agt|Sep|Oct|Okt|Nov|Nop|Dec|Des)[a-z]*';
+    const DATE = new RegExp('(?<!\\d)(\\d{1,2})\\s*' + MONTH + '\\s*(20\\d\\d)(?!\\d)', 'gi');
+    const day = (m) => iso(Number(m[3]), MONTHS[m[2].toLowerCase()], Number(m[1]));
+    /* Spasi khusus dan aneka tanda minus dari OCR diseragamkan. */
+    let body = String(text || '').replace(/[^\S\n]/g, ' ').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\uFF0B/g, '+');
+    const period = body.match(new RegExp(DATE.source + '\\s*-\\s*' + DATE.source, 'i'));
+    const iso2 = (n) => iso(Number(period[n + 2]), MONTHS[period[n + 1].toLowerCase()], Number(period[n]));
+    const end = period ? iso2(4) : '';
+    const from = period ? iso2(1) : '';
+    if (period) body = body.replace(period[0], ' ');
+    body = body.replace(/(Dicetak pada|Issued on)[^\n]*?\d{1,2} ?[A-Za-z]+ ?20\d\d/gi, ' ');
+    const last = /ini adalah batas/i.test(body);
+    body = body.split(/ini adalah batas|Disclaimer/i)[0];
+    /* Tanggal cetak bisa terpisah dari labelnya: hanya tanggal dalam periode yang dipakai. */
+    const dates = Array.from(body.matchAll(DATE)).filter((m) => !period || (day(m) >= from && day(m) <= end));
+    if (!dates.length) return null;
+    const MONEY = /(?<![\d.,])([+-] ?)?(\d{1,3}(?:[.,]\d{3})*),(\d\d)(?!\d)/g;
+    const nums = Array.from(body.matchAll(MONEY)).map((m) => ({
+      at: m.index, sign: m[1] ? (m[1][0] === '-' ? -1 : 1) : 0, value: Number(m[2].replace(/[.,]/g, '')) + Number(m[3]) / 100
+    }));
+    const rowsOf = (values) => dates.map((d, i) => {
+      const stop = i + 1 < dates.length ? dates[i + 1].index : body.length;
+      const part = body.slice(d.index + d[0].length, stop)
+        .replace(MONEY, ' ').replace(/\d\d[:.]\d\d[:.]\d\d( ?WIB)?/g, ' ').replace(/^\s*\d{1,3}\s*$/gm, ' ')
+        .split(/PT Bank Mandiri/i)[0];
+      return { date: day(d), amount: Math.abs(values[i]), dir: values[i] < 0 ? 'out' : 'in', desc: mask(part).slice(0, 120) };
+    });
+    let rows = null;
+    let opening = null;
+    let closing = null;
+    const labelled = /saldo awal|initial balance/i.test(body);
+    const summary = labelled ? summaryOf(nums) : null;
+    const page = /(\d+) ?(?:dari|of) ?(\d+)/i.exec(String(text || ''));
+    const solved = chain(nums, dates.length, summary, labelled);
+    if (solved) {
+      rows = rowsOf(solved.steps.map((s) => s.diff));
+      opening = solved.opening;
+      closing = solved.steps[solved.steps.length - 1].balance;
+    } else {
+      /* Saldo tidak utuh: pakai tanda +/-; layar periksa memberi peringatan bila tidak cocok. */
+      let signed = nums.filter((t) => t.sign);
+      /* Ringkasan "Dana Masuk" dan "Dana Keluar" berada di atas tabel. */
+      if (signed.length === dates.length + 2) signed = signed.slice(2);
+      let values = signed.length === dates.length ? signed.map((t) => t.sign * t.value) : null;
+      if (!values) {
+        /* Sebagian angka salah terbaca: ambil nominal di tiap baris tanggal, untuk diperiksa. */
+        const parts = dates.map((d, i) => nums.filter((t) => t.at > d.index && (i + 1 === dates.length || t.at < dates[i + 1].index)));
+        if (dates.length < 2 || !parts.every((list) => list.length === 2 || (list.length === 1 && list[0].sign))) return null;
+        values = parts.map((list) => { const t = list.find((x) => x.sign) || list[0]; return (t.sign || -1) * t.value; });
+      }
+      rows = rowsOf(values);
+      const plain = nums.filter((t) => !t.sign).map((t) => t.value);
+      opening = plain.length ? plain[0] : null;
+      if (opening !== null) {
+        const expect = cents(rows.reduce((n, r) => n + (r.dir === 'in' ? r.amount : -r.amount), opening));
+        closing = plain.slice(1).some((v) => Math.abs(v - expect) < 0.005) ? expect : plain[plain.length - 1];
+      }
+    }
+    /* Satu halaman penuh yang saldo akhirnya meleset berarti ada baris yang terlewat. */
+    if (summary && page && page[2] === '1') closing = summary.closing;
+    /* Halaman yang bukan terakhir: saldonya berlaku sampai baris terakhirnya saja. */
+    const to = !last && page && Number(page[1]) < Number(page[2]) ? rows[rows.length - 1].date : end;
+    /* Baris Rp0 (misalnya biaya yang dibebaskan) tidak perlu dicatat. */
+    return finish({ bank: 'mandiri', rows: rows.filter((r) => r.amount > 0), opening: opening, closing: closing, to: to });
   };
 
   /* ---------- Screenshot daftar riwayat (tanpa saldo) ---------- */
@@ -298,12 +383,12 @@
   };
 
   async function readImage(file) {
-    const data = await A.attachments.shrink(file, 2200, 2600000);
+    const data = await A.attachments.shrink(file, 3000, 2600000);
     const result = await A.api('scan', { image: data, mime: 'image/jpeg' }, null, 90000);
     const parsed = M.parseShot(result.text);
     if (parsed && parsed.rows.length) return parsed;
     const err = new A.ApiError('statement_unreadable');
-    err.read = mask(String(result.text || '').replace(/\n/g, '\u0001')).replace(/\u0001 ?/g, '\n').slice(0, 1500);
+    err.read = mask(String(result.text || '').replace(/\n/g, '\u0001')).replace(/\u0001 ?/g, '\n').slice(0, 4000);
     throw err;
   }
 

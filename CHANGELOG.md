@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.22.1 (5 Des 2026), website saja
+- Diperbaiki: screenshot e-Statement Mandiri sering gagal dikenali. Nominal dan arah baris kini
+  dipastikan dari saldo berjalan, tahan terhadap berbagai susunan teks OCR, halaman 2, dan baris Rp0.
+- Halaman yang bukan terakhir tidak lagi menyetel saldo per akhir periode.
+- Gambar dikirim ke OCR dengan resolusi lebih tinggi.
+- File berubah dibanding 1.22.0: mutasi.js, panduan.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.21.0.
+
 ## 1.22.0 (5 Des 2026), website saja
 - Baru: Impor Mutasi membaca screenshot daftar riwayat myBCA (Cashflow - Spending dan Earning) dan
   riwayat transaksi Livin' by Mandiri. Kategori myBCA ikut dipakai.
