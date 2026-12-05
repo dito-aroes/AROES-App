@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.16.1';
+const ARUS_VERSION = '1.20.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -119,14 +119,20 @@ const DEFAULT_SETTINGS = {
   calendarSync: false,
   /* Jenis aset buatan sendiri: { id: "k_...", name }. */
   assetKinds: [],
-  /* Gaji atau pemasukan bulanan untuk rencana anggaran. */
-  income: { amount: 0, currency: 'IDR' },
+  /* Gaji atau pemasukan bulanan untuk rencana anggaran. variable: jumlahnya
+     tidak tetap, nominalnya hanya perkiraan. */
+  income: { amount: 0, currency: 'IDR', variable: false },
+  /* Negara tempat tinggal (kode 2 huruf), target keuangan, dan tanda isian
+     awal sudah selesai. */
+  country: '',
+  goals: [],
+  onboarded: false,
   /* Anggaran bulanan per kategori: { idKategori: { amount, currency } }. */
   budgets: {},
-  /* Sisa aman dibelanjakan: tanggal gajian, dan pilihan sumber dana {id: dihitung}. */
+  /* Sisa aman dibelanjakan: tanggal gajian (0 = tidak tentu), dan pilihan sumber dana {id: dihitung}. */
   safe: { payday: 25, picks: {} },
   /* txPush: push transaksi "all" (semua), "auto" (hanya otomatis), atau "off". */
-  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true }
+  notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
 };
 
 /* ---------------------------------------------------------------
@@ -462,6 +468,7 @@ function snapshot_() {
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),
     inbox: publicInbox_(),
+    weekly: typeof publicWeekly_ === 'function' ? publicWeekly_() : [],
     adjustments: readAll_(SHEETS.adjust).slice(-300).map(stripRow_),
     calendar: publicCalendar_(),
     settings: getSettings_(),
@@ -495,9 +502,12 @@ function handleWipe_(body) {
   /* Sumber dana bawaan muncul lagi dalam keadaan kosong. */
   delete saved.accounts;
   delete saved.watchlist;
+  delete saved.goals;
   setProp_('SETTINGS', JSON.stringify(saved));
   setProp_('CAL_LINKED', '');
   setProp_('RIWAYAT', '');
+  setProp_('MINGGUAN', '');
+  setProp_('MINGGUAN_SENT', '');
   markAssetsChanged_();
 
   const filesLeft = !trashAttachments_();
@@ -561,7 +571,10 @@ function handleBackup_() {
     backup: {
       app: 'AROES', format: BACKUP_FORMAT, version: ARUS_VERSION, at: nowIso_(),
       tables: tables,
-      settings: { accounts: s.accounts, watchlist: s.watchlist, customCategories: s.customCategories, ownKeywords: s.ownKeywords },
+      settings: {
+        accounts: s.accounts, watchlist: s.watchlist, customCategories: s.customCategories, ownKeywords: s.ownKeywords,
+        assetKinds: s.assetKinds, budgets: s.budgets, income: s.income, safe: s.safe, goals: s.goals
+      },
       attFolder: prop_('ATT_FOLDER_ID') || ''
     }
   };
@@ -729,7 +742,7 @@ function restoreHistory_(row) {
 }
 
 function restoreInbox_(row) {
-  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem', 'acc', 'sync', 'budget'].indexOf(row.kind) < 0) fail_('invalid_row');
+  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem', 'acc', 'sync', 'budget', 'week'].indexOf(row.kind) < 0) fail_('invalid_row');
   return row;
 }
 
@@ -843,6 +856,14 @@ function restoreSettings_(saved, report) {
   });
   const words = list(s.ownKeywords).slice();
   list(saved.ownKeywords).forEach(function (w) { if (words.indexOf(w) < 0) words.push(w); });
+  if (!list(s.goals).length && list(saved.goals).length) {
+    try {
+      updateGoals_(s, saved.goals);
+    } catch (err) {
+      if (!err.code) throw err;
+      report.invalid++;
+    }
+  }
   delete s.wallets;
   setProp_('SETTINGS', JSON.stringify(s));
   const patch = { customCategories: categories, ownKeywords: words };
@@ -873,6 +894,7 @@ function restoreAccount_(a) {
     patch.openingDate = a.openingDate;
   }
   if (a.noSync) patch.noSync = true;
+  if (a.pinned) patch.pinned = true;
   if (a.remind) Object.assign(patch, { remind: true, remindDays: a.remindDays || 7 });
   upsertAccount_(temp, patch);
   const item = temp.accounts[0];
@@ -885,7 +907,7 @@ function restoreAccount_(a) {
 /* Sama seperti saat baru dipasang: belum diisi apa pun. */
 function accountBlank_(item) {
   const blank = blankAccount_(item.id);
-  return item.active === blank.active && !item.remind && !item.noSync && (item.opening === null || item.opening === undefined) &&
+  return item.active === blank.active && !item.remind && !item.noSync && !item.pinned && (item.opening === null || item.opening === undefined) &&
     ['number', 'currency', 'limit', 'checkedAt'].every(function (k) { return (item[k] || blank[k]) === blank[k]; });
 }
 
@@ -1260,6 +1282,7 @@ function getSettings_() {
   merged.budgets = Object.assign({}, saved.budgets || {});
   merged.safe = Object.assign({ payday: 25, picks: {} }, saved.safe || {});
   merged.profile = Object.assign({}, DEFAULT_SETTINGS.profile, saved.profile || {});
+  merged.income = Object.assign({}, DEFAULT_SETTINGS.income, saved.income || {});
   merged.notify = Object.assign({}, DEFAULT_SETTINGS.notify, saved.notify || {});
   if (!merged.notify.email) merged.notify.email = ownerEmail_();
   return merged;
@@ -1305,6 +1328,9 @@ function updateSettings_(patch) {
   if (patch.budget) updateBudget_(s, patch.budget);
   if (patch.safe) updateSafe_(s, patch.safe);
   if (patch.income) updateIncome_(s, patch.income);
+  if (patch.country !== undefined) s.country = country_(patch.country);
+  if (patch.goals !== undefined) updateGoals_(s, patch.goals);
+  if (patch.onboarded !== undefined) s.onboarded = !!patch.onboarded;
   if (patch.profile) updateProfile_(s, patch.profile);
   if (patch.watchlist !== undefined) s.watchlist = cleanWatchlist_(patch.watchlist);
   if (patch.calendarSync !== undefined) s.calendarSync = !!patch.calendarSync;
@@ -1326,6 +1352,7 @@ function updateSettings_(patch) {
     if (n.txAmount !== undefined) s.notify.txAmount = !!n.txAmount;
     if (n.monthly !== undefined) s.notify.monthly = !!n.monthly;
     if (n.budget !== undefined) s.notify.budget = !!n.budget;
+    if (n.weekly !== undefined) s.notify.weekly = !!n.weekly;
   }
   delete s.wallets;
   setProp_('SETTINGS', JSON.stringify(s));
@@ -1392,13 +1419,49 @@ function updateKinds_(s, list) {
 function updateIncome_(s, patch) {
   const amount = Number(patch.amount) || 0;
   if (amount < 0 || amount > 1e12) fail_('invalid_budget');
-  s.income = { amount: Math.round(amount * 100) / 100, currency: currencyCode_(patch.currency || s.currency) };
+  const variable = patch.variable !== undefined ? !!patch.variable : !!(s.income && s.income.variable);
+  s.income = { amount: Math.round(amount * 100) / 100, currency: currencyCode_(patch.currency || s.currency), variable: variable };
+}
+
+function country_(value) {
+  const code = str_(value, 2).toUpperCase();
+  if (code && !/^[A-Z]{2}$/.test(code)) fail_('invalid_settings');
+  return code;
+}
+
+/* Satu target per jenis, paling banyak 3. Semua angka boleh kosong. Titik
+   awal (since, start) diatur ulang hanya bila nominal atau bulannya diganti,
+   supaya "tertinggal dari rencana" dihitung dari saat rencananya dibuat. */
+const GOAL_KINDS = ['darurat', 'rumah', 'kendaraan', 'liburan', 'pendidikan', 'pensiun', 'utang', 'lainnya'];
+const GOAL_MAX = 3;
+
+function updateGoals_(s, list) {
+  if (!Array.isArray(list)) fail_('invalid_goal');
+  const old = {};
+  (s.goals || []).forEach(function (g) { old[g.kind] = g; });
+  const seen = {};
+  s.goals = list.slice(0, GOAL_MAX).map(function (g) {
+    if (!g || GOAL_KINDS.indexOf(g.kind) < 0 || seen[g.kind]) fail_('invalid_goal');
+    seen[g.kind] = true;
+    const target = Math.round((Number(g.target) || 0) * 100) / 100;
+    const saved = Math.round((Number(g.saved) || 0) * 100) / 100;
+    if (!(target >= 0 && target <= 1e13 && saved >= 0 && saved <= 1e13)) fail_('invalid_goal');
+    const due = str_(g.due, 7);
+    if (due && !/^(20\d{2})-(0[1-9]|1[0-2])$/.test(due)) fail_('invalid_goal');
+    const currency = currencyCode_(g.currency || s.currency);
+    const before = old[g.kind];
+    const same = before && before.target === target && before.due === due && before.currency === currency;
+    return {
+      kind: g.kind, name: g.kind === 'lainnya' ? str_(g.name, 24) : '', target: target, saved: saved, due: due, currency: currency,
+      since: same && before.since ? before.since : deviceToday_(), start: same && before.since ? before.start : saved
+    };
+  });
 }
 
 function updateSafe_(s, patch) {
   if (patch.payday !== undefined) {
     const day = Number(patch.payday);
-    if (!(day >= 1 && day <= 31 && Math.floor(day) === day)) fail_('invalid_settings');
+    if (!(day >= 0 && day <= 31 && Math.floor(day) === day)) fail_('invalid_settings');
     s.safe.payday = day;
   }
   if (patch.pick) {
@@ -1489,6 +1552,8 @@ function upsertAccount_(s, patch) {
     if (at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(at)) fail_('invalid_date');
     item.checkedAt = at;
   }
+  /* Dipilih di isian awal: sumber bawaan tampil walau belum ada isinya. */
+  if (patch.pinned !== undefined) item.pinned = !!patch.pinned;
   /* Tidak ikut pencocokan saldo awal bulan. */
   if (patch.noSync !== undefined) item.noSync = !!patch.noSync;
   /* Pengingat sumber dana yang diam. remindSent hanya diisi server. */

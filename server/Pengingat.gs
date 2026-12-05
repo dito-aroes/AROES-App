@@ -580,6 +580,7 @@ function prosesPengingat_(now) {
     remindMonthly_(settings, now, today);
     remindQuiet_(settings, now, today);
   }
+  if (typeof remindWeekly_ === 'function') remindWeekly_(settings, now, zone, today, clock);
   const result = { checked: true, items: pending.length, push: null, email: null };
   if (!pending.length) return result;
   const stamp = now.toISOString();

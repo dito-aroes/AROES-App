@@ -166,7 +166,9 @@
         el('div', { class: 'row-block' }, A.ui.field(t('set.hour'), hour, t('set.hourHint'))),
         block(t('set.defaultOffsets'), t('rem.dayHNote'), picker.node),
         A.ui.toggle(t('adj.monthly'), t('adj.monthlyHint'), notify.monthly !== false, (v) => save({ notify: { monthly: v } })),
-        A.ui.toggle(t('budget.alerts'), t('budget.alertsHint'), notify.budget !== false, (v) => save({ notify: { budget: v } })))
+        A.ui.toggle(t('budget.alerts'), t('budget.alertsHint'), notify.budget !== false, (v) => save({ notify: { budget: v } })),
+        A.ui.toggle(t('wk.toggle'), t('wk.toggleHint'), notify.weekly !== false, (v) => save({ notify: { weekly: v } })),
+        A.weekly.list().length ? el('div', { class: 'row-block' }, button(t('wk.latest'), () => A.weekly.open(), 'btn-secondary btn-block wk-latest', 'navChart')) : null)
     ];
   }
 
@@ -624,7 +626,14 @@
               ? el('p', { class: 'row-title profile-line' }, [A.profile.get().name, A.profile.get().birthdate ? A.fmtDate(A.profile.get().birthdate) : ''].filter(Boolean).join(', '))
               : null,
             el('p', { class: 'row-hint' }, t('hi.groupHint')),
-            button(t('hi.open'), A.profile.open, 'btn-secondary btn-block', 'people')))]],
+            button(t('hi.open'), A.profile.open, 'btn-secondary btn-block', 'people'))),
+          group(t('ob.group'), block(null, t('ob.groupHint'),
+            button(t('ob.edit'), () => A.onboard.open({ edit: true }), 'btn-secondary btn-block ob-edit', 'globe'))),
+          group(t('goal.title'), el('div', { class: 'row-block stack' },
+            (settings.goals || []).length
+              ? settings.goals.map((g) => el('p', { class: 'row-title goal-line' }, A.onboard.goalName(g) + (g.target > 0 ? ', ' + Math.min(100, Math.floor(g.saved / g.target * 100)) + '%' : '')))
+              : el('p', { class: 'row-hint' }, t('goal.none')),
+            button(t('goal.edit'), A.onboard.goals, 'btn-secondary btn-block goal-edit', 'shield')))]],
         ['tampilan', 'eye', () => [
           group(t('set.language'), el('div', { class: 'row-block' },
             A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')))),

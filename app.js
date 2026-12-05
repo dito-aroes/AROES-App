@@ -85,6 +85,8 @@
       history.replaceState(null, '', '#grafik');
     }
     if (!FOCUS.includes(route)) lastMain = route;
+    /* Ketukan pada notifikasi ringkasan mingguan. */
+    if (route === 'notif' && parts[1] === 'minggu') setPending('minggu', parts[2] || '');
     if ((route === 'pengingat' || route === 'riwayat' || route === 'dana') && parts[1]) setPending(route, parts[1]);
   }
   A.go = function (name) {
@@ -110,14 +112,22 @@
       openPending();
       if (pending === want && shell && S.status === 'ok') {
         pending = null;
-        history.replaceState(null, '', '#' + kind);
-        A.ui.toast(A.t(kind === 'riwayat' ? 'open.txGone' : kind === 'dana' ? 'open.accGone' : 'open.remGone'), 'info');
+        history.replaceState(null, '', '#' + (kind === 'minggu' ? 'notif' : kind));
+        A.ui.toast(A.t(kind === 'riwayat' ? 'open.txGone' : kind === 'dana' ? 'open.accGone' : kind === 'minggu' ? 'wk.gone' : 'open.remGone'), 'info');
       }
     });
   }
   function openPending() {
     if (!pending || !shell) return;
     const want = pending;
+    if (want.kind === 'minggu') {
+      if (!A.weekly.find(want.id)) return;
+      pending = null;
+      history.replaceState(null, '', '#notif');
+      if (A.onboard.isOpen()) return;
+      A.ui.closeAll();
+      return A.weekly.open(want.id);
+    }
     if (want.kind === 'dana' && want.id === 'cocok') {
       pending = null;
       history.replaceState(null, '', '#dana');
@@ -178,11 +188,12 @@
   };
   /* ---------- Apps Script tertinggal ---------- */
   const RAW = 'https://raw.githubusercontent.com/dito-aroes/AROES-App/main/server/';
-  const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Pasang'];
+  const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Mingguan', 'Pasang'];
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
   function openServerUpdate() {
     const t = A.t;
-    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Aset', 'Pengingat', 'Push', 'Pasang'];
+    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES
+      : A.serverTooOld(S.data.version, '1.16.1') ? ['Code', 'Aset', 'Pengingat', 'Push', 'Mingguan', 'Pasang'] : ['Code', 'Pengingat', 'Mingguan'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),
@@ -197,6 +208,7 @@
               el('strong', null, name),
               el('button', { type: 'button', class: 'btn btn-small btn-secondary srv-copy', dataset: { file: name }, onclick: () => A.ui.copy(RAW + name + '.gs', t('srv.copied', { name: name })) }, t('srv.copy')),
               el('a', { class: 'btn btn-small btn-secondary', href: RAW + name + '.gs', target: '_blank', rel: 'noopener noreferrer' }, t('srv.open')))))),
+          files.includes('Mingguan') ? el('li', { class: 'srv-new' }, t('srv.newFile', { name: 'Mingguan' })) : null,
           el('li', null, t('srv.step3')),
           el('li', null, t('srv.step4')),
           el('li', null, t('srv.step5')))
@@ -215,7 +227,16 @@
     openServerUpdate();
   }
 
+  /* Isian awal: sekali, sesudah data server diterima. Pemilik lama juga
+     melihatnya sekali, sudah terisi dengan datanya. */
+  function promptOnboard() {
+    if (!shell || connecting || pending || A.ui.hasLayer() || A.lock.sealed()) return;
+    if (S.status !== 'ok' || !S.lastSync || !A.onboard.needed()) return;
+    A.onboard.open();
+  }
+
   function promptStore() {
+    if (A.onboard.needed()) return;
     if (storeAsked || A.cards.chosen() || !shell || connecting || pending || A.ui.hasLayer() || A.lock.sealed()) return;
     if (!S.lastSync && S.status !== 'offline') return;
     storeAsked = true;
@@ -663,6 +684,7 @@
     }
     openPending();
     promptVerify();
+    promptOnboard();
     promptOverdue();
     promptStore();
     promptServer();
@@ -793,7 +815,7 @@
     });
   });
   let hiddenAt = 0;
-  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOverdue(); promptStore(); promptServer(); };
+  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOnboard(); promptOverdue(); promptStore(); promptServer(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();

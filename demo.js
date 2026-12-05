@@ -22,6 +22,21 @@
   const monthsAgo = (m, date) => { const d = new Date(); return A.today(new Date(d.getFullYear(), d.getMonth() - m, date)); };
   const monthName = () => A.today().slice(0, 7).replace('-', '');
 
+  /* Contoh ringkasan: minggu yang berakhir kemarin. */
+  function sampleWeek() {
+    const end = dayAgo(1);
+    return {
+      key: end, from: A.addDays(end, -6), to: end, at: stamp(1), currency: 'IDR', quiet: false, score: 78, prevScore: 72,
+      count: 18, days: 6, spend: 2140000, prevSpend: 2430000, daily: [310000, 520000, 280000, 640000, 130000, 190000, 70000],
+      cards: [
+        { r: 'bud_over', tone: 'urgent', v: 0, p: { id: 'transportasi', pct: 115, left: 12, over: 150000, code: 'IDR' } },
+        { r: 'rem_late', tone: 'urgent', v: 1, p: { name: 'Servis AC', days: 3, n: 1, id: 'demo-rem-servis' } },
+        { r: 'hab_diligent', tone: 'praise', v: 0, p: { n: 6 } }
+      ],
+      goal: { r: 'goal_on', tone: 'goal', v: 0, p: { kind: 'darurat', name: '', code: 'IDR', pct: 26, remain: 33000000, perMonth: 2750000, due: A.addMonths(A.today(), 12).slice(0, 7) } }
+    };
+  }
+
   /* ---------- Data contoh ---------- */
   D.build = function () {
     const d = S.fresh();
@@ -46,7 +61,8 @@
     settings({ profile: { name: 'Demo', birthdate: '1992-04-18' } });
     settings({ customCategories: [{ id: 'c_demohewan', name: 'Peliharaan', type: 'pengeluaran' }] });
     settings({ assetKinds: [{ id: 'k_demokoleksi', name: 'Koleksi', type: 'aset' }] });
-    settings({ income: { amount: 15000000, currency: 'IDR' } });
+    settings({ income: { amount: 15000000, currency: 'IDR' }, country: 'ID', onboarded: true });
+    settings({ goals: [{ kind: 'darurat', name: '', target: 45000000, saved: 12000000, due: A.addMonths(A.today(), 12).slice(0, 7), currency: 'IDR' }] });
     [['makan', 2000000], ['transportasi', 1000000], ['belanja', 1500000], ['hiburan', 600000], ['_sisa', 6000000]].forEach((b) => settings({ budget: { id: b[0], amount: b[1], currency: 'IDR' } }));
     settings({ safe: { payday: 25 } });
     settings({ watchlist: [{ id: 'w_demobbri', kind: 'saham', symbol: 'BBRI' }, { id: 'w_demoeth', kind: 'kripto', symbol: 'eth' }] });
@@ -111,7 +127,9 @@
     asset('demo-aset-rd', 'reksadana', '', 'Reksa Dana Contoh', 2500, 1500, 1618);
     asset('demo-aset-kol', 'k_demokoleksi', '', 'Koleksi jam (contoh)', 1, 2500000, 3100000);
 
+    d.weekly = [sampleWeek()];
     d.inbox = [
+      { id: 'n_demo_week', at: stamp(1), kind: 'week', ref: d.weekly[0].key, detail: '3', due: d.weekly[0].key, read: false },
       { id: 'n_demo_tx', at: stamp(0), kind: 'tx', ref: review, detail: 'pengeluaran', due: '', read: false },
       { id: 'n_demo_rem', at: stamp(1), kind: 'rem', ref: 'demo-rem-servis', detail: '0', due: dayAgo(3), read: false },
       { id: 'n_budget_' + monthName() + '_100_transportasi', at: stamp(1), kind: 'budget', ref: 'transportasi', detail: '100', due: dayAgo(1), read: false },

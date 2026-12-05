@@ -146,14 +146,15 @@
     const head = el('header', { class: 'sheet-head' },
       el('h2', null, options.title),
       options.headExtra || null,
-      el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.close'), onclick: () => leave() }, A.icon('close')));
+      options.locked ? null : el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.close'), onclick: () => leave() }, A.icon('close')));
     const panel = el('div', { class: 'sheet ' + (options.className || ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': options.title, tabindex: '-1' },
       head,
       body,
       options.footer ? el('footer', { class: 'sheet-foot' }, options.footer) : null);
-    const wrap = el('div', { class: 'backdrop', onclick: (e) => { if (e.target === wrap) leave(); } }, panel);
-    close = openLayer(wrap, done);
-    draggable(head, panel, leave);
+    const wrap = el('div', { class: 'backdrop', onclick: (e) => { if (e.target === wrap && !options.locked) leave(); } }, panel);
+    /* Lembar terkunci (isian awal) hanya tertutup oleh aplikasi sendiri. */
+    close = openLayer(wrap, options.locked ? () => { if (UI.closingAll) done(); } : done);
+    if (!options.locked) draggable(head, panel, leave);
     panel.focus({ preventScroll: true });
     return { close: done, panel: panel, body: body, wrap: wrap };
   };

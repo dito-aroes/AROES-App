@@ -17,6 +17,11 @@
     health: 'M12 20s-7.5-4.4-7.5-10.2A4 4 0 0 1 12 7.4a4 4 0 0 1 7.5 2.4C19.5 15.6 12 20 12 20z',
     book: 'M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5v-15z M5 20.5h14',
     home: 'M3.5 11.5L12 4l8.5 7.5 M6 10v10h12V10 M10 20v-5h4v5',
+    sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2.5v2.5 M12 19v2.5 M2.5 12H5 M19 12h2.5 M5.3 5.3l1.8 1.8 M16.9 16.9l1.8 1.8 M5.3 18.7l1.8-1.8 M16.9 7.1l1.8-1.8',
+    moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+    globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
+    plane: 'M3.5 13L20.5 5l-6 15-3-6-8-1z',
+    shield: 'M12 3.5l7.5 2.8v5.5c0 4.7-3.8 7.6-7.5 8.7-3.7-1.1-7.5-4-7.5-8.7V6.3L12 3.5z M8.8 12l2.2 2.2 4.2-4.2',
     people: 'M9 11.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z M3 20a6 6 0 0 1 12 0 M16 11a2.5 2.5 0 1 0-.4-5 M17 14.2A5 5 0 0 1 21 19',
     wallet: 'M4 7.5h15a1 1 0 0 1 1 1V20H5.5A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5H17v2.5 M16 13.7h.5',
     cash: 'M3 7h18v10H3z M12 14.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',
@@ -207,7 +212,7 @@
     (data.reminders || []).forEach((r) => ids.add(r.debitAccount));
     return ids;
   }
-  const touched = (a) => (a.opening !== null && a.opening !== undefined) || (a.limit !== null && a.limit !== undefined) || Boolean(a.number || a.checkedAt || a.currency);
+  const touched = (a) => (a.opening !== null && a.opening !== undefined) || (a.limit !== null && a.limit !== undefined) || Boolean(a.number || a.checkedAt || a.currency || a.pinned);
   const allAccounts = (settings) => A.fullAccounts(settings && settings.accounts);
   A.accountList = (settings) => {
     if (A.showAllSources) return allAccounts(settings).map(describe);

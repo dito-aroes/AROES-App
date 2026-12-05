@@ -49,6 +49,10 @@
     if (entry.kind === 'budget') {
       return { icon: 'navChart', title: t('budget.inboxTitle', { name: A.budgetInfo(entry.ref).name }), lines: [t(entry.detail === '100' ? 'budget.inbox100' : 'budget.inbox80')], record: entry };
     }
+    if (entry.kind === 'week') {
+      const week = A.weekly.find(entry.ref);
+      return { icon: 'navChart', title: t('wk.inboxTitle'), lines: [week ? A.weekly.range(week) + '. ' + A.weekly.headline(week) : t('wk.gone')], record: week || null };
+    }
     if (entry.kind === 'sync') return { icon: 'wallet', title: t('adj.syncTitle'), lines: [t('adj.inbox', { n: entry.detail })], record: entry };
     if (entry.kind === 'acc') {
       const account = A.accountList(data.settings).find((i) => i.id === entry.ref);
@@ -67,10 +71,11 @@
   N.open = function (entry) {
     const found = N.describe(entry);
     if (!entry.read) read([entry.id]);
-    if (!found.record) return A.ui.toast(A.t(entry.kind === 'tx' ? 'open.txGone' : entry.kind === 'acc' ? 'open.accGone' : 'open.remGone'), 'info');
+    if (!found.record) return A.ui.toast(A.t(entry.kind === 'tx' ? 'open.txGone' : entry.kind === 'acc' ? 'open.accGone' : entry.kind === 'week' ? 'wk.gone' : 'open.remGone'), 'info');
     if (entry.kind === 'tx') A.openTxForm({ tx: found.record });
     else if (entry.kind === 'budget') A.showBudgets();
     else if (entry.kind === 'sync') A.openSyncList();
+    else if (entry.kind === 'week') A.weekly.open(entry.ref);
     else if (entry.kind === 'acc') A.openAccountSheet(entry.ref);
     else A.openReminderForm({ reminder: found.record });
   };

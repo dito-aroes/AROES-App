@@ -30,6 +30,7 @@
   const CURRENCY_OF = {};
   Object.keys(BY_CURRENCY).forEach((code) => BY_CURRENCY[code].split(' ').forEach((c) => { CURRENCY_OF[c] = code; }));
   G.currencyOf = (country) => CURRENCY_OF[country] || '';
+  G.countries = () => Object.keys(CURRENCY_OF);
   /* Pilihan simulasi: negara yang sering dikunjungi, plus satu yang belum didukung. */
   G.SIMULATE = ['SG', 'MY', 'TH', 'VN', 'PH', 'JP', 'KR', 'CN', 'HK', 'TW', 'AU', 'US', 'GB', 'FR', 'CH', 'SA', 'AE', 'TR', 'IN', 'BR', 'ID'];
   G.countryName = function (code) {

@@ -1,5 +1,18 @@
 # Changelog AROES
 
+## 1.20.0 (5 Des 2026), website dan Apps Script 1.20.0
+- Baru: isian awal 4 langkah. Wajib: nama panggilan, tanggal lahir, negara, mata uang utama. Boleh
+  dilewati: gaji tetap atau tidak tetap, tanggal gajian (atau Tidak tentu), sumber dana yang dipakai,
+  dan sampai 3 target keuangan.
+- Baru: ringkasan mingguan Minggu 19.00 dengan skor, grafik 7 hari, sampai 3 saran, dan kartu target.
+  Dihitung aturan sendiri di Apps Script, tanpa layanan AI luar; notifikasi tanpa nominal; bisa dimatikan.
+- Baru: Pengaturan, Profil: Ubah Data Awal dan Atur Target.
+- Sisa Aman dihitung sampai akhir bulan bila tanggal gajian Tidak tentu.
+- Diperbaiki: cadangan Excel kini ikut membawa anggaran, gaji, tanggal gajian, jenis aset sendiri, dan target.
+- File berubah dibanding 1.19.0: web awal.js (baru), mingguan.js (baru), anggaran.js, app.js, demo.js,
+  halaman-atur.js, halaman-notif.js, i18n.js, index.html, kategori.js, lokasi.js, panduan.js, store.js,
+  styles.css, sw.js, ui.js, util.js, PDF panduan. Apps Script: Code.gs, Pengingat.gs, Mingguan.gs (baru).
+
 ## 1.19.0 (5 Des 2026), website saja
 - Developer Mode, tab Alat: Simulasi Tanggal (hanya di Mode Demo), Kesehatan Server, Antrean Belum Terkirim,
   Pemakaian Penyimpanan, dan Paksa Perbarui Aplikasi (hanya perangkat itu, data tidak dihapus).

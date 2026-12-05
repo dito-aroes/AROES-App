@@ -31,9 +31,10 @@
     const settings = data.settings;
     const safe = settings.safe || {};
     const picks = safe.picks || {};
-    const payday = safe.payday || 25;
+    /* 0: tanggal gajian tidak tentu, dihitung sampai akhir bulan. */
+    const payday = safe.payday === 0 ? 0 : safe.payday || 25;
     const main = A.mainCurrency();
-    const next = I.nextPayday(today, payday);
+    const next = payday ? I.nextPayday(today, payday) : A.addMonths(A.startOfMonth(today), 1);
     const until = A.addDays(next, -1);
     const candidates = A.accountList(settings).filter((a) => a.active && A.isMoneyAccount(a.id) && !I.isCredit(a))
       .map((a) => ({ account: a, on: picks[a.id] === undefined ? READY.includes(a.kind) : !!picks[a.id], balance: a.opening === null ? null : I.balanceOf(data.transactions, a) }));
@@ -121,8 +122,8 @@
     return el('button', { type: 'button', class: 'safe-card' + (short ? ' short' : ''), onclick: A.openSafeSheet },
       el('span', { class: 'safe-label' }, t(short ? 'safe.shortTitle' : 'safe.title'), el('span', { class: 'safe-more' }, t('safe.detail'))),
       el('strong', { class: 'safe-amount' }, A.money(short ? -s.left : s.perDay, s.currency), short ? null : el('small', null, t('safe.perDay'))),
-      el('span', { class: 'safe-sub' }, short ? t('safe.shortSub', { date: dayLabel(s.next) })
-        : t('safe.sub', { amount: A.money(s.left, s.currency), date: dayLabel(s.next), n: s.days })));
+      el('span', { class: 'safe-sub' }, short ? t(s.payday ? 'safe.shortSub' : 'safe.shortSubEnd', { date: dayLabel(s.next) })
+        : t(s.payday ? 'safe.sub' : 'safe.subEnd', { amount: A.money(s.left, s.currency), date: dayLabel(s.next), n: s.days })));
   };
 
   A.openSafeSheet = function () {
@@ -132,7 +133,7 @@
     const draw = () => {
       const s = I.safeToSpend(A.store.data, A.today());
       const money = (n) => A.money(n, s.currency);
-      const select = el('select', { class: 'safe-payday' }, Array.from({ length: 31 }, (x, i) => el('option', { value: String(i + 1) }, String(i + 1))));
+      const select = el('select', { class: 'safe-payday' }, el('option', { value: '0' }, t('ob.paydayAny')), Array.from({ length: 31 }, (x, i) => el('option', { value: String(i + 1) }, String(i + 1))));
       select.value = String(s.payday);
       select.addEventListener('change', () => { save({ safe: { payday: Number(select.value) } }); draw(); });
       body.replaceChildren(...[

@@ -57,7 +57,7 @@ isi Script Properties bernama `SITUS` dengan alamatmu.
 ### Membuat template (untuk yang membagikan)
 
 1. Buat Google Sheet **baru yang kosong**. Jangan menyalin spreadsheet berisi datamu.
-2. **Extensions**, **Apps Script**: buat 11 file seperti di langkah 1, tambahkan **Drive API v3**,
+2. **Extensions**, **Apps Script**: buat 12 file seperti di langkah 1, tambahkan **Drive API v3**,
    **Save**. Jangan menjalankan fungsi apa pun dan jangan deploy.
 3. **Share**, **General access: Anyone with the link**, peran **Viewer**.
 4. Salin alamat spreadsheet, ganti bagian `/edit…` di ujungnya dengan `/copy`. Itu tautan salinnya.
@@ -67,7 +67,7 @@ isi Script Properties bernama `SITUS` dengan alamatmu.
 Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode rahasia**.
 
 1. Buka [script.google.com](https://script.google.com), pilih **New project**, beri nama `AROES`.
-2. Buat 11 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
+2. Buat 12 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
    tempel isi file yang sesuai. File `Code.gs` bawaan cukup diganti isinya. Di GitHub, buka file lalu
    ketuk ikon **Copy raw file** untuk menyalin seluruh isinya.
 
@@ -82,6 +82,7 @@ Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode 
    | Kurs | [server/Kurs.gs](server/Kurs.gs) |
    | Aset | [server/Aset.gs](server/Aset.gs) |
    | Bantuan | [server/Bantuan.gs](server/Bantuan.gs) |
+   | Mingguan | [server/Mingguan.gs](server/Mingguan.gs) |
    | Kalender | [server/Kalender.gs](server/Kalender.gs) |
    | Pasang | [server/Pasang.gs](server/Pasang.gs) |
 
@@ -245,6 +246,10 @@ contoh buatan, jadi periksa catatan pertamamu.
 
 - **Sisa Aman Dibelanjakan** (Beranda): saldo siap pakai dikurangi tagihan pengingat sampai gajian
   berikutnya, dibagi per hari. Tanggal gajian dan sumber yang dihitung diubah lewat **Rincian**.
+- **Isian awal** (sekali, bisa diubah di Pengaturan, Profil): data diri dan mata uang wajib; gaji tetap
+  atau tidak tetap, sumber dana, dan sampai 3 target keuangan boleh dilewati.
+- **Ringkasan mingguan** (Minggu 19.00): skor, grafik 7 hari, paling banyak 3 saran, dan kartu target.
+  Dihitung di Apps Script milikmu tanpa layanan AI luar; notifikasinya tanpa nominal.
 - **Anggaran per kategori** (Grafik, **Atur Anggaran**): isi gaji, bagi per kategori (ada jatah
   **Lain-lain** untuk sisanya). Per bulan kalender, diingatkan di 80% dan 100%.
   Notifikasinya tidak memuat nominal.

@@ -25,13 +25,16 @@
     profile: { name: '', birthdate: '' },
     watchlist: [],
     calendarSync: false,
-    income: { amount: 0, currency: 'IDR' },
+    income: { amount: 0, currency: 'IDR', variable: false },
+    country: '',
+    goals: [],
+    onboarded: false,
     budgets: {},
     safe: { payday: 25, picks: {} },
-    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true }
+    notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], calendar: {}, settings: defaultSettings(),
+    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], weekly: [], calendar: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -56,6 +59,7 @@
     out.accounts = mergeAccounts(p.accounts || base.accounts, p);
     out.notify = Object.assign({}, base.notify, p.notify || {});
     out.profile = Object.assign({}, base.profile, p.profile || {});
+    out.income = Object.assign({}, base.income, p.income || {});
     out.budgets = Object.assign({}, base.budgets, p.budgets || {});
     if (p.budget) {
       if (p.budget.amount > 0) out.budgets[p.budget.id] = { amount: p.budget.amount, currency: p.budget.currency };
@@ -104,7 +108,7 @@
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox', 'adjustments']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
