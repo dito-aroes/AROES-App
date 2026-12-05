@@ -7,7 +7,6 @@
   --safe-top: env(safe-area-inset-top, 0px);
   /* Warna header: padat, supaya iOS tidak mengaburkan bagian atas layar. */
   --bar: var(--bg);
-  --top-gap: 0px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --nav-h: 62px;
   --radius: 18px;
@@ -134,7 +133,7 @@ x-sen { font-size: max(0.72em, 10px); letter-spacing: 0; }
 .top {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 8px;
-  padding: calc(var(--safe-top) + var(--top-gap) + 10px) 16px 10px;
+  padding: calc(var(--safe-top) + 10px) 16px 10px;
   background: var(--bar);
   border-bottom: 1px solid var(--glass-line);
 }
@@ -156,12 +155,7 @@ x-sen { font-size: max(0.72em, 10px); letter-spacing: 0; }
 .gear { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--surface-2); border: 1px solid transparent; flex: none; color: var(--muted); }
 /* Tombolnya kecil supaya header lega; area ketuknya tetap sekitar 40 x 44. */
 .gear::after { content: ''; position: absolute; inset: -5px -3px; }
-/* iOS 26 ke atas mengaburkan tepi atas aplikasi di layar utama kecuali bagian
-   yang menempel di sana berwarna padat; isinya juga diturunkan sedikit. */
-@supports (-webkit-touch-callout: none) {
-  @media (display-mode: standalone) { :root { --top-gap: 8px; } }
-}
-.top { min-height: calc(var(--safe-top) + var(--top-gap) + 58px); }
+.top { min-height: calc(var(--safe-top) + 58px); }
 .top .gear .icon { width: 18px; height: 18px; }
 /* Tombol mata ada di dalam kartu, tepat di sebelah nominal yang disensor. */
 /* Cukup ikon mata, tanpa kotak. Area ketuknya tetap 44 x 44. */
@@ -747,15 +741,15 @@ tbody tr + tr, thead + tbody tr:first-child { border-top: 1px solid var(--line);
 
 /* ---------- Halaman penuh (Atur, Notifikasi) ---------- */
 #app[data-focus="1"] .top, #app[data-focus="1"] .nav { display: none; }
-#app[data-focus="1"] .view { padding-top: calc(var(--safe-top) + var(--top-gap) + 12px); padding-bottom: calc(var(--safe-bottom) + 32px); }
+#app[data-focus="1"] .view { padding-top: calc(var(--safe-top) + 12px); padding-bottom: calc(var(--safe-bottom) + 32px); }
 .page-head.with-back { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; }
 .page-head.with-back h1 { margin-right: auto; min-width: 0; }
 /* Judul dan tombol kembali di halaman penuh (Pengaturan, Notifikasi) tetap
    menempel di atas saat digulir. */
 .view:is([data-route="atur"], [data-route="notif"]) > .page-head.with-back {
   position: sticky; top: 0; z-index: 20;
-  margin: calc(-12px - var(--safe-top) - var(--top-gap)) -16px -10px;
-  padding: calc(var(--safe-top) + var(--top-gap) + 12px) 16px 10px;
+  margin: calc(-12px - var(--safe-top)) -16px -10px;
+  padding: calc(var(--safe-top) + 12px) 16px 10px;
   background: var(--bar);
   border-bottom: 1px solid var(--glass-line);
 }
@@ -1336,7 +1330,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
   .view { grid-area: view; width: 100%; max-width: 1148px; justify-self: center; padding: 24px 28px 56px; }
 
   .nav {
-    grid-area: side; position: sticky; top: calc(var(--safe-top) + var(--top-gap) + 59px); align-self: start;
+    grid-area: side; position: sticky; top: calc(var(--safe-top) + 59px); align-self: start;
     left: auto; bottom: auto; transform: none; width: auto; max-width: none;
     height: calc(100vh - var(--safe-top) - 59px); height: calc(100dvh - var(--safe-top) - 59px);
     display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; overflow-y: auto;
