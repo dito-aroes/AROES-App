@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.22.0 (5 Des 2026), website saja
+- Baru: Impor Mutasi membaca screenshot daftar riwayat myBCA (Cashflow - Spending dan Earning) dan
+  riwayat transaksi Livin' by Mandiri. Kategori myBCA ikut dipakai.
+- Baris yang tanggalnya tidak terbaca bisa diisi di layar periksa.
+- Bila gambar tidak terbaca, teks yang terbaca bisa dilihat (nomor panjang disamarkan).
+- File berubah dibanding 1.21.4: mutasi.js, i18n.js, panduan.js, styles.css, sw.js, util.js, PDF
+  panduan. Apps Script tetap 1.21.0.
+
 ## 1.21.4 (5 Des 2026), website saja
 - Diubah: header kembali tembus pandang seperti sebelum 1.21.2 (warna padat tidak menghilangkan blur iOS).
 - Di aplikasi layar utama iPhone, isi header turun sedikit (10 px) supaya tidak terlalu kena blur.

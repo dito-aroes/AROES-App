@@ -1779,3 +1779,6 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .sort-row .icon-btn { flex: none; width: 40px; height: 40px; }
 .sort-row .icon-btn:disabled { opacity: 0.3; }
 .sort-reset { align-self: center; flex: none; }
+.stm-read summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 6px 0; }
+.stm-read pre { margin: 0; padding: 10px; max-height: 180px; overflow: auto; border-radius: 10px; border: 1px solid var(--line); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.stm-date { margin-bottom: 8px; }

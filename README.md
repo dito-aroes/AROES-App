@@ -289,6 +289,11 @@ pemakaian penyimpanan, dan paksa perbarui aplikasi.
   pantauan harga.
 - Supaya urutan ikut ke semua perangkat, perbarui `Code.gs` ke 1.21.0.
 
+## Impor dari screenshot riwayat (1.22.0)
+
+- Di **Dana** ketuk **Impor Mutasi**, pilih screenshot daftar riwayat myBCA (**Cashflow**) atau
+  riwayat transaksi **Livin'**. Periksa tiap baris sebelum disimpan.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |

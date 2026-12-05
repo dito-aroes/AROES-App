@@ -23,7 +23,7 @@
     const sum = (dir) => cents(out.rows.filter((r) => r.dir === dir).reduce((n, r) => n + r.amount, 0));
     out.in = sum('in');
     out.out = sum('out');
-    const dates = out.rows.map((r) => r.date).sort();
+    const dates = out.rows.map((r) => r.date).filter(Boolean).sort();
     out.from = dates[0] || '';
     out.to = out.to || dates[dates.length - 1] || '';
     out.ok = out.rows.length > 0 && out.opening !== null && out.closing !== null && Math.abs(cents(out.opening + out.in - out.out - out.closing)) < 0.005;
@@ -149,6 +149,79 @@
     return finish({ bank: 'mandiri', rows: rows, opening: opening, closing: closing, to: to });
   };
 
+  /* ---------- Screenshot daftar riwayat (tanpa saldo) ---------- */
+  const WHEN = /\b(\d{1,2}) (Jan|Feb|Peb|Mar|Apr|May|Mei|Jun|Jul|Aug|Agu|Agt|Ags|Sep|Oct|Okt|Nov|Nop|Dec|Des)[a-z]*\.? (20\d\d)\b|\b(Today|Hari ini|Yesterday|Kemarin)\b/gi;
+  const whenOf = (m) => m[4] ? (/today|hari/i.test(m[4]) ? A.today() : A.addDays(A.today(), -1))
+    : iso(Number(m[3]), MONTHS[m[2].toLowerCase()] || 8, Number(m[1]));
+  /* "410,000.00" maupun "410.000,00": dua angka terakhir sesudah pemisah = sen. */
+  const amountOf = (s) => {
+    const dec = /[.,](\d\d)$/.exec(s);
+    return Number((dec ? s.slice(0, -3) : s).replace(/\D/g, '')) + (dec ? Number(dec[1]) / 100 : 0);
+  };
+  const history = (bank, rows, skipped) => rows.length
+    ? Object.assign(finish({ bank: bank, rows: rows, opening: null, closing: null, to: '' }), { history: true, skipped: skipped || 0 })
+    : null;
+
+  /* myBCA, daftar "Cashflow - Spending / Earning":
+     "You spent IDR 1,000.00 at Shopping." dengan tanggal di baris judulnya. */
+  const BANK_WORDS = [[/shopping|belanja/i, 'belanja'], [/food|dining|makan/i, 'makan'], [/transportation|transportasi/i, 'transportasi'],
+    [/admin fee|biaya adm/i, 'biaya'], [/transfer/i, 'transfer_keluar'], [/bills?|utilit|tagihan/i, 'tagihan'], [/entertainment|hiburan/i, 'hiburan'], [/health|kesehatan/i, 'kesehatan'], [/education|pendidikan/i, 'pendidikan']];
+  M.parseCashflow = function (text) {
+    const flat = String(text || '').replace(/\s+/g, ' ');
+    const SENTENCE = /\b(?:You|Anda|Kamu) ?(spent|received|earned|got|membelanjakan|mengeluarkan|menerima) (?:IDR|Rp\.?) ?(\d[\d.,]*\d) ?(?:(?:at|from|on|for|di|dari|untuk) )?(.*?)(?:\.(?= |$)|(?= ?Cashflow)|(?= (?:You|Anda|Kamu) )|$)/gi;
+    const found = Array.from(flat.matchAll(SENTENCE));
+    if (!found.length) return null;
+    const dates = Array.from(flat.matchAll(WHEN)).filter((d) => !found.some((f) => d.index >= f.index && d.index < f.index + f[0].length));
+    if (!dates.length) return null;
+    const rows = found.map((f, i) => {
+      /* Jumlahnya sama: berpasangan menurut urutan, juga bila OCR membaca per kolom. */
+      const date = dates.length === found.length ? dates[i] : dates.filter((d) => d.index < f.index).pop() || dates[0];
+      const dir = /spent|membelanjakan|mengeluarkan/i.test(f[1]) ? 'out' : 'in';
+      const place = f[3].replace(WHEN, ' ').replace(/ category$/i, '').trim();
+      const word = dir === 'out' ? BANK_WORDS.find((w) => w[0].test(place)) : /salary|payroll|gaji/i.test(place) ? [null, 'gaji'] : null;
+      return { date: whenOf(date), amount: amountOf(f[2]), dir: dir, desc: mask(place).slice(0, 120), hint: word ? word[1] : '' };
+    }).filter((r) => r.amount > 0);
+    return history('bca', rows);
+  };
+
+  /* Livin' by Mandiri, daftar riwayat: tanggal sebagai judul kelompok, lalu
+     "Judul  - IDR 9.000" (sen kecil di atas) dan baris keterangannya. */
+  M.parseLivin = function (text) {
+    const AMOUNT = /^(.*?)(?:^|\s)([^\sA-Za-z]{0,2}|[4t])\s?IDR\s?(\d{1,3}(?:\.\d{3})*)(?:[,.\s]{0,2}(\d\d))?[^\dA-Za-z]{0,4}$/;
+    const lines = String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+    const onlyDate = (s) => { const m = new RegExp('^(?:' + WHEN.source + ')$', 'i').exec(s); return m ? whenOf(m) : ''; };
+    const entries = [];
+    let date = '';
+    let current = null;
+    let bare = 0;
+    for (const line of lines) {
+      const day = onlyDate(line);
+      if (day) { date = day; current = null; bare = 0; continue; }
+      const m = AMOUNT.exec(line);
+      if (!m) { if (current) current.desc.push(line); bare = 0; continue; }
+      /* Ikon di depan judul sering terbaca sebagai tanda baca. */
+      let title = m[1].replace(/^(?:\S{0,2}[^A-Za-z0-9\s]\S?\s+|[^A-Za-z0-9]+)/, '').trim();
+      if (!title) {
+        /* Nominal berderet tanpa judul: OCR membaca per kolom, pasangannya tidak bisa dipastikan. */
+        if (++bare > 1) return null;
+        if (current && current.desc.length > 1) title = current.desc.pop();
+      } else bare = 0;
+      if (/saldo|balance/i.test(title)) { current = null; continue; }
+      current = { date: date, amount: Number(m[3].replace(/\./g, '')) + (m[4] ? Number(m[4]) / 100 : 0), sign: m[2], title: title, desc: [] };
+      entries.push(current);
+    }
+    /* Tanggal abu-abu bisa tidak terbaca: barisnya tetap ditampilkan, tanggalnya diisi sendiri. */
+    const rows = entries.filter((e) => e.amount > 0).map((e) => {
+      const desc = [e.title].concat(e.desc).filter(Boolean).join(' ');
+      /* "+" hijau kadang terbaca "4" atau "t"; tanpa tanda dilihat dari keterangannya. */
+      const dir = /[+4t]/.test(e.sign) ? 'in' : /[-–—−~]/.test(e.sign) ? 'out' : /\bdari\b/i.test(desc) ? 'in' : 'out';
+      return { date: e.date, amount: e.amount, dir: dir, desc: mask(desc).slice(0, 120), hint: dir === 'out' && /biaya adm/i.test(desc) ? 'biaya' : '' };
+    });
+    return history('mandiri', rows, rows.filter((r) => !r.date).length);
+  };
+
+  M.parseShot = (text) => M.parseCashflow(text) || M.parseMandiri(text) || M.parseLivin(text);
+
   /* Baris keterangan PDF Mandiri menempel pada tanggal terdekat (rata tengah). */
   M.pdfLines = function (pages) {
     return pages.map((items) => {
@@ -227,12 +300,17 @@
   async function readImage(file) {
     const data = await A.attachments.shrink(file, 2200, 2600000);
     const result = await A.api('scan', { image: data, mime: 'image/jpeg' }, null, 90000);
-    return M.parseMandiri(result.text);
+    const parsed = M.parseShot(result.text);
+    if (parsed && parsed.rows.length) return parsed;
+    const err = new A.ApiError('statement_unreadable');
+    err.read = mask(String(result.text || '').replace(/\n/g, '\u0001')).replace(/\u0001 ?/g, '\n').slice(0, 1500);
+    throw err;
   }
 
   /* ---------- Menyusun usulan catatan ---------- */
   const daysApart = (a, b) => Math.abs((Date.parse(a) - Date.parse(b)) / 86400000);
   function recorded(row, account, used) {
+    if (!row.date) return false;
     const hit = A.store.data.transactions.find((x) => !used.has(x.id) && daysApart(x.date, row.date) <= 1 &&
       (row.dir === 'out'
         ? x.account === account && x.type !== 'pemasukan' && (Math.abs(x.amount - row.amount) < 0.005 || Math.abs(x.amount + (x.fee || 0) - row.amount) < 0.005)
@@ -242,8 +320,9 @@
     return !!hit;
   }
   const guess = (row) => {
+    if (row.hint) return row.hint;
     if (row.dir === 'in') return /payroll|gaji|salary/i.test(row.desc) ? 'gaji' : 'lainnya';
-    if (/biaya adm|administrasi|pajak|bunga/i.test(row.desc)) return 'tagihan';
+    if (/biaya adm|administrasi|admin fee|pajak|bunga/i.test(row.desc)) return 'tagihan';
     return 'lainnya';
   };
 
@@ -266,13 +345,14 @@
       if (foot.parentElement) foot.parentElement.hidden = !nodes.length;
     };
 
-    function pick(error) {
+    function pick(error, read) {
       setFoot();
       /* filter: replaceChildren akan mencetak "null" untuk bagian yang kosong. */
       body.replaceChildren(...[
         el('p', { class: 'sheet-lead' }, t('stm.lead')),
         el('p', { class: 'field-hint' }, t('stm.privacy')),
         error ? el('p', { class: 'notice warn', role: 'alert' }, error) : null,
+        read ? el('details', { class: 'stm-read' }, el('summary', null, t('stm.read')), el('pre', null, read)) : null,
         sources.row(), ...sources.inputs
       ].filter(Boolean));
     }
@@ -289,7 +369,8 @@
         }
         parts.sort((a, b) => a.from.localeCompare(b.from));
         const merged = parts.length === 1 ? parts[0] : finish({
-          bank: parts[0].bank, rows: parts.flatMap((p) => p.rows), opening: parts[0].opening, closing: parts[parts.length - 1].closing, to: parts[parts.length - 1].to
+          bank: parts[0].bank, rows: parts.flatMap((p) => p.rows), opening: parts[0].opening, closing: parts[parts.length - 1].closing, to: parts[parts.length - 1].to,
+          history: parts.every((p) => p.history), skipped: A.sum(parts, (p) => p.skipped || 0)
         });
         if (!sheet.wrap.isConnected) return;
         result = merged;
@@ -302,7 +383,7 @@
       } catch (err) {
         if (!sheet.wrap.isConnected) return;
         const code = err && err.code;
-        pick(code === 'statement_locked' ? t('stm.locked') : !code || code === 'statement_unreadable' ? t('stm.unreadable') : A.errorText(code));
+        pick(code === 'statement_locked' ? t('stm.locked') : !code || code === 'statement_unreadable' ? t('stm.unreadable') : A.errorText(code), err && err.read);
       }
     }
 
@@ -311,7 +392,7 @@
       const used = new Set();
       result.rows.forEach((r) => {
         r.dup = recorded(r, chosen, used);
-        r.use = !r.dup;
+        r.use = !r.dup && !!r.date;
         r.pick = guess(r);
       });
     }
@@ -329,17 +410,30 @@
       select.addEventListener('change', () => { r.pick = select.value; });
       const check = el('input', { type: 'checkbox', class: 'stm-use', checked: r.use, 'aria-label': r.desc });
       check.addEventListener('change', () => { r.use = check.checked; count(); });
+      let dateInput = null;
+      if (r.undated || !r.date) {
+        r.undated = true;
+        check.disabled = !r.date;
+        dateInput = el('input', { type: 'date', class: 'stm-date', max: A.today(), value: r.date, 'aria-label': t('stm.date') });
+        dateInput.addEventListener('change', () => {
+          r.date = dateInput.value && dateInput.value <= A.today() ? dateInput.value : '';
+          check.disabled = !r.date;
+          r.use = check.checked = !!r.date && !recorded(r, chosen, new Set());
+          count();
+        });
+      }
       return el('li', { class: 'stm-row' }, check,
         el('div', { class: 'stm-main' },
-          el('div', { class: 'stm-top' }, el('span', null, A.fmtDate(r.date, { day: 'numeric', month: 'short' }), r.dup ? el('em', { class: 'badge warn' }, t('stm.dup')) : null),
+          el('div', { class: 'stm-top' }, el('span', null, dateInput ? t('stm.noDate') : A.fmtDate(r.date, { day: 'numeric', month: 'short' }), r.dup ? el('em', { class: 'badge warn' }, t('stm.dup')) : null),
             el('strong', { class: 'stm-amount ' + r.dir }, (r.dir === 'out' ? '−' : '+') + A.fmtMoney(r.amount, 'IDR'))),
           el('p', { class: 'stm-desc' }, r.desc),
+          dateInput,
           select));
     }
 
     let saveButton = null;
     const count = () => {
-      const n = result.rows.filter((r) => r.use).length;
+      const n = result.rows.filter((r) => r.use && r.date).length;
       saveButton.textContent = t('stm.save', { n: n });
       saveButton.disabled = !n && !(setBalance && canSet());
     };
@@ -352,8 +446,9 @@
       saveButton = el('button', { type: 'button', class: 'btn btn-primary btn-block stm-save', onclick: save });
       body.replaceChildren(...[
         A.ui.field(t('stm.account'), account),
-        el('dl', { class: 'insights flat' }, sum(t('stm.opening'), result.opening), sum(t('stm.in'), result.in), sum(t('stm.out'), result.out), sum(t('stm.closing'), result.closing)),
-        el('p', { class: 'notice stm-check ' + (result.ok ? 'info' : 'warn') }, t(result.ok ? 'stm.ok' : 'stm.notOk')),
+        el('dl', { class: 'insights flat' }, result.history ? null : sum(t('stm.opening'), result.opening), sum(t('stm.in'), result.in), sum(t('stm.out'), result.out), result.history ? null : sum(t('stm.closing'), result.closing)),
+        el('p', { class: 'notice stm-check ' + (result.ok || result.history ? 'info' : 'warn') }, t(result.history ? 'stm.history' : result.ok ? 'stm.ok' : 'stm.notOk', { n: result.rows.length })),
+        result.skipped ? el('p', { class: 'notice warn stm-skipped' }, t('stm.skipped', { n: result.skipped })) : null,
         canSet() ? A.ui.toggle(t('stm.setBalance'), t('stm.setBalanceHint', { date: A.fmtDate(result.to) }), setBalance && result.ok, (v) => { setBalance = v; count(); }) : null,
         el('ul', { class: 'list stm-list' }, result.rows.map(rowNode))
       ].filter(Boolean));
@@ -365,7 +460,7 @@
     function save() {
       const now = Date.now();
       const before = new Date(now - 1000).toISOString();
-      const ops = result.rows.filter((r) => r.use).map((r) => {
+      const ops = result.rows.filter((r) => r.use && r.date).map((r) => {
         const move = r.pick.indexOf('move:') === 0 ? r.pick.slice(5) : '';
         return {
           type: 'txAdd', tx: {
