@@ -315,8 +315,8 @@
           'Di HP aplikasi hanya tampil tegak (portrait). Bahasa Indonesia atau Inggris; tema siang, malam, atau ikut HP; kategori tambahan.',
           'On phones the app stays in portrait. Indonesian or English; day, night or match-phone theme; your own categories.']),
         item(['Memperbarui AROES', 'Updating AROES'], [
-          'Perbarui website dulu. Bila file Apps Script berubah, tempel, simpan, lalu Deploy, Manage deployments, Version: New version. Tutup penuh AROES dan buka lagi; versinya ada di bagian bawah Pengaturan.',
-          'Update the website first. If Apps Script files changed, paste, save, then Deploy, Manage deployments, Version: New version. Fully close and reopen AROES; the version is at the bottom of Settings.']),
+          'Bila Apps Script tertinggal, muncul panel berisi langkah dan tombol salin tautan file (paling sering sekali sehari). Perbarui website dulu. Bila file Apps Script berubah, tempel, simpan, lalu Deploy, Manage deployments, Version: New version. Tutup penuh AROES dan buka lagi; versinya ada di bagian bawah Pengaturan.',
+          'When Apps Script is behind, a panel shows the steps and copy-link buttons for the files (at most once a day). Update the website first. If Apps Script files changed, paste, save, then Deploy, Manage deployments, Version: New version. Fully close and reopen AROES; the version is at the bottom of Settings.']),
         item(['Hubungi kami', 'Contact us'], [
           'Kirim pesan atau saran dari Pengaturan.',
           'Send a message or suggestion from Settings.'])

@@ -150,6 +150,44 @@
   /* Pertama kali dipakai: pilih Tokopedia atau Shopee untuk uang elektronik.
      Ditutup tanpa memilih tidak ditanyakan lagi sampai aplikasi dibuka ulang. */
   let storeAsked = false;
+  /* ---------- Apps Script tertinggal ---------- */
+  const RAW = 'https://raw.githubusercontent.com/dito-aroes/AROES-App/main/server/';
+  const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Pasang'];
+  const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
+  function openServerUpdate() {
+    const t = A.t;
+    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat'];
+    let sheet = null;
+    sheet = A.ui.sheet({
+      title: t('srv.title'),
+      className: 'sheet-form sheet-server',
+      body: [
+        el('p', { class: 'sheet-lead' }, t('srv.lead', { have: S.data.version, need: A.SERVER_LATEST })),
+        el('p', { class: 'field-hint' }, t('srv.safe')),
+        el('ol', { class: 'srv-steps' },
+          el('li', null, t('srv.step1')),
+          el('li', null, t('srv.step2'),
+            el('ul', { class: 'srv-files' }, files.map((name) => el('li', null,
+              el('strong', null, name),
+              el('button', { type: 'button', class: 'btn btn-small btn-secondary srv-copy', dataset: { file: name }, onclick: () => A.ui.copy(RAW + name + '.gs', t('srv.copied', { name: name })) }, t('srv.copy')),
+              el('a', { class: 'btn btn-small btn-secondary', href: RAW + name + '.gs', target: '_blank', rel: 'noopener noreferrer' }, t('srv.open')))))),
+          el('li', null, t('srv.step3')),
+          el('li', null, t('srv.step4')),
+          el('li', null, t('srv.step5')))
+      ],
+      footer: el('button', { type: 'button', class: 'btn btn-primary btn-block srv-later', onclick: () => sheet.close() }, t('srv.later'))
+    });
+  }
+  /* Paling sering sekali sehari per HP, dan tidak menimpa panel lain. */
+  function promptServer() {
+    if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed() || !serverBehind()) return;
+    const stamp = A.today() + ' ' + A.SERVER_LATEST;
+    if (A.prefs.serverNag === stamp) return;
+    A.prefs.serverNag = stamp;
+    A.savePrefs();
+    openServerUpdate();
+  }
+
   function promptStore() {
     if (storeAsked || A.cards.chosen() || !shell || connecting || pending || A.ui.hasLayer() || A.lock.sealed()) return;
     if (!S.lastSync && S.status !== 'offline') return;
@@ -492,9 +530,10 @@
     if (S.status === 'verify') message = t('banner.verify');
     else if (S.status === 'auth') message = t('banner.auth');
     else if (S.status === 'error') message = A.errorText(S.errorCode);
-    else if (A.serverTooOld(S.data.version)) message = t('banner.oldServer');
+    else if (serverBehind()) message = t('banner.oldServer');
     shell.banner.replaceChildren(message);
     if (S.status === 'verify') shell.banner.append(el('button', { type: 'button', class: 'btn btn-primary btn-block banner-verify', onclick: openVerify }, t('verify.now')));
+    if (message === t('banner.oldServer')) shell.banner.append(el('button', { type: 'button', class: 'btn btn-small btn-secondary banner-server', onclick: openServerUpdate }, t('srv.show')));
     shell.banner.hidden = !message;
   }
 
@@ -569,6 +608,7 @@
     promptVerify();
     promptOverdue();
     promptStore();
+    promptServer();
   }
 
   function start() {
@@ -673,7 +713,7 @@
     });
   });
   let hiddenAt = 0;
-  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOverdue(); promptStore(); };
+  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOverdue(); promptStore(); promptServer(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();

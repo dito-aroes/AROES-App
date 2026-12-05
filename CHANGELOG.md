@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.8.7 (5 Des 2026), hanya website
+- Bila Apps Script pengguna lebih lama dari 1.8.5, muncul panel berisi langkah memperbarui dan tombol
+  salin/buka tautan tiap file (paling sering sekali sehari; banner di atas membukanya lagi).
+- File berubah dibanding 1.8.6: web app.js, i18n.js, panduan.js, styles.css, sw.js, util.js,
+  panduan-aroes-id.pdf, aroes-guide-en.pdf. Server tetap 1.8.5.
+
 ## 1.8.6 (5 Des 2026), hanya website
 - Sumber dana bawaan (myBCA, e-wallet, Tunai, dan lainnya) tidak lagi tampil sebelum dipakai: pemasangan
   baru mulai kosong. Yang punya saldo, nomor, atau catatan tetap ada. Mengetik namanya di Tambah sumber
