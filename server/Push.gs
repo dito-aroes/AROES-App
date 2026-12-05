@@ -492,7 +492,7 @@ function categoryName_(tx, settings) {
 function txMessage_(tx, settings) {
   const en = settings.lang === 'en';
   const show = settings.notify.txAmount !== false;
-  const amount = show ? ' ' + formatMoney_(tx.amount, tx.currency) : '';
+  const amount = show && tx.amount ? ' ' + formatMoney_(tx.amount, tx.currency) : '';
   const from = accountName_(tx.account, settings);
   const to = accountName_(tx.toAccount, settings);
   const unknown = en ? ', source unknown' : ', sumber belum diketahui';
@@ -515,6 +515,7 @@ function txMessage_(tx, settings) {
   if (tx.type === 'pindah' && (!from || !to) && (from || to)) {
     lines.push(!from ? (en ? 'Origin unknown' : 'Asal belum diketahui') : (en ? 'Destination unknown' : 'Tujuan belum diketahui'));
   }
+  if (!tx.amount) lines.push(en ? 'Amount not filled in yet' : 'Nominal belum diisi');
   lines.push(tx.review
     ? (en ? 'Needs a check. Tap to fix it.' : 'Perlu dicek. Ketuk untuk memperbaiki.')
     : (en ? 'Tap to review.' : 'Ketuk untuk meninjau.'));

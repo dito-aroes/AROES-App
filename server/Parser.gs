@@ -303,6 +303,15 @@ function parseNotification(input) {
   if (source === 'Tokopedia Card' && !/(tokopedia\s+card|kartu\s+kredit)/.test(lower)) return ignored('info');
 
   const amounts = findAmounts(text);
+  /* Pembayaran tagihan Tokopedia Card sering tanpa nominal: dicatat sebagai pindah
+     dana ke kartu, nominalnya diisi sendiri di aplikasi. */
+  if (source === 'Tokopedia Card' && /pembayaran\s+tagihan\s+kartu\s+kredit/.test(lower) && /berhasil/.test(lower)) {
+    return {
+      status: 'ok', reason: '', source: source, type: 'pindah', amount: amounts.length ? amounts[0].value : 0, fee: 0,
+      category: 'antar_rekening', merchant: '', note: 'Bayar tagihan kartu kredit', account: '',
+      toAccount: accountOfSource(source, settings), review: true
+    };
+  }
   if (!amounts.length) return ignored('tanpa_nominal');
   const picked = pickAmounts_(amounts, lower);
   if (!picked) return ignored(amounts.some(function (a) { return a.role === 'promo'; }) ? 'promo' : 'info');

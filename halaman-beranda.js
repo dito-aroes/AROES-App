@@ -77,7 +77,7 @@
        nama sumber dan kategori tidak terdesak. */
     const amount = feeOnly
       ? el('span', { class: 'tx-amount pengeluaran' }, '−' + A.money(A.insights.feeOf(tx), code))
-      : el('span', { class: 'tx-amount ' + tx.type }, A.signedMoney(tx));
+      : el('span', { class: 'tx-amount ' + tx.type }, tx.amount ? A.signedMoney(tx) : t('tx.noAmount'));
     const extras = (feeOnly
       /* Pengeluaran berkategori Biaya: seluruh nilainya sudah biaya. */
       ? [tx.type === 'pengeluaran' && tx.category === 'biaya' ? null : note(t('tx.valueShort', { amount: A.money(tx.amount, code) }))]

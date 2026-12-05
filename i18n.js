@@ -66,6 +66,7 @@
     'inbox.tx.pengeluaran': ['Pengeluaran {amount}', 'Expense {amount}'],
     'inbox.tx.pemasukan': ['Pemasukan {amount}', 'Income {amount}'],
     'inbox.tx.pindah': ['Pindah dana {amount}', 'Transfer {amount}'],
+    'inbox.tx.blank': ['Pembayaran kartu, isi nominal', 'Card payment, add the amount'],
     'inbox.overdue': ['Sudah lewat jatuh tempo ({date})', 'Past due ({date})'],
     'inbox.dueDay': ['Jatuh tempo hari itu ({date})', 'Due that day ({date})'],
     'inbox.before': ['H-{n} sebelum jatuh tempo {date}', '{n} days before the {date} due date'],
@@ -636,6 +637,7 @@
     'tx.checked': ['Sudah Benar', 'Looks Right'],
     'tx.fromNotif': ['Tercatat otomatis dari {source}', 'Recorded automatically from {source}'],
     'tx.needsReview': ['Perlu Dicek', 'Review'],
+    'tx.noAmount': ['Isi nominal', 'Add amount'],
     'tx.transferNote': ['Pindah dana tidak dihitung sebagai pemasukan atau pengeluaran. Hanya biayanya.', 'Transfers do not count as income or expense. Only their fee does.'],
 
     'tx.received': ['Diterima di {name}', 'Received in {name}'],

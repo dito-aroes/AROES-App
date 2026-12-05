@@ -42,7 +42,7 @@
       const details = [x.merchant || x.note || A.categoryInfo(x.category, x.type, data.settings).name, A.accountRoute(x, data.settings)];
       return {
         icon: x.type === 'pemasukan' ? 'inbox' : x.type === 'pindah' ? 'swap' : 'send',
-        title: t('inbox.tx.' + x.type, { amount: A.money(A.cents(x.amount), A.currencyOf(x)) }),
+        title: x.amount ? t('inbox.tx.' + x.type, { amount: A.money(A.cents(x.amount), A.currencyOf(x)) }) : t('inbox.tx.blank'),
         lines: [details.filter(Boolean).join(', ')], flag: x.review ? t('tx.needsReview') : '', record: x
       };
     }

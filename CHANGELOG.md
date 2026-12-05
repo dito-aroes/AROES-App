@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.23.0 (6 Des 2026), website dan Apps Script 1.23.0
+- Baru: pembayaran tagihan Tokopedia Card tercatat sebagai Pindah Dana ke kartu, Perlu Dicek, dengan
+  nominal dan sumber dana yang kamu isi sendiri. Daftar dan notifikasinya menampilkan "Isi nominal".
+- File berubah dibanding 1.22.5: web app.js, sw.js, util.js, i18n.js, halaman-beranda.js, halaman-notif.js,
+  panduan.js, PDF panduan. README. Apps Script: Code.gs, Parser.gs, Push.gs.
+
 ## 1.22.5 (6 Des 2026), website dan Apps Script 1.22.5
 - Baru: notifikasi transaksi kartu kredit Tokopedia Card masuk ke sumber kartu kreditnya (app `Tokopedia`).
   Notifikasi Tokopedia di luar kartu diabaikan supaya tidak tercatat dobel.
