@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.24.1 (6 Des 2026), website dan Apps Script 1.24.1
+- Dompet digital: "terima", "dapat transferan/kiriman", dan "transfer ke kamu" dicatat sebagai uang masuk;
+  "transfer/transferan" lainnya sebagai uang keluar.
+- File berubah dibanding 1.24.0: web app.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script: Code.gs, Parser.gs.
+
 ## 1.24.0 (6 Des 2026), website dan Apps Script 1.24.0
 - Baru: notifikasi SPayLater dari aplikasi Shopee. Pembelian dicatat sebagai pengeluaran di SPayLater,
   pembayaran tagihan sebagai pindah dana ke SPayLater. Tanpa nominal: Perlu Dicek, diisi sendiri.

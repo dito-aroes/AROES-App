@@ -249,6 +249,24 @@ function detectDirection_(text, lower) {
   return null;
 }
 
+/* Dompet digital: "terima" menambah saldo, "transfer/transferan" menguranginya.
+   null bila notifikasinya bukan soal kirim atau terima uang. */
+function walletTransfer_(flat) {
+  if (/top\s?up|isi(\s+ulang)?\s+saldo|pengisian/.test(flat)) return null;
+  const incoming = { type: 'pemasukan', strong: true, category: 'transfer_masuk' };
+  const outgoing = { type: 'pengeluaran', strong: true, category: 'transfer_keluar' };
+  /* "Transferanmu sudah diterima Budi": uangmu yang keluar. */
+  if (/\btransfer(an)?\s?(mu\b|(kamu|anda)\b[^.]{0,60}\bditerima\b(?!\s+dari))/.test(flat)) return outgoing;
+  if (/\b(transfer(an)?|kirim|ngirim|mengirim|dikirim)\b[^.]{0,30}\bke\s+(kamu|km)\b|\b(ngirimin|mengirimi|kirimin|dikirimi)\s+(kamu|km)\b/.test(flat)) return incoming;
+  const mine = /\b(kamu|km|anda)\s+(\S+\s+){0,2}(terima|menerima|nerima|dapat|dapet)\b/.test(flat);
+  if (!mine && /\b(transfer(an)?|kirim)\b[^.]{0,40}\bke\s+(?!kamu\b|km\b)/.test(flat)) {
+    return /\btransfer(an)?\b/.test(flat) ? outgoing : null;
+  }
+  if (/\b(terima|menerima|nerima)\b(?!\s*kasih)|\bditerima\s+dari\b|\b(dapat|dapet)\s+(transfer(an)?|kiriman|uang)\b|\btransfer(an)?\s+masuk\b/.test(flat) ||
+    (/\btransfer(an)?\b[^.]{0,40}\bdari\b/.test(flat) && !/\bke\b/.test(flat))) return incoming;
+  return /\btransfer(an)?\b/.test(flat) ? outgoing : null;
+}
+
 /** Merapikan calon nama merchant atau orang. */
 function cleanMerchant_(raw) {
   let s = String(raw || '');
@@ -359,6 +377,8 @@ function parseNotification(input) {
   let direction = detectDirection_(text, flat);
   const diary = diaryOf_(flat);
   if (diary && diary.adminFee) picked.onlyFee = true;
+  const moved = walletOfSource(source) && !(direction && direction.refund) ? walletTransfer_(flat) : null;
+  if (moved) direction = moved;
   if (picked.onlyFee) direction = { type: 'pengeluaran', strong: true };
   if (!direction) return ignored('tidak_dikenali');
 
@@ -367,6 +387,8 @@ function parseNotification(input) {
   const amount = picked.amount;
   const merchant = extractMerchant(text, type).replace(/\s+category$/i, '');
   let category = (diary && diary.category) || guessCategory_(type, merchant, lower);
+  /* Kirim atau terima uang yang belum punya kategori lebih tepat diberi kategori transfer. */
+  if (direction.category && (category === 'lainnya' || type === 'pemasukan' && category === 'transfer_masuk')) category = direction.category;
   let review = !direction.strong || !!picked.weak;
 
   const sourceWallet = walletOfSource(source);

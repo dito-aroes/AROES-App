@@ -186,6 +186,9 @@ SPayLater memakai pintasan yang sama dengan ShopeePay (app `Shopee`). Buat sumbe
 kredit/paylater bernama SPayLater. Pembelian mengurangi limitnya, pembayaran tagihan mengembalikannya.
 Notifikasi tanpa nominal dicatat Perlu Dicek untuk kamu isi.
 
+Di GoPay, DANA, OVO, dan ShopeePay: "terima" (atau dapat transferan/kiriman) menambah saldo, sedangkan
+"transfer" atau "transferan" ke orang lain mengurangi saldo.
+
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 
 1. Buat makro dengan pemicu
