@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.22.4 (6 Des 2026), website dan Apps Script 1.22.4
+- Diperbaiki: notifikasi Livin' "Dana Rp... masuk ke rek. / didebit dari rek. ... Login ke Livin' by Mandiri
+  untuk cek Mutasi Transaksi" sebelumnya diabaikan karena kata "Login" dianggap peringatan keamanan.
+- Kata "didebit" dikenali sebagai pengeluaran.
+- File berubah dibanding 1.22.3: web app.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script: Code.gs, Parser.gs.
+
 ## 1.22.3 (6 Des 2026), website dan Apps Script 1.22.3
 - Diperbaiki: notifikasi myBCA "You spent ... at Admin Fee / Shopping" dan "You earned/received ..." sebelumnya
   diabaikan sebagai tidak dikenali. Biaya admin dicatat berkategori Biaya; kategori myBCA ikut dipakai.

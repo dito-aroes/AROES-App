@@ -143,7 +143,11 @@ function pickAmounts_(list, lower) {
 }
 
 const PARSER_PROMO_RE = /\b(promo|diskon|voucher|dapatkan|nikmati|menangkan|undian|gratis|buruan|hanya\s+hari\s+ini|s&k|syarat\s+(dan|&)\s+ketentuan|klaim|penawaran|spesial\s+untuk|yuk)\b/;
-const PARSER_SUCCESS_RE = /(transaksi|pembayaran|transfer|pembelian|top\s?up|tarik\s+tunai|setor\s+tunai|qris)[^.\n]{0,70}\b(berhasil|sukses|successful)|\b(berhasil|sukses|successful)\b[^.\n]{0,50}\b(transfer|membayar|dibayar|bayar|dilakukan|top\s?up|sebesar)|\b(kamu|anda)\s+(telah\s+|baru\s+saja\s+)?(menerima|membayar|transfer|mengirim)|dikreditkan|\bdidebe?t|\b(dana|uang)\s+masuk\b|m-transfer\s*:\s*berhasil/;
+const PARSER_SUCCESS_RE = /(transaksi|pembayaran|transfer|pembelian|top\s?up|tarik\s+tunai|setor\s+tunai|qris)[^.\n]{0,70}\b(berhasil|sukses|successful)|\b(berhasil|sukses|successful)\b[^.\n]{0,50}\b(transfer|membayar|dibayar|bayar|dilakukan|top\s?up|sebesar)|\b(kamu|anda)\s+(telah\s+|baru\s+saja\s+)?(menerima|membayar|transfer|mengirim)|dikreditkan|\bdidebe?t|\bdidebit|\b(dana|uang)\s+masuk\b|m-transfer\s*:\s*berhasil/;
+
+/* Ajakan penutup bank, misalnya "Login ke Livin' by Mandiri untuk cek Mutasi Transaksi.",
+   bukan peringatan keamanan. Kalimat ini dibuang sebelum teks dibaca. */
+const PARSER_CTA_RE = /\b(?:silakan\s+|segera\s+)?log\s?in\s+(?:ke|di|pada)\s+[^.!?\n]{1,40}?\s+untuk\b(?:\s+(?:cek|mengecek|lihat|melihat|info)\b[^.!?\n]*|\s*(?=\u2026|\.|$))[.!?\u2026]*/gi;
 
 /** Alasan sebuah notifikasi harus diabaikan, atau null bila lanjut. */
 function ignoreReason_(lower) {
@@ -184,7 +188,7 @@ function detectDirection_(text, lower) {
   const incoming = /\b(kamu|anda|km)\s+(telah\s+|sudah\s+|baru\s+saja\s+|barusan\s+)?(menerima|terima|dikirimi)\b|\bmenerima\s+(uang|transfer|dana|saldo|pembayaran|kiriman)|\bterima\s+(uang|dana|transfer)\b|diterima\s+dari|\b(uang|dana)\s+masuk\b|\btransfer(an)?\s+masuk\b|\b(dana|uang)\b[^.\n]{0,45}\bmasuk\s+ke\b|dikreditkan|\bcredited\b|\+\s*(rp|idr)|saldo[^.\n]{0,35}\b(bertambah|ditambahkan)\b|money\s+in\b|received\s+from|incoming\s+transfer|mengirimi\s+(kamu|anda)/;
   const topUpIn = /saldo[^.\n]{0,35}\b(bertambah|ditambahkan)\b/.test(lower) && /top\s?up|isi\s+(ulang\s+)?saldo|pengisian/.test(lower);
   if (incoming.test(lower) && !topUpIn) return { type: 'pemasukan', strong: true };
-  const outgoing = /\b(transfer|kirim|pengiriman)(\s+(uang|dana|saldo))?\s+ke\b|\btransfer\s+(keluar|antar\s*bank)\b|\b(kamu|anda)\s+(telah\s+|sudah\s+|berhasil\s+|baru\s+saja\s+)?(membayar|bayar|transfer|mentransfer|mengirim|kirim|membeli|beli|tarik)|\bpembayaran\b|\bmembayar\b|\bbayar\b|\bpembelian\b|\bmembeli\b|\bdebe?t\b|\bdidebe?t\b|tarik\s+tunai|penarikan|\bqris\b|top\s?up|isi\s+(ulang\s+)?saldo|saldo[^.\n]{0,35}\b(berkurang|terpotong)\b|(^|\s)[-−]\s*(rp|idr)|money\s+out|sent\s+to|\bpaid\b|\bpayment\b|\bpurchase\b|\bwithdraw/;
+  const outgoing = /\b(transfer|kirim|pengiriman)(\s+(uang|dana|saldo))?\s+ke\b|\btransfer\s+(keluar|antar\s*bank)\b|\b(kamu|anda)\s+(telah\s+|sudah\s+|berhasil\s+|baru\s+saja\s+)?(membayar|bayar|transfer|mentransfer|mengirim|kirim|membeli|beli|tarik)|\bpembayaran\b|\bmembayar\b|\bbayar\b|\bpembelian\b|\bmembeli\b|\bdebe?t\b|\bdidebe?t\b|\bdidebit\b|tarik\s+tunai|penarikan|\bqris\b|top\s?up|isi\s+(ulang\s+)?saldo|saldo[^.\n]{0,35}\b(berkurang|terpotong)\b|(^|\s)[-−]\s*(rp|idr)|money\s+out|sent\s+to|\bpaid\b|\bpayment\b|\bpurchase\b|\bwithdraw/;
   if (outgoing.test(lower)) return { type: 'pengeluaran', strong: true };
   if (/\bCR\b/.test(text)) return { type: 'pemasukan', strong: true };
   if (/\bDB\b/.test(text)) return { type: 'pengeluaran', strong: true };
@@ -271,13 +275,14 @@ function parseNotification(input) {
   const data = input || {};
   const settings = data.settings || {};
   const source = normalizeSource(data.app);
-  const text = [data.title, data.subtitle, data.body]
+  const full = [data.title, data.subtitle, data.body]
     .filter(function (v) { return v; }).join('. ').replace(/\s+/g, ' ').trim();
+  const text = full.replace(PARSER_CTA_RE, ' ').replace(/\s+/g, ' ').trim();
   const lower = text.toLowerCase();
   const ignored = function (reason) { return { status: 'ignored', reason: reason, source: source }; };
 
   if (!text) return ignored('kosong');
-  if (isOtpText(text)) return ignored('otp');
+  if (isOtpText(full)) return ignored('otp');
   /* Tanpa pemisah ribuan, supaya titik di dalam angka tidak dianggap akhir kalimat. */
   const flat = lower.replace(/(\d)[.,](?=\d)/g, '$1');
   const reason = ignoreReason_(flat);
