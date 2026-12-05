@@ -477,6 +477,8 @@
           isCredit
             ? el('button', { type: 'button', class: 'btn btn-secondary pay-bill', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', toAccount: id, currency: account.currency } }); } }, A.icon('swap'), t('credit.payBill'))
             : el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
+        A.isMoneyAccount(id) && account.active && A.currencyOf(account) === 'IDR'
+          ? el('button', { type: 'button', class: 'btn btn-secondary btn-block stm-open', onclick: () => { sheet.close(); A.statement.open(id); } }, A.icon('inbox'), t('stm.title')) : null,
         numberBox,
         adjustHistory(id),
         account.active ? quietBox(id, account) : null,
@@ -509,7 +511,9 @@
         A.creditSummary(data, accounts),
         el('p', { class: 'fee-note' }, t('acc.monthFlow', { in: A.money(all.income, main), out: A.money(all.expense, main) })),
         pending.length ? el('p', { class: 'fee-note' }, t('owed.total', { amount: owedText(pending) })) : null,
-        el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-transfer', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer'))));
+        el('div', { class: 'fund-actions' },
+          el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-transfer', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer')),
+          el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-import', onclick: () => A.statement.open('') }, A.icon('inbox'), t('stm.short')))));
   }
 
   /* Panjang batang dibandingkan lewat kurs; tanpa kurs, per mata uang. */

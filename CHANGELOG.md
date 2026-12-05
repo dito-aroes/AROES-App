@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.11.0 (5 Des 2026), website dan server
+- Impor mutasi bulanan myBCA (Rekening Tahapan, PDF) dan Livin' by Mandiri (e-Statement PDF atau
+  screenshot): pratinjau, cek saldo awal + masuk - keluar = akhir, tandai yang sudah tercatat, pilih
+  kategori atau pindah dana, saldo bisa disamakan dengan saldo akhir (selisih jadi penyesuaian).
+- PDF dibaca di perangkat memakai pdf.js (Apache 2.0, file pdfjs.js dan pdfjs-worker.js).
+- File berubah dibanding 1.10.0: web mutasi.js (baru), pdfjs.js (baru), pdfjs-worker.js (baru),
+  index.html, halaman-dana.js, i18n.js, panduan.js, store.js, styles.css, sw.js, util.js, PDF panduan;
+  server Code.gs.
+
 ## 1.10.0 (5 Des 2026), website dan server
 - Penyesuaian saldo: selisih saat mengisi ulang saldo ditampilkan, lalu disimpan sebagai riwayat
   Penyesuaian (bukan pemasukan/pengeluaran) atau dicatat sebagai transaksi.

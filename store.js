@@ -84,7 +84,7 @@
     const old = A.fullAccounts(d.settings.accounts).find((a) => a.id === c.id);
     if (!old || (old.opening === null && !d.transactions.some((t) => A.insights.involves(t, c.id)))) return;
     if (d.adjustments.some((x) => x.id === 'tmp-' + op.opId)) return;
-    d.adjustments = d.adjustments.concat({ id: 'tmp-' + op.opId, at: c.openingAt, date: c.openingDate, account: c.id, currency: A.currencyOf(old), before: A.insights.balanceOf(d.transactions, old), after: c.opening, note: c.adjustNote || '' });
+    d.adjustments = d.adjustments.concat({ id: 'tmp-' + op.opId, at: c.openingAt, date: c.openingDate, account: c.id, currency: A.currencyOf(old), before: A.insights.balanceOf(d.transactions.filter((t) => t.date <= c.openingDate), old), after: c.opening, note: c.adjustNote || '' });
   }
 
   function normalize(data) {

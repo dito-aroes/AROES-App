@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.10.0';
+const ARUS_VERSION = '1.11.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1247,7 +1247,8 @@ function adjustBefore_(s, patch) {
   if (patch.opening === undefined || patch.opening === null || patch.id === 'talangan') return null;
   const old = s.accounts.filter(function (a) { return a.id === patch.id; })[0];
   if (!old) return null;
-  const rows = readAll_(SHEETS.tx);
+  /* Yang dibandingkan saldo per tanggal isian (penting saat mengimpor mutasi lama). */
+  const rows = readAll_(SHEETS.tx).filter(function (t) { return !patch.openingDate || t.date <= patch.openingDate; });
   const filled = old.opening !== null && old.opening !== undefined && old.opening !== '';
   if (!filled && !rows.some(function (t) { return t.account === patch.id || t.toAccount === patch.id; })) return null;
   return { before: accountBalance_(rows, old), currency: old.currency || 'IDR' };

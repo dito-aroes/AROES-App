@@ -211,6 +211,8 @@ contoh buatan, jadi periksa catatan pertamamu.
   menandai pengingatnya selesai.
 - **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
   total belanjanya di detail pengingat.
+- **Impor mutasi bank** (website 1.11.0): menu Dana, **Impor Mutasi**. E-statement myBCA atau Livin'
+  (PDF tanpa password) atau screenshot. PDF dibaca di HP memakai pdf.js (Mozilla, Apache 2.0).
 - **Penyesuaian saldo dan cocokkan awal bulan** (server 1.10.0): selisih saat mengisi ulang saldo
   disimpan sebagai riwayat; tanggal 1 ada satu notifikasi gabungan untuk mencocokkan saldo.
 - **Sumber dana yang diam** (server 1.9.0): buka satu sumber, nyalakan **Ingatkan Kalau Tidak Ada
