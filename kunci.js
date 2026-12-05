@@ -68,7 +68,8 @@
     saved.grace = seconds;
     persist();
   };
-  L.supported = () => !A.device.isDesktop() && !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+  /* Mode Demo tidak membuat kunci biometrik baru di HP. */
+  L.supported = () => !A.isDemo && !A.device.isDesktop() && !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
   L.sealed = () => !!screen;
   L.bio = () => A.device.bioName();
   const t = (key, params) => {

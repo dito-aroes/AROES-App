@@ -170,4 +170,19 @@
     await N.writeSnapshot();
     return A.api('testNotif', {});
   };
+
+  /* Mode Demo: langganan push, salinan untuk service worker, dan angka di ikon
+     aplikasi adalah milik data asli, jadi tidak disentuh sama sekali. */
+  if (A.isDemo) {
+    const off = async () => { throw new A.ApiError('demo_off'); };
+    N.init = async () => {};
+    N.refresh = async () => {};
+    N.enable = off;
+    N.sendTest = off;
+    N.disable = async () => {};
+    N.writeSnapshot = async () => {};
+    N.clearSnapshot = async () => {};
+    N.updateBadge = () => {};
+    N.takePending = async () => '';
+  }
 })();

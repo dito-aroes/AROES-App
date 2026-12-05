@@ -350,6 +350,12 @@
         item(['Ekspor dan impor Excel', 'Excel export and import'], [
           'Ekspor semua ke file .xlsx sebagai cadangan. Impor data hanya menambah yang belum ada. Simpan file itu di tempat pribadi.',
           'Export everything to an .xlsx file as a backup. Import only adds what is missing. Keep that file somewhere private.']),
+        item(['Jam transaksi', 'Transaction time'], [
+          'Riwayat menampilkan jam tiap transaksi. Di Excel ada kolom Jam (kapan transaksinya) dan Dicatat Pada (kapan masuk ke AROES). Catatan bertanggal mundur yang diisi tanpa jam dibiarkan kosong di kolom Jam.',
+          'History shows the time of each transaction. The Excel file has a Time column (when it happened) and Recorded At (when it entered AROES). Back-dated entries saved without a time leave Time empty.']),
+        item(['Mode Demo', 'Demo Mode'], [
+          'Ada di tab Alat pada Mode Developer. Aplikasi dimuat ulang dengan data contoh yang disimpan terpisah; kamu bisa menambah, mengubah, dan menghapus. Data asli tidak dibaca atau diubah dan tidak ada yang dikirim ke Google Sheet. Data demo dibuang saat dimatikan. Notifikasi bank asli tetap tercatat ke data asli, notifikasi HP asli tetap masuk, hasil scan dan harga pasar hanya tiruan, dan fitur yang butuh Google (email, uji notifikasi, impor, hapus data) tidak tersedia.',
+          'Found on the Tools tab in Developer Mode. The app reloads with sample data kept in its own storage; you can add, edit and delete. Real data is not read or changed and nothing is sent to your Google Sheet. Demo data is discarded when turned off. Real bank notifications are still recorded to your real data, real phone notifications still arrive, scan results and market prices are mock-ups, and features that need Google (email, test notification, import, delete data) are unavailable.']),
         item(['Hapus data', 'Delete data'], [
           'Menghapus semua catatan sesudah verifikasi. Pengaturan dan login tetap. Ekspor dulu bila ingin bisa memulihkan.',
           'Deletes all records after verification. Settings and login stay. Export first if you may want them back.']),

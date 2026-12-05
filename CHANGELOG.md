@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.18.0 (5 Des 2026), website saja
+- Baru: Mode Demo di Mode Developer, tab Alat. Data contoh disimpan terpisah dari data asli; tambah, ubah,
+  dan hapus tetap bisa; tidak ada yang dikirim ke Google Sheet; dibuang saat dimatikan.
+- Baru: jam tiap transaksi tampil kecil di riwayat. Excel: kolom Jam dan kolom baru Dicatat Pada.
+- Diperbaiki: tombol ganti passcode developer tidak lagi menempel di semua tab; kini di tab Alat bersama
+  Simulasi Lokasi.
+- Diperbaiki: judul Mode Developer tertukar dengan Perangkat Terhubung.
+- Insight di Beranda membuka dan menutup dengan animasi memanjang dan memendek.
+- File berubah dibanding 1.17.1: web demo.js (baru), app.js, bantuan.js, excel.js, halaman-atur.js,
+  halaman-beranda.js, i18n.js, index.html, kunci.js, lampiran.js, notifikasi.js, panduan.js, store.js,
+  styles.css, sw.js, tema.js, util.js, PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.17.1 (5 Des 2026), website saja
 - Diperbaiki: animasi masuk dan keluar Pengaturan serta Notifikasi patah di bagian atas dan bawah. Bilah
   atas dan menu bawah kini ikut berganti bersama halaman di sana.

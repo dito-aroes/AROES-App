@@ -185,6 +185,7 @@
     onDataReset: null
   });
   S.applyOp = applyOp;
+  S.fresh = () => emptyData();
   /* Salinan Selesai ('ar-' + id riwayat) berbagi riwayat dengan pengingat asalnya. */
   A.seriesOf = (id) => {
     const x = String(id).startsWith('ar-') && S.data.reminderLog.find((i) => 'ar-' + i.id === id);
@@ -228,6 +229,8 @@
   };
 
   async function request(action, payload, config, timeout) {
+    /* Mode Demo tidak pernah menyentuh jaringan. */
+    if (A.isDemo) return A.demo.server(action, payload || {});
     const cfg = config || S.config;
     if (!cfg) throw new ApiError('not_connected');
     const controller = new AbortController();

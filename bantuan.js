@@ -67,7 +67,7 @@
       if (!window.caches) return [];
       const cache = await window.caches.open('arus-data');
       const url = new URL('devlog.json', location.href.split('#')[0]).href;
-      if (wipe) { await cache.delete(url); return []; }
+      if (wipe) { if (!A.isDemo) await cache.delete(url); return []; }
       const hit = await cache.match(url);
       const list = hit ? await hit.json() : [];
       return Array.isArray(list) ? list.map((x) => ({ at: x.at, k: x.k, m: H.scrub(x.m) })) : [];
@@ -255,9 +255,9 @@
       holder.replaceChildren(el('p', { class: 'loading-line' }, el('span', { class: 'spinner' }), t('set.logLoading')));
       try {
         let nodes;
-        if (current === 'sim') {
-          shown = 'simulasi: ' + (A.geo.simulating() || '-');
-          nodes = A.geo.devPanel();
+        if (current === 'tools') {
+          shown = '';
+          nodes = tools();
         } else if (current === 'app') {
           const list = H.entries().concat(await fromWorker()).sort((a, b) => b.at - a.at);
           const info = appInfo();
@@ -284,17 +284,26 @@
       }
     }
 
-    const tabs = A.ui.segmented([{ value: 'app', label: t('dev.app') }, { value: 'server', label: 'Server' }, { value: 'notif', label: t('dev.notif') }, { value: 'sim', label: t('dev.sim') }], tab, (v) => { tab = v; show(); }, t('dev.title'));
-    A.ui.sheet({
-      title: t('dev.title'),
-      className: 'sheet-form sheet-dev',
-      body: [tabs, holder, el('button', { type: 'button', class: 'text-btn dev-change', onclick: changeDeveloperCode }, t('dev.change'))],
-      footer: el('div', { class: 'two-cols' },
+    /* Tab Alat: Mode Demo, simulasi lokasi, dan passcode developer. */
+    function tools() {
+      const box = (name, title, ...kids) => el('section', { class: 'dev-tool dev-tool-' + name }, el('h3', null, title), ...kids);
+      return [
+        box('demo', t('demo.title'), el('p', { class: 'field-hint' }, t('demo.hint')),
+          el('button', { type: 'button', class: 'btn btn-block dev-demo ' + (A.isDemo ? 'btn-secondary' : 'btn-primary'), onclick: () => (A.isDemo ? A.demo.askExit() : A.demo.askEnter()) }, t(A.isDemo ? 'demo.off' : 'demo.on'))),
+        box('sim', t('dev.simGroup'), ...A.geo.devPanel()),
+        box('pass', t('dev.passGroup'), el('p', { class: 'field-hint' }, t('dev.changeHint')),
+          el('button', { type: 'button', class: 'btn btn-secondary btn-block dev-change', onclick: changeDeveloperCode }, A.icon('lock'), t('dev.change')))
+      ];
+    }
+
+    let foot = null;
+    const tabs = A.ui.segmented([{ value: 'app', label: t('dev.app') }, { value: 'server', label: 'Server' }, { value: 'notif', label: t('dev.notif') }, { value: 'tools', label: t('dev.tools') }], tab, (v) => { tab = v; foot.parentElement.hidden = v === 'tools'; show(); }, t('dev.title'));
+    foot = el('div', { class: 'two-cols' });
+    foot.append(
         el('button', { type: 'button', class: 'btn btn-secondary dev-copy', onclick: () => A.ui.copy(shown, t('dev.copied')) }, A.icon('copy'), t('dev.copy')),
         el('button', {
           type: 'button', class: 'btn btn-secondary dev-clear', onclick: async () => {
             if (tab === 'notif') return A.ui.toast(t('dev.keepNotif'), 'info');
-            if (tab === 'sim') { A.geo.simulate(''); A.refresh(); return show(); }
             if (tab === 'server') {
               try { await A.api('devlog', { clear: true }); } catch (e) { return A.ui.toast(A.errorText(e.code), 'error'); }
             } else {
@@ -303,8 +312,8 @@
             }
             show();
           }
-        }, A.icon('trash'), t('dev.clear')))
-    });
+        }, A.icon('trash'), t('dev.clear')));
+    A.ui.sheet({ title: t('dev.title'), className: 'sheet-form sheet-dev', body: [tabs, holder], footer: foot });
     show();
   };
 })();

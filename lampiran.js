@@ -41,7 +41,7 @@
   const ready = new Promise((resolve) => {
     if (!window.indexedDB) return resolve();
     try {
-      const open = window.indexedDB.open('arus-lampiran', 1);
+      const open = window.indexedDB.open(A.isDemo ? 'arus-lampiran-demo' : 'arus-lampiran', 1);
       open.onupgradeneeded = () => open.result.createObjectStore('files', { keyPath: 'ref' });
       open.onsuccess = () => { database = open.result; resolve(); };
       open.onerror = () => resolve();
@@ -107,6 +107,8 @@
 
   /* Mengirim lampiran satu per satu, sesudah pemiliknya ada di server. */
   L.flush = async function () {
+    /* Mode Demo: file contoh cukup tinggal di HP, di antrean demo. */
+    if (A.isDemo) return;
     if (busy) {
       again = true;
       return;

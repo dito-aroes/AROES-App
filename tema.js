@@ -12,7 +12,8 @@
 
   function saved() {
     try {
-      const prefs = JSON.parse(localStorage.getItem('arus.prefs')) || {};
+      const demo = localStorage.getItem('aroes.demo') === '1';
+      const prefs = JSON.parse(localStorage.getItem((demo ? 'demo.' : '') + 'arus.prefs')) || {};
       return CHOICES.includes(prefs.theme) ? prefs.theme : 'dark';
     } catch (e) {
       return 'dark';

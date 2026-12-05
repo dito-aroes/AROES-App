@@ -515,7 +515,8 @@
     const pill = el('span', { class: 'nav-pill', 'aria-hidden': 'true' });
     items.unshift(pill);
     host.replaceChildren(
-      el('header', { class: 'top' }, A.brand(), sync, bell, history, gear),
+      el('header', { class: 'top' }, A.brand(),
+        A.isDemo ? el('button', { type: 'button', class: 'demo-tag', title: t('demo.offTitle'), onclick: A.demo.askExit }, 'DEMO MODE') : null, sync, bell, history, gear),
       banner, view,
       el('nav', { class: 'nav' }, items));
     host.dataset.shell = '1';

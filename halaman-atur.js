@@ -330,7 +330,7 @@
     if (A.serverTooOld(S.data.version, A.SERVER_DEVICES)) return A.ui.toast(t('dev.oldServer'), 'error', 6000);
     const list = el('div', { class: 'dev-list' }, el('p', { class: 'field-hint' }, t('dev.loading')));
     const secure = el('button', { type: 'button', class: 'btn btn-link-danger btn-block dev-secure' }, t('dev.secure'));
-    const sheet = A.ui.sheet({ title: t('dev.title'), className: 'sheet-form sheet-devices',
+    const sheet = A.ui.sheet({ title: t('devs.title'), className: 'sheet-form sheet-devices',
       body: [list, el('p', { class: 'field-hint' }, t('dev.secureHint')), secure] });
     const kind = (name) => ({ iphone: 'iPhone', ipad: 'iPad', android: 'Android', desktop: t('dev.computer') })[name] || name;
     const when = (iso) => (iso ? A.fmtDate(A.today(new Date(iso))) : '-');
@@ -637,7 +637,7 @@
         ['uang', 'coins', () => [currencySettings(), group(t('geo.group'), A.geo.settings())]],
         ['aman', 'lock', () => [
           lockSettings(),
-          group(t('dev.title'), block(null, t('dev.hint'), button(t('dev.open'), openDevices, 'btn-secondary btn-block dev-open', 'lock'))),
+          group(t('devs.title'), block(null, t('devs.hint'), button(t('devs.open'), openDevices, 'btn-secondary btn-block dev-open', 'lock'))),
           group(t('set.privacy'),
             A.ui.toggle(t('set.noCensor'), t('set.noCensorHint'), A.prefs.noCensor, (v) => { A.setCensor(!v); A.refresh(); }),
             A.prefs.noCensor ? null : A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),

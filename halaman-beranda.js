@@ -89,6 +89,7 @@
         el('span', { class: 'tx-title' }, title),
         el('span', { class: 'tx-sub' }, tx.fxAuto ? el('span', { class: 'badge warn fx-badge' }, t('fx.auto')) : tx.review ? el('span', { class: 'badge' }, t('tx.needsReview')) : null,
           proofs ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: proofs }) }, A.icon('clip')) : null,
+          A.txTime(tx) ? el('span', { class: 'tx-time' }, A.fmtTime(A.txTime(tx))) : null,
           el('span', null, parts.join(', ')))),
       el('span', { class: 'tx-side' }, side)));
   };
@@ -307,10 +308,11 @@
     const title = t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : '');
     if (!current.expense) return A.section(title, null, el('p', { class: 'muted' }, t('insight.empty')));
     let toggle = null;
+    let fold = null;
     if (rows.length) {
-      rows.forEach((node) => node.classList.add('insight-extra'));
+      fold = el('div', { class: 'insight-fold' + (insightOpen ? ' open' : '') }, el('div', { class: 'insight-fold-in' }, rows));
       const show = () => {
-        rows.forEach((node) => { node.hidden = !insightOpen; });
+        fold.classList.toggle('open', insightOpen);
         toggle.textContent = t(insightOpen ? 'common.hide' : 'common.seeAll');
         toggle.setAttribute('aria-expanded', insightOpen ? 'true' : 'false');
       };
@@ -318,7 +320,7 @@
       toggle.classList.add('insight-toggle');
       show();
     }
-    return A.section(title, toggle, el('dl', { class: 'insights' }, change, rows));
+    return A.section(title, toggle, el('dl', { class: 'insights' }, change, fold));
   }
 
   A.pages.beranda = {

@@ -203,13 +203,13 @@
 
     const transactions = {
       name: t('xl.sheetTx'), filter: true,
-      columns: [col(t('xl.date'), 13, 'date'), col(t('xl.time'), 8), col(t('xl.type'), 14), col(t('xl.category'), 20),
+      columns: [col(t('xl.date'), 13, 'date'), col(t('xl.time'), 8), col(t('xl.recorded'), 18), col(t('xl.type'), 14), col(t('xl.category'), 20),
         col(t('xl.account'), 18), col(t('xl.toAccount'), 18), col(t('xl.currency'), 11), col(t('xl.amount'), 18),
         col(t('xl.fee'), 18), col(t('xl.effect'), 20), col(t('xl.received'), 18), col(t('xl.note'), 32), col(t('xl.merchant'), 24), col(t('xl.source'), 14), col(t('xl.review'), 11),
         col(t('xl.proof'), 60), col(t('xl.reminder'), 30)],
       rows: txs.map((x) => {
         const code = A.currencyOf(x);
-        return [x.date, x.time || '', t('type.' + x.type), cat(x.category, x.type), account(x.account), account(x.toAccount), code,
+        return [x.date, A.txTime(x), A.recordedAt(x), t('type.' + x.type), cat(x.category, x.type), account(x.account), account(x.toAccount), code,
           money(x.amount, code), money(x.fee || 0, code), money(effect(x), code), x.toAmount ? money(x.toAmount, I.receivedCurrency(x)) : '',
           x.note || '', x.merchant || '', x.source || '', x.review ? t('xl.yes') : '',
           (x.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' '),

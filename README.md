@@ -267,6 +267,11 @@ Transisi memudar singkat antar menu, geseran kecil untuk Pengaturan dan Riwayat,
 bagian atasnya. Mengikuti pengaturan Kurangi Gerakan di HP.
 1.17.1 memperbaiki animasi yang patah saat masuk dan keluar Pengaturan serta Notifikasi.
 
+## Mode Demo dan jam transaksi (1.18.0)
+
+Mode Developer punya tab Alat berisi Mode Demo: data contoh di ruang simpan terpisah, tanpa permintaan ke Google Sheet,
+dan dibuang saat dimatikan. Riwayat menampilkan jam tiap transaksi; ekspor Excel memuat kolom Jam dan Dicatat Pada.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |

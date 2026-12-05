@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.17.1';
+  A.VERSION = '1.18.0';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
@@ -100,6 +100,20 @@
   };
 
   /* "14:30" ditulis 14.30 dalam bahasa Indonesia. */
+  const clock = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  /* Kapan catatan ini masuk ke AROES, waktu setempat: 'YYYY-MM-DD HH:mm'. */
+  A.recordedAt = (tx) => {
+    const d = new Date(tx.createdAt || '');
+    return isNaN(d) ? '' : A.today(d) + ' ' + clock(d);
+  };
+  /* Jam transaksi. Catatan lama tanpa jam memakai jam masuknya, hanya bila
+     dicatat pada hari yang sama; selain itu jamnya memang tidak diketahui. */
+  A.txTime = (tx) => {
+    if (tx.time) return tx.time;
+    const at = A.recordedAt(tx);
+    return at.slice(0, 10) === tx.date ? at.slice(11) : '';
+  };
+
   A.fmtTime = (time) => (A.lang === 'en' ? String(time) : String(time).replace(':', '.'));
   /* Jam pengingat dan lama acaranya ditulis 12 jam: 8.30 AM (Indonesia), 8:30 AM (Inggris). */
   A.fmtClock = (time) => {
@@ -275,10 +289,19 @@
   };
   A.sum = (list, pick) => list.reduce((total, item) => total + (pick ? pick(item) : item), 0);
 
+  /* Mode Demo (demo.js): semua simpanan dialihkan ke kunci berawalan 'demo.',
+     supaya data asli tidak terbaca dan tidak tertimpa. Dibaca sekali saat dibuka. */
+  A.DEMO_FLAG = 'aroes.demo';
+  /* Satu-satunya yang dipakai bersama: kata sandi developer. */
+  const SHARED = ['arus.devpin'];
+  A.isDemo = false;
+  try { A.isDemo = localStorage.getItem(A.DEMO_FLAG) === '1' && localStorage.getItem('demo.arus.config') !== null; } catch (e) { /* penyimpanan diblokir */ }
+  A.storageKey = (key) => (A.isDemo && !SHARED.includes(key) ? 'demo.' + key : key);
+
   /* Penyimpanan lokal yang tidak membuat aplikasi macet bila ditolak. */
   A.load = function (key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(A.storageKey(key));
       return raw === null ? fallback : JSON.parse(raw);
     } catch (e) {
       return fallback;
@@ -286,8 +309,8 @@
   };
   A.save = function (key, value) {
     try {
-      if (value === null || value === undefined) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(value));
+      if (value === null || value === undefined) localStorage.removeItem(A.storageKey(key));
+      else localStorage.setItem(A.storageKey(key), JSON.stringify(value));
       return true;
     } catch (e) {
       return false;

@@ -447,6 +447,12 @@ input.invalid { border-color: var(--danger) !important; }
 .insights { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
 .insight { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 12px 14px; }
 .insight + .insight { border-top: 1px solid var(--line); }
+/* Rincian insight: kartu memanjang dan memendek mengikuti tinggi isinya. */
+.insight-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s linear 0.32s; }
+.insight-fold.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s; }
+.insight-fold-in { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 0.22s ease; }
+.insight-fold.open > .insight-fold-in { opacity: 1; }
+.insight-fold-in > .insight:first-child { border-top: 1px solid var(--line); }
 .insight dt { font-size: 13.5px; color: var(--muted); max-width: 52%; }
 .insight dd { text-align: right; font-weight: 650; font-size: 15px; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .insight dd small { font-weight: 400; font-size: 12px; color: var(--faint); }
@@ -466,6 +472,7 @@ input.invalid { border-color: var(--danger) !important; }
 .tx-title { font-weight: 550; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-sub { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--faint); min-width: 0; }
 .tx-sub > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-time { flex: none; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .tx-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .tx-amount { font-family: var(--font-number); font-variant-numeric: tabular-nums; font-weight: 650; font-size: 15px; white-space: nowrap; }
 .tx-amount.pemasukan { color: var(--income-text); }
@@ -1473,7 +1480,13 @@ p.diff { margin: 0; padding: 0 4px; }
 .sheet-setup .setup-disclaimer h3 { margin: 0; font-size: 15px; }
 .setup-content { display: flex; flex-direction: column; gap: 14px; }
 .setup-answer ul { list-style: disc; margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
-.dev-change { align-self: center; }
+.dev-tool { display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); }
+.dev-tool h3 { font-size: 15px; }
+/* Penanda Mode Demo: kecil sekali di samping logo; diketuk untuk keluar. */
+html.demo .top .brand { margin-right: 0; }
+html.demo .top .sync { display: none; }
+.demo-tag { position: relative; flex: none; margin-right: auto; padding: 1px 5px; border: 1px solid currentColor; border-radius: 5px; background: none; color: var(--warn); font-family: inherit; font-size: 8.5px; font-weight: 700; line-height: 1.4; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.demo-tag::after { content: ''; position: absolute; inset: -14px -6px; }
 /* Tambah sumber dana di panel sendiri */
 .sheet-addsource .add-fields { display: flex; flex-direction: column; gap: 10px; }
 .sheet-addsource .add-fields[hidden] { display: none; }
