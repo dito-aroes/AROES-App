@@ -3,8 +3,9 @@
  * File   : splash.js
  * Fungsi : Animasi pembuka: gelombang mengalir masuk, menyatu menjadi
  *          gelombang pada logo, lalu huruf A dan tulisan AROES menyusul.
- *          Saat aplikasi dibuka dan saat kembali dari aplikasi lain, sekitar
- *          2 detik, dan bisa dilewati dengan satu ketukan.
+ *          Hanya muncul bila AROES sudah ditinggal 2 menit atau lebih (atau
+ *          baru pertama dibuka), sekitar 2 detik, dan bisa dilewati dengan
+ *          satu ketukan.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -69,24 +70,39 @@
     try { return localStorage.getItem('arus.splash') === 'off'; } catch (e) { return false; /* penyimpanan diblokir */ }
   };
 
-  /* Kembali dari aplikasi lain: animasinya diputar lagi, di atas halaman terakhir.
-     Kecuali sesudah memilih file atau memotret, dan perpindahan yang sekejap. */
-  const AWAY_MS = 1500;
+  /* Animasi hanya untuk yang kembali sesudah lama: kalau baru saja ditinggal
+     (pindah aplikasi sebentar, atau ditutup lalu dibuka lagi), langsung ke halaman.
+     Waktu terakhir AROES terlihat dicatat di HP ini. */
+  const IDLE_MS = 2 * 60000;
+  const SEEN = 'arus.seen';
+  const seen = () => {
+    try { return Number(localStorage.getItem(SEEN)) || 0; } catch (e) { return 0; }
+  };
+  const mark_ = () => {
+    try { localStorage.setItem(SEEN, String(Date.now())); } catch (e) { /* penyimpanan diblokir */ }
+  };
+  const idle = (since) => !since || Date.now() - since >= IDLE_MS;
+
   let awayAt = 0;
   let picking = false;
   document.addEventListener('click', (e) => {
     if (e.target && e.target.type === 'file') picking = true;
   }, true);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { awayAt = Date.now(); return; }
-    const long = awayAt && Date.now() - awayAt >= AWAY_MS;
+    if (document.visibilityState === 'hidden') { awayAt = Date.now(); mark_(); return; }
+    const long = awayAt && idle(awayAt);
     awayAt = 0;
+    /* Sesudah memilih file atau memotret tidak diputar. */
     const skip = picking;
     picking = false;
     if (long && !skip && !switchedOff() && !document.querySelector('.splash')) A.splash();
   });
+  window.addEventListener('pagehide', mark_);
 
   /* Datang dari ketukan notifikasi: langsung ke tujuannya. */
   const direct = /^#(riwayat|pengingat)\/./.test(location.hash);
-  if (!switchedOff() && !direct && document.visibilityState !== 'hidden') A.splash();
+  if (!switchedOff() && !direct && document.visibilityState !== 'hidden' && idle(seen())) A.splash();
+  /* Selama terlihat, catatannya diperbarui: HP bisa menutup AROES tanpa pamit. */
+  setInterval(() => { if (document.visibilityState === 'visible') mark_(); }, 20000);
+  if (document.visibilityState !== 'hidden') mark_();
 })();

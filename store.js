@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   const A = window.Arus;
-  const KEY = { config: 'arus.config', data: 'arus.data', outbox: 'arus.outbox', prefs: 'arus.prefs' };
+  const KEY = { config: 'arus.config', data: 'arus.data', outbox: 'arus.outbox', prefs: 'arus.prefs', challenge: 'arus.challenge' };
 
   const defaultSettings = () => ({
     lang: 'id',
@@ -292,7 +292,7 @@
       } catch (err) {
         if (S.config !== config) return;
         const code = err.code || 'server_error';
-        S.status = code === 'offline' || code === 'network' ? 'offline' : code === 'unauthorized' ? 'auth' : 'error';
+        S.status = code === 'offline' || code === 'network' ? 'offline' : code === 'unauthorized' ? 'auth' : code === 'verify_device' ? 'verify' : 'error';
         S.errorCode = code;
         S.persist();
         S.emit();
@@ -384,16 +384,64 @@
 
   A.isServerUrl = (url) => /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/.test(url);
 
-  S.connect = async function (url, token) {
-    const config = { url: String(url || '').trim(), token: String(token || '').trim() };
-    if (!A.isServerUrl(config.url)) throw new ApiError('bad_url');
-    await A.api('ping', {}, config);
+  /* ---------- Menyambungkan dan memverifikasi perangkat ---------- */
+  const who = () => ({ lang: A.lang, device: A.device.type });
+  /* Permintaan kode yang sedang menunggu. Disimpan supaya tidak hilang saat pindah ke
+     aplikasi email; tiketnya tidak berguna tanpa kode dari email. */
+  const asChallenge = (url, r) => ({ url: url, ticket: r.ticket, email: String(r.email || ''), until: Date.now() + (r.minutes || 10) * 60000 });
+  S.challenge = function () {
+    const c = A.load(KEY.challenge, null);
+    return c && c.ticket && A.isServerUrl(c.url) && c.until > Date.now() ? c : null;
+  };
+  S.keepChallenge = (c) => A.save(KEY.challenge, c || null);
+
+  async function adopt(config) {
     S.config = config;
     A.save(KEY.config, config);
     S.data = emptyData();
     S.outbox = [];
     S.persist();
     await S.sync();
+  }
+
+  /* Hasilnya permintaan kode bila server meminta verifikasi; kosong bila sudah tersambung. */
+  S.connect = async function (url, token) {
+    const config = { url: String(url || '').trim(), token: String(token || '').trim() };
+    if (!A.isServerUrl(config.url)) throw new ApiError('bad_url');
+    const hello = await A.api('ping', {}, config);
+    if (hello.verify) return asChallenge(config.url, await A.api('loginStart', who(), config));
+    await adopt(config);
+    return null;
+  };
+
+  /* Perangkat yang sudah tersambung dengan kode rahasia saja (sebelum 1.8.1). */
+  S.askCode = async () => asChallenge(S.config.url, await A.api('loginStart', who(), S.config));
+
+  const asked = (e) => (e.code === 'lock_code_expired' ? new ApiError('login_expired') : e);
+
+  S.resendCode = async function (c) {
+    try {
+      return asChallenge(c.url, await A.api('loginStart', Object.assign({ ticket: c.ticket }, who()), { url: c.url, token: '' }));
+    } catch (e) { throw asked(e); }
+  };
+
+  S.confirmCode = async function (c, code) {
+    let res;
+    try {
+      res = await A.api('loginConfirm', Object.assign({ ticket: c.ticket, code: String(code || '').trim() }, who()), { url: c.url, token: '' });
+    } catch (e) { throw asked(e); }
+    S.keepChallenge(null);
+    const config = { url: c.url, token: res.key };
+    if (S.config && S.config.url === c.url) {
+      /* Hanya kuncinya yang diganti: data dan antrean di HP tetap. */
+      while (running) await running;
+      S.config = config;
+      A.save(KEY.config, config);
+      S.errorCode = '';
+      await S.sync();
+    } else {
+      await adopt(config);
+    }
   };
 
   /* Kode sambung dari menu AROES di spreadsheet: "AROES1.[domain:]idDeployment.rahasia".
@@ -409,13 +457,14 @@
     if (!pair) throw new ApiError('bad_pair');
     let got;
     try {
-      got = await A.api('pair', { code: pair.secret }, { url: pair.url, token: '' });
+      got = await A.api('pair', Object.assign({ code: pair.secret }, who()), { url: pair.url, token: '' });
     } catch (e) {
       /* Server lama tidak mengenal kode sambung dan menolaknya sebagai tanpa izin. */
       if (e.code === 'unauthorized') throw new ApiError('pair_old_server');
       throw e;
     }
-    await S.connect(pair.url, got.token);
+    if (got.verify) return asChallenge(pair.url, got);
+    return S.connect(pair.url, got.token);
   };
 
   S.disconnect = function () {
@@ -427,6 +476,7 @@
     A.save(KEY.data, null);
     A.save(KEY.outbox, null);
     A.save('arus.topup', null);
+    S.keepChallenge(null);
     if (A.assets) A.assets.forget();
     S.emit();
   };

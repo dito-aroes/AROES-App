@@ -697,6 +697,11 @@ tbody tr + tr, thead + tbody tr:first-child { border-top: 1px solid var(--line);
 .connect .brand-large { margin: 0 auto 18px; }
 .connect-form { display: flex; flex-direction: column; gap: 16px; }
 .pair-code { font-family: ui-monospace, Menlo, monospace; font-size: 16px; word-break: break-all; resize: none; }
+.verify-code { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; }
+.verify-sent { margin: 0; overflow-wrap: anywhere; }
+.verify-warn { margin: 0; color: var(--warn); }
+.banner-verify { margin-top: 10px; }
+.sync-verify .sync-dot { background: var(--warn); }
 .connect-or { margin: 12px 0 0; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 16px; text-align: center; color: var(--muted); }
 .pair-steps { display: grid; gap: 8px; margin: 0; padding-left: 22px; }
 

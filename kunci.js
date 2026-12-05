@@ -520,30 +520,31 @@
     const tap = A.cards.canTap(card);
     const web = A.cards.typeOf(card.name).web;
     const shopee = A.cards.store() === 'shopee';
-    /* Update saldo tidak mencatat apa pun, jadi boleh dibuka tanpa passcode. */
+    /* Membuka aplikasi untuk update tidak mencatat apa pun, jadi boleh tanpa passcode.
+       Bila tidak ada aplikasi yang bisa dibuka, petunjuknya tampil sesudah buka kunci. */
     const update = tap
       ? el('a', Object.assign({ class: 'btn btn-secondary store-app', dataset: { card: 'update' } }, A.cards.appAttrs(web)), A.icon('emoney'), t('card.update'))
-      : null;
+      : el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'update' }, onclick: () => afterUnlocking(() => A.cards.update(card.id)) }, A.icon('emoney'), t('card.update'));
     const topUp = A.cards.usesStore(card)
       ? el('a', Object.assign({
-        class: 'btn btn-primary store-app' + (tap ? ' btn-block' : ''), dataset: { card: 'topup' },
+        class: 'btn btn-primary store-app btn-block', dataset: { card: 'topup' },
         onclick: () => {
           if (card.number) A.ui.copyText(A.copyValue(card.number)).then((ok) => { if (ok) done.textContent = t('lockcard.copied'); });
         }
       }, A.cards.appAttrs(web)), A.icon('plus'), t('card.topup'))
-      : null;
+      : el('button', { type: 'button', class: 'btn btn-primary btn-block', dataset: { card: 'topup' }, onclick: () => afterUnlocking(() => A.cards.topUp(card.id)) }, A.icon('plus'), t('card.topup'));
     return el('li', { class: 'lock-card', dataset: { account: card.id } },
       el('div', { class: 'lock-card-head' }, el('span', { class: 'tx-icon' }, A.icon(card.icon)),
         el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, card.name),
           card.number ? el('span', { class: 'tx-sub' }, el('span', null, '•••• ' + card.number.replace(/\D/g, '').slice(-4))) : null),
         el('strong', { class: 'lock-card-balance' }, shown ? A.fmtMoney(balance, card.currency) : A.mask(card.currency))),
       el('p', { class: 'lock-card-when' }, A.cards.updatedText(card, data.transactions)),
-      el('div', { class: topUp ? 'two-cols' : 'one-col' },
+      el('div', { class: 'two-cols' },
         el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'check' }, onclick: () => afterUnlocking(() => A.cards.check(card.id)) },
-          A.icon(tap ? 'sync' : 'check'), t(tap ? 'card.check' : 'card.enter')),
-        tap ? update : topUp),
-      tap ? topUp : null,
-      shopee && topUp ? el('p', { class: 'lock-card-when store-path' }, t('card.shopeePath')) : null,
+          A.icon('sync'), t('card.check')),
+        update),
+      topUp,
+      shopee && A.cards.usesStore(card) ? el('p', { class: 'lock-card-when store-path' }, t('card.shopeePath')) : null,
       done);
   }
 

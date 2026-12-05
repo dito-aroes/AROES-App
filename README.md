@@ -36,6 +36,9 @@ Lebih nyaman di komputer.
      ikonnya, tempel, **Pakai kode sambung**.
    - **Android atau komputer:** ketuk **Pakai kode sambung**, lalu pasang dari menu browser.
 
+6. AROES mengirim **kode 6 digit** ke email akun Google pemilik spreadsheet. Pastikan alamat yang
+   disebut di layar itu emailmu, lalu masukkan kodenya.
+
 Kode sambung berlaku 30 menit dan hanya sekali. Pakai hanya kode dari spreadsheet milikmu sendiri.
 Website yang dibuka adalah `https://dito-aroes.github.io/AROES-App/`: datamu tetap di Google-mu, tetapi
 kamu memercayai kode website yang disajikan pemiliknya. Ingin website sendiri? Ikuti langkah 2, lalu
@@ -118,8 +121,8 @@ data di HP, notifikasi, dan kunci biometrik terikat pada alamat itu.
      (nama menunya bisa berbeda; [bantuan Google](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&oco=1)).
    - **Komputer:** di Chrome atau Edge, klik ikon instal di kolom alamat.
 2. Buka AROES dari ikonnya (di iPhone penyimpanannya terpisah dari Safari). Tempel alamat server dan
-   kode rahasia, ketuk **Sambungkan**, lalu buat passcode 6 digit. Face ID atau sidik jari bisa
-   diaktifkan sesudahnya.
+   kode rahasia, ketuk **Sambungkan**, masukkan **kode 6 digit** yang dikirim ke email akun Google
+   pemilik server, lalu buat passcode 6 digit. Face ID atau sidik jari bisa diaktifkan sesudahnya.
 3. Pilih aplikasi untuk kartu e-money: **Tokopedia** atau **Shopee**. Bisa diganti di Pengaturan.
 4. Di menu **Dana**, isi saldo tiap sumber yang kamu pakai sekali saja, dan matikan yang tidak dipakai.
 5. Di ikon gerigi: **Aktifkan notifikasi**, **Kirim notifikasi tes**, isi **Email cadangan** dan **Jam
@@ -228,6 +231,8 @@ contoh buatan, jadi periksa catatan pertamamu.
 | Pesan "server masih versi lama" | Tempel file server yang berubah, lalu deploy **New version** |
 | Menu **AROES** tidak muncul di spreadsheet | Muat ulang halaman; skripnya harus menempel di spreadsheet (dibuka dari **Extensions**) |
 | Kode sambung ditolak | Buat yang baru: berlaku 30 menit dan sekali pakai; server minimal 1.8.0 |
+| Email kode tidak datang | Cek folder spam di akun Google pemilik server; jalankan `setup` sekali untuk izin email; kuota email Google per hari terbatas |
+| "Perlu verifikasi" sesudah update | Ketuk **Verifikasi sekarang**; data dan antrean di HP tidak hilang |
 | Lokasi tidak terbaca | Izin lokasi untuk AROES atau browser; server sudah 1.7.0; coba **Cek lokasi sekarang** |
 | File tidak bisa diimpor | Hanya file ekspor AROES 1.6.0 atau lebih baru, tanpa disimpan ulang aplikasi lain |
 
@@ -243,8 +248,17 @@ contoh buatan, jadi periksa catatan pertamamu.
 
 ## Keamanan
 
-- Data hanya bisa dibaca dan diubah dengan kode rahasia. Jangan bagikan kode itu atau alamat `/exec`,
-  termasuk lewat screenshot.
+- Setiap perangkat baru harus memasukkan kode 6 digit dari email pemilik server (berlaku 10 menit),
+  dan pemilik mendapat email saat ada perangkat baru tersambung. Paling banyak 10 perangkat.
+- Kode rahasia saja hanya cukup untuk mengirim notifikasi bank (pintasan atau makro) dan meminta kode
+  masuk. Membaca dan mengubah data perlu perangkat yang sudah diverifikasi. Tetap jangan bagikan kode
+  itu atau alamat `/exec`, termasuk lewat screenshot.
+- Batasnya: verifikasi ini dijalankan oleh server pemilik spreadsheet. Ia mencegah orang lain masuk ke
+  datamu, tetapi tidak bisa melindungimu bila kamu menyambung ke server orang lain yang kodenya sengaja
+  diubah. Sambungkan hanya ke spreadsheet milikmu sendiri.
+- Di editor skrip: `keluarkanSemuaPerangkat` memaksa semua perangkat verifikasi ulang (kode rahasia
+  tetap). Bila email tidak bisa dikirim, `matikanVerifikasiPerangkat` mematikan verifikasi sementara;
+  hidupkan lagi dengan `hidupkanVerifikasiPerangkat`.
 - Aplikasi ini tidak meminta password, PIN, atau CVV. Untuk kartu kredit cukup 4 angka terakhir.
 - Passcode dan biometrik mengunci layar, bukan mengenkripsi data di HP.
 - Kode "lupa passcode" dikirim ke email akun Google pemilik server. Kunci juga aplikasi email-mu.
@@ -256,8 +270,9 @@ contoh buatan, jadi periksa catatan pertamamu.
 - Kurs sesuai lokasi hanya perkiraan. Negara dicari lewat layanan peta Google di server-mu; iPhone bisa
   menanyakan izin lokasi lagi dari waktu ke waktu.
 - Aplikasi web tidak bisa membaca chip kartu e-money. Saldo dibaca di Tokopedia, Shopee, atau aplikasi
-  bank, lalu diketik atau diambil dari screenshot. Tombol Cek saldo dan Update saldo tersedia di Android,
-  dan di iPhone hanya untuk Mandiri e-money lewat Shopee. Jenis kartu yang terbaca tergantung aplikasinya.
+  bank, lalu diketik atau diambil dari screenshot. Semua kartu punya tombol Cek saldo, Update saldo, dan
+  Top up di menu Dana; membaca dan menulis kartu tetap dilakukan aplikasi lain. Di iPhone, Shopee hanya
+  melayani Mandiri e-money. Jenis kartu yang terbaca tergantung aplikasinya.
 - Pembaca notifikasi dan foto dibuat dari contoh buatan, belum dari semua notifikasi dan struk asli.
 - Pengingat dan autodebit diperiksa tiap 5 menit. Autodebit hanya mencatat; tidak memindahkan uang.
 - Layanan gratis Google punya [kuota harian](https://developers.google.com/apps-script/guides/services/quotas).

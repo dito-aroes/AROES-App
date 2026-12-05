@@ -540,8 +540,10 @@
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,
         missing ? el('p', { class: 'notice info' }, t('acc.openingAll')) : null,
         rows.length
-          ? el('ul', { class: 'list' }, rows.map((r, i) => accountRow(data, r.account, r.balance, widths[i], today)))
+          /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
+          ? el('ul', { class: 'list' }, rows.map((r, i) => (A.cards.is(r.account) ? null : accountRow(data, r.account, r.balance, widths[i], today))).filter(Boolean))
           : credits.length ? null : A.ui.empty('wallet', t('acc.noneTitle'), t('acc.noneText')),
+        A.cards.fundSection(),
         credits.length ? A.section(t('credit.section'), null,
           el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
           el('p', { class: 'field-hint' }, t('credit.excluded'))) : null,

@@ -49,7 +49,7 @@
     const toast = UI.toast(A.t('tx.saving'), 'loading');
     const result = await promise;
     if (result.ok) toast.update(successText, 'success');
-    else if (result.queued) toast.update(A.t(result.error === 'unauthorized' ? 'save.queuedAuth' : 'save.offline'), 'info', 4500);
+    else if (result.queued) toast.update(A.t(result.error === 'unauthorized' ? 'save.queuedAuth' : result.error === 'verify_device' ? 'save.queuedVerify' : 'save.offline'), 'info', 4500);
     else toast.update(A.t('save.failed', { reason: A.errorText(result.error) }), 'error');
     return result;
   };

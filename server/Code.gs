@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.8.0';
+const ARUS_VERSION = '1.8.1';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -124,7 +124,7 @@ function setup() {
   const savedId = props.getProperty('SHEET_ID');
   /* Salinan spreadsheet tidak boleh mewarisi kode rahasia spreadsheet asalnya. */
   if (ss && savedId && savedId !== ss.getId()) {
-    ['TOKEN', 'SAMBUNG'].forEach(function (k) { props.deleteProperty(k); });
+    ['TOKEN', 'SAMBUNG', 'DEVICES', 'MASUK', 'VERIFIKASI'].forEach(function (k) { props.deleteProperty(k); });
     saveSubscriptions_([]);
   }
   if (!ss && savedId) ss = SpreadsheetApp.openById(savedId);
@@ -147,10 +147,11 @@ function lihatKodeRahasia() {
   Logger.log(PropertiesService.getScriptProperties().getProperty('TOKEN') || 'Belum ada. Jalankan setup.');
 }
 
-/** Membuat kode rahasia baru. Kode lama langsung tidak berlaku, dan semua
- *  perangkat berhenti menerima notifikasi sampai disambungkan ulang. */
+/** Membuat kode rahasia baru. Kode lama langsung tidak berlaku, semua perangkat
+ *  dikeluarkan, dan harus disambungkan serta diverifikasi ulang. */
 function gantiKodeRahasia() {
   PropertiesService.getScriptProperties().setProperty('TOKEN', buatKode_());
+  lupakanPerangkat_();
   saveSubscriptions_([]);
   lihatKodeRahasia();
 }
@@ -175,7 +176,7 @@ function pasangJadwal_() {
  * --------------------------------------------------------------- */
 
 function doGet() {
-  return json_({ ok: true, app: 'AROES', version: ARUS_VERSION, message: 'Server AROES aktif. Data hanya bisa dibuka lewat aplikasi dengan kode rahasia.' });
+  return json_({ ok: true, app: 'AROES', version: ARUS_VERSION, message: 'Server AROES aktif. Data hanya bisa dibuka di perangkat yang sudah diverifikasi pemiliknya.' });
 }
 
 function doPost(e) {
@@ -185,18 +186,20 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'bad_request' });
   }
-  if (body && typeof body === 'object' && body.action === 'pair') {
-    try {
-      return json_(tukarSambungan_(body));
-    } catch (err) {
-      console.error(err && err.stack ? err.stack : err);
-      return json_({ ok: false, error: 'server_error' });
-    }
-  }
-  if (!body || typeof body !== 'object' || !isTokenValid_(body.token)) {
-    return json_({ ok: false, error: 'unauthorized' });
-  }
+  if (!body || typeof body !== 'object') return json_({ ok: false, error: 'unauthorized' });
   try {
+    /* Tiga langkah menyambung, dengan pemeriksaannya sendiri. */
+    if (body.action === 'pair') return json_(tukarSambungan_(body));
+    if (body.action === 'loginStart') return json_(mulaiMasuk_(body));
+    if (body.action === 'loginConfirm') return json_(selesaikanMasuk_(body));
+
+    const rahasia = isTokenValid_(body.token);
+    if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: 'unauthorized' });
+    if (rahasia && wajibVerifikasi_()) {
+      if (AKSI_KODE_RAHASIA.indexOf(body.action) < 0) return json_({ ok: false, error: 'verify_device' });
+      if (body.action === 'ping') return json_({ ok: true, version: ARUS_VERSION, verify: true });
+    }
+    if (!rahasia && body.action === 'logout') return json_(withLock_(function () { return keluarPerangkat_(body); }));
     return json_(route_(body));
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);

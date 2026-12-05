@@ -449,21 +449,21 @@
       howTo.textContent = code !== A.BASE ? t('card.howToOther')
         : tap ? t(store === 'shopee' ? 'card.howToTapShopee' : 'card.howToTap', { app: type.app || t('card.reader') })
           : t(A.device.type === 'iphone' ? 'card.howTo' : 'card.howToAny', { apps: apps || t('card.reader') });
-      if (tap) links.replaceChildren(...storeLinks(card, store, () => {}, 'card.openCheck').filter(Boolean));
+      if (C.usesStore(card)) links.replaceChildren(...storeLinks(card, store, () => {}, tap ? 'card.openCheck' : 'card.openStore').filter(Boolean));
     }
     drawStore();
     const onPrivacy = () => draw();
     document.addEventListener('arus-privacy', onPrivacy);
     sheet = A.ui.sheet({
-      title: t(tap ? 'card.checkTitle' : 'card.enterTitle', { name: card.name }),
+      title: t('card.checkTitle', { name: card.name }),
       className: 'sheet-form sheet-card',
       onClose: () => { document.removeEventListener('arus-privacy', onPrivacy); if (back && !A.ui.closingAll) back(); },
       footer: foot.nodes,
       body: [
         /* Di iPhone hanya Shopee yang bisa, jadi tidak ada yang perlu dipilih. */
-        tap && A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
+        C.usesStore(card) && A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
         howTo,
-        tap ? links : null,
+        C.usesStore(card) ? links : null,
         A.ui.field(t('card.seen', { code: code }), seen),
         el('button', {
           type: 'button', class: 'btn btn-quiet btn-block', onclick: () => A.openScan({
@@ -490,8 +490,10 @@
     const how = el('p', { class: 'field-hint card-howto' });
     const links = el('div', { class: 'card-links' });
     function drawStore() {
-      how.textContent = t(store === 'shopee' ? 'card.updateHowShopee' : 'card.updateHow', { app: type.app || t('card.reader') });
-      links.replaceChildren(...storeLinks(card, store, () => {}, 'card.openUpdate').filter(Boolean));
+      /* Bila toko pilihan tidak bisa meng-update kartu ini dari HP ini, katakan apa adanya. */
+      const tap = C.canTap(card, store);
+      how.textContent = t(!tap ? 'card.updateElse' : store === 'shopee' ? 'card.updateHowShopee' : 'card.updateHow', { app: type.app || t('card.reader') });
+      links.replaceChildren(...(C.usesStore(card) ? storeLinks(card, store, () => {}, tap ? 'card.openUpdate' : 'card.openStore').filter(Boolean) : []));
     }
     drawStore();
     sheet = A.ui.sheet({
@@ -503,7 +505,7 @@
         waiting ? el('p', { class: 'notice info' }, t('card.updateWaiting', {
           amount: A.money(A.insights.received(waiting), card.currency), date: A.fmtDate(waiting.date, { day: 'numeric', month: 'short' })
         })) : null,
-        A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
+        C.usesStore(card) && A.device.type === 'android' ? storeSwitch(store, (v) => { store = v; drawStore(); }) : null,
         how,
         links
       ]
@@ -703,17 +705,15 @@
 
   /* ---------- Potongan untuk halaman lain ---------- */
 
-  /* Tombol di daftar kartu dan panel sumber dana: Catat saldo dan Top up; di
-     Android menjadi Cek saldo, Update saldo, dan Top up. before dipanggil
-     untuk menutup panel yang sedang terbuka. */
+  /* Tombol di menu Dana dan panel kartu, sama untuk semua kartu: Cek saldo,
+     Update saldo, dan Top up. before dipanggil untuk menutup panel yang sedang terbuka. */
   C.actions = function (account, before, back) {
     const t = A.t;
     /* back: ke mana kembali sesudah panelnya ditutup (detail kartu). */
     const go = (open) => () => { if (before) before(); open(account.id, undefined, back); };
-    const tap = C.canTap(account);
-    return el('div', { class: (tap ? 'three-cols' : 'two-cols') + ' card-actions' },
-      el('button', { type: 'button', class: 'btn btn-primary', dataset: { card: 'check' }, onclick: go(C.check) }, A.icon(tap ? 'sync' : 'check'), t(tap ? 'card.check' : 'card.enter')),
-      tap ? el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'update' }, onclick: go(C.update) }, A.icon('emoney'), t('card.update')) : null,
+    return el('div', { class: 'three-cols card-actions' },
+      el('button', { type: 'button', class: 'btn btn-primary', dataset: { card: 'check' }, onclick: go(C.check) }, A.icon('sync'), t('card.check')),
+      el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'update' }, onclick: go(C.update) }, A.icon('emoney'), t('card.update')),
       el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'topup' }, onclick: go(C.topUp) }, A.icon('plus'), t('card.topup')));
   };
 
@@ -729,23 +729,37 @@
         el('button', { type: 'button', class: 'btn btn-small btn-primary', onclick: () => C.topUp(d.card, d) }, t('card.draftDo'))));
   };
 
-  /* Daftar kartu di Beranda: saldo, kapan terakhir dicek, dan dua tombol. */
+  /* Satu baris kartu: nama, saldo, dan kapan terakhir diperbarui. */
+  function cardRow(card, data) {
+    const balance = A.insights.balanceOf(data.transactions, card);
+    return el('button', { type: 'button', class: 'fund card-row', dataset: { account: card.id }, onclick: () => A.openAccountSheet(card.id) },
+      el('span', { class: 'tx-icon' }, A.icon(card.icon)),
+      el('span', { class: 'tx-title' }, card.name),
+      el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, card.currency)),
+      /* Baris sendiri selebar kartu, supaya tanggal dan jamnya muat. */
+      el('span', { class: 'tx-sub card-when' }, el('span', null, C.updatedText(card, data.transactions))));
+  }
+  function cardList(data, full) {
+    return el('ul', { class: 'list cards' }, C.list(data.settings).map((card) => el('li', { class: 'card-item', dataset: { account: card.id } },
+      cardRow(card, data),
+      full && card.number ? A.ui.numberLine(card) : null,
+      full ? C.actions(card) : null)));
+  }
+
+  /* Di Beranda hanya saldonya; tombol-tombolnya ada di menu Dana. */
   C.section = function () {
     const t = A.t;
     const data = A.store.data;
-    const cards = C.list(data.settings);
-    if (!cards.length) return null;
-    return A.section(t('card.title'), A.linkButton(t('card.add'), C.add),
-      el('ul', { class: 'list cards' }, cards.map((card) => {
-        const balance = A.insights.balanceOf(data.transactions, card);
-        return el('li', { class: 'card-item', dataset: { account: card.id } },
-          el('button', { type: 'button', class: 'fund card-row', onclick: () => A.openAccountSheet(card.id) },
-            el('span', { class: 'tx-icon' }, A.icon(card.icon)),
-            el('span', { class: 'tx-title' }, card.name),
-            el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, card.currency)),
-            /* Baris sendiri selebar kartu, supaya tanggal dan jamnya muat. */
-            el('span', { class: 'tx-sub card-when' }, el('span', null, C.updatedText(card, data.transactions)))),
-          C.actions(card));
-      })));
+    if (!C.list(data.settings).length) return null;
+    return A.section(t('card.title'), A.linkButton(t('card.manage'), () => {
+      A.prefs.fundTab = 'dana';
+      A.savePrefs();
+      A.go('dana');
+    }), cardList(data, false));
+  };
+
+  C.fundSection = function () {
+    const data = A.store.data;
+    return C.list(data.settings).length ? A.section(A.t('card.title'), null, cardList(data, true)) : null;
   };
 })();

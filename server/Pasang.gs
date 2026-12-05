@@ -2,8 +2,8 @@
  * AROES - SERVER
  * File   : Pasang.gs
  * Fungsi : Pemasangan lewat salinan template Google Sheet: menu AROES di
- *          spreadsheet, dan sambungan ke HP memakai kode sekali pakai
- *          (tautan atau QR), tanpa mengetik alamat server dan kode rahasia.
+ *          spreadsheet, sambungan ke HP memakai kode sekali pakai (tautan
+ *          atau QR), dan verifikasi perangkat baru lewat kode di email.
  * ===================================================================== */
 
 /* Website yang dibuka tautan sambung. Bisa diganti lewat Script Properties
@@ -33,7 +33,7 @@ function menuPasang() {
     teks_(
       '<li>Menu <b>Extensions</b> (Ekstensi), <b>Apps Script</b>.</li><li>Klik <b>Deploy</b>, <b>New deployment</b>, ikon roda gigi, <b>Web app</b>.</li><li><b>Execute as: Me</b>. <b>Who has access: Anyone</b>. Klik <b>Deploy</b>.</li><li>Salin <b>Web app URL</b> (akhirnya /exec).</li><li>Kembali ke spreadsheet ini, menu <b>AROES</b>, <b>2. Sambungkan HP</b>.</li>',
       '<li>Menu <b>Extensions</b>, <b>Apps Script</b>.</li><li>Click <b>Deploy</b>, <b>New deployment</b>, the gear icon, <b>Web app</b>.</li><li><b>Execute as: Me</b>. <b>Who has access: Anyone</b>. Click <b>Deploy</b>.</li><li>Copy the <b>Web app URL</b> (it ends in /exec).</li><li>Come back to this spreadsheet, menu <b>AROES</b>, <b>2. Connect a phone</b>.</li>') +
-    '</ol><p class="m">' + teks_('Anyone diperlukan supaya HP bisa mengirim data. Data tetap hanya bisa dibuka dengan kode rahasia, dan spreadsheet ini tidak dibagikan.', 'Anyone is needed so the phone can send data. The data still opens only with the secret code, and this spreadsheet is not shared.') + '</p>';
+    '</ol><p class="m">' + teks_('Anyone diperlukan supaya HP bisa mengirim data. Data hanya terbuka di perangkat yang kamu verifikasi dengan kode dari emailmu, dan spreadsheet ini tidak dibagikan.', 'Anyone is needed so the phone can send data. The data opens only on devices you verify with a code from your email, and this spreadsheet is not shared.') + '</p>';
   tampilkan_(html);
 }
 
@@ -55,7 +55,7 @@ function menuSambung() {
     '<p>' + teks_('<b>Di HP:</b> pindai QR dengan kamera, atau kirim tautannya ke dirimu sendiri.', '<b>On the phone:</b> scan the QR with the camera, or send yourself the link.') + '</p>' +
     '<textarea id="l" readonly rows="3"></textarea><button data-copy="l">' + teks_('Salin tautan', 'Copy link') + '</button>' +
     '<textarea id="k" readonly rows="3"></textarea><button data-copy="k">' + teks_('Salin kode sambung', 'Copy pairing code') + '</button>' +
-    '<p class="m">' + t.until + ' ' + teks_('Jangan dikirim ke orang lain: siapa pun yang memakainya bisa membuka datamu.', 'Do not send it to anyone else: whoever uses it can open your data.') + '</p></div>' +
+    '<p class="m">' + t.until + ' ' + teks_('Jangan dikirim ke orang lain. HP juga akan meminta kode 6 digit yang dikirim ke emailmu.', 'Do not send it to anyone else. The phone also asks for a 6-digit code sent to your email.') + '</p></div>' +
     '<script>var T=' + JSON.stringify(t) + ';var $=function(i){return document.getElementById(i)};' +
     '$("b").onclick=function(){$("b").disabled=true;$("out").hidden=true;$("s").textContent=T.wait;' +
     'google.script.run.withSuccessHandler(function(r){$("b").disabled=false;if(!r.ok){$("s").textContent=r.message;return}' +
@@ -107,7 +107,9 @@ function sidik_(teks) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, teks));
 }
 
-/** Menukar kode sambung dengan kode rahasia. Satu-satunya aksi tanpa token. */
+/** Menukar kode sambung. Perangkat belum mendapat akses apa pun: ia masih harus
+ *  memasukkan kode dari email. Kode rahasia hanya diberikan bila verifikasi
+ *  perangkat sengaja dimatikan. */
 function tukarSambungan_(body) {
   return withLock_(function () {
     let data = null;
@@ -122,9 +124,178 @@ function tukarSambungan_(body) {
       if (data.salah >= SAMBUNG_SALAH_MAKS) hapus(); else setProp_('SAMBUNG', JSON.stringify(data));
       return { ok: false, error: 'pair_invalid' };
     }
+    if (!wajibVerifikasi_()) {
+      hapus();
+      return { ok: true, token: prop_('TOKEN') };
+    }
+    /* Email dikirim dulu: bila gagal, kode sambung masih bisa dicoba lagi. */
+    const tantangan = kirimKodeMasuk_(body, '');
     hapus();
-    return { ok: true, token: prop_('TOKEN') };
+    return tantangan;
   });
+}
+
+/* ---------------------------------------------------------------
+ * Verifikasi perangkat baru
+ * Kode rahasia saja hanya cukup untuk mengirim notifikasi bank dan meminta
+ * kode masuk. Membaca dan mengubah data memakai kunci perangkat, yang baru
+ * diberikan setelah kode 6 digit dari email pemilik server ini dimasukkan.
+ * Yang disimpan hanya sidik kunci dan sidik kode.
+ * --------------------------------------------------------------- */
+
+const MASUK = { menit: 10, salah: 5, jeda: 60, perJam: 5, antre: 3, perangkat: 10 };
+const AKSI_KODE_RAHASIA = ['ping', 'notif'];
+
+function wajibVerifikasi_() { return prop_('VERIFIKASI') !== 'mati'; }
+
+/** Jalan darurat, hanya bisa dijalankan dari editor skrip, misalnya bila email
+ *  tidak bisa dikirim. Selama mati, kode rahasia saja membuka semua data. */
+function matikanVerifikasiPerangkat() {
+  setProp_('VERIFIKASI', 'mati');
+  Logger.log('Verifikasi perangkat MATI. Kode rahasia saja sekarang membuka semua data. Hidupkan lagi dengan hidupkanVerifikasiPerangkat.');
+}
+
+function hidupkanVerifikasiPerangkat() {
+  PropertiesService.getScriptProperties().deleteProperty('VERIFIKASI');
+  Logger.log('Verifikasi perangkat HIDUP.');
+}
+
+/** Semua perangkat harus diverifikasi ulang. Kode rahasia dan pintasan tetap. */
+function keluarkanSemuaPerangkat() {
+  lupakanPerangkat_();
+  saveSubscriptions_([]);
+  Logger.log('Semua perangkat sudah dikeluarkan.');
+}
+
+function lupakanPerangkat_() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty('DEVICES');
+  props.deleteProperty('MASUK');
+}
+
+function daftarPerangkat_() {
+  try { return JSON.parse(prop_('DEVICES') || '[]') || []; } catch (e) { return []; }
+}
+
+function kunciPerangkatSah_(token) {
+  if (typeof token !== 'string' || !/^dev_[a-f0-9]{64}$/.test(token)) return false;
+  const sidik = sidik_(token);
+  return daftarPerangkat_().some(function (d) { return d.h === sidik; });
+}
+
+function namaPerangkat_(nama) {
+  return String(nama || '').replace(/[^A-Za-z0-9 ()_-]/g, '').trim().slice(0, 40) || '-';
+}
+
+function keadaanMasuk_() {
+  let data = null;
+  try { data = JSON.parse(prop_('MASUK') || 'null'); } catch (e) { data = null; }
+  const kini = Date.now();
+  return {
+    kirim: ((data && data.kirim) || []).filter(function (at) { return kini - at < 3600000; }),
+    antre: ((data && data.antre) || []).filter(function (a) { return a.exp > kini; })
+  };
+}
+
+function kirimEmailPemilik_(subjek, baris) {
+  const pemilik = ownerEmail_();
+  if (!pemilik) fail_('mail_failed');
+  let kuota = 0;
+  try { kuota = MailApp.getRemainingDailyQuota(); } catch (e) { console.error(e); fail_('mail_failed'); }
+  if (kuota < 1) fail_('mail_quota');
+  try {
+    MailApp.sendEmail({ to: pemilik, subject: subjek, name: 'AROES', body: baris.join('\n') });
+  } catch (e) {
+    console.error(e);
+    fail_('mail_failed');
+  }
+  return pemilik;
+}
+
+/** Mengirim kode masuk. "tiket" kosong membuat permintaan baru; tiket yang masih
+ *  berlaku mengirim ulang kode untuk permintaan yang sama. */
+function kirimKodeMasuk_(body, tiket) {
+  const kini = Date.now();
+  const keadaan = keadaanMasuk_();
+  const lama = tiket ? keadaan.antre.filter(function (a) { return a.t === sidik_(tiket); })[0] : null;
+  if (tiket && !lama) fail_('lock_code_expired');
+  const terakhir = keadaan.kirim[keadaan.kirim.length - 1];
+  if (terakhir && kini - terakhir < MASUK.jeda * 1000) fail_('lock_code_wait');
+  if (keadaan.kirim.length >= MASUK.perJam) fail_('lock_code_limit');
+
+  const angka = randomBytes_(4).reduce(function (n, b) { return n * 256 + b; }, 0) % 1000000;
+  const kode = ('000000' + angka).slice(-6);
+  const en = body.lang === 'en';
+  const nama = lama ? lama.n : namaPerangkat_(body.device);
+  const pemilik = kirimEmailPemilik_(en ? 'AROES: sign-in code for a new device' : 'AROES: kode masuk perangkat baru', en ? [
+    'A device (' + nama + ') is asking to open your AROES data.',
+    '',
+    'Code: ' + kode,
+    'Valid for ' + MASUK.menit + ' minutes, one use only.',
+    '',
+    'If this was not you, do not give this code to anyone. Open Apps Script, run the function gantiKodeRahasia, then connect your own phone again.'
+  ] : [
+    'Sebuah perangkat (' + nama + ') meminta membuka data AROES-mu.',
+    '',
+    'Kode: ' + kode,
+    'Berlaku ' + MASUK.menit + ' menit, sekali pakai.',
+    '',
+    'Kalau bukan kamu yang meminta, jangan berikan kode ini kepada siapa pun. Buka Apps Script, jalankan fungsi gantiKodeRahasia, lalu sambungkan ulang HP-mu.'
+  ]);
+
+  const baru = tiket || buatKode_();
+  const garam = Utilities.getUuid();
+  const catatan = { t: sidik_(baru), s: garam, h: lockHash_(garam, kode), exp: kini + MASUK.menit * 60000, salah: 0, n: nama };
+  const antre = keadaan.antre.filter(function (a) { return a.t !== catatan.t; }).concat(catatan).slice(-MASUK.antre);
+  setProp_('MASUK', JSON.stringify({ kirim: keadaan.kirim.concat(kini), antre: antre }));
+  return { ok: true, verify: true, ticket: baru, email: maskEmail_(pemilik), minutes: MASUK.menit };
+}
+
+/** Meminta kode: memakai kode rahasia, atau tiket yang masih berlaku (kirim ulang). */
+function mulaiMasuk_(body) {
+  const tiket = typeof body.ticket === 'string' ? body.ticket : '';
+  if (!tiket && !isTokenValid_(body.token)) return { ok: false, error: 'unauthorized' };
+  return withLock_(function () { return kirimKodeMasuk_(body, tiket); });
+}
+
+/** Menukar tiket dan kode email dengan kunci perangkat. */
+function selesaikanMasuk_(body) {
+  return withLock_(function () {
+    const keadaan = keadaanMasuk_();
+    const tiket = typeof body.ticket === 'string' && body.ticket ? sidik_(body.ticket) : '';
+    const catatan = keadaan.antre.filter(function (a) { return a.t === tiket; })[0];
+    if (!catatan) fail_('lock_code_expired');
+    catatan.salah += 1;
+    const benar = lockHash_(catatan.s, String(body.code || '').trim()) === catatan.h;
+    const habis = benar || catatan.salah >= MASUK.salah;
+    if (habis) keadaan.antre = keadaan.antre.filter(function (a) { return a !== catatan; });
+    setProp_('MASUK', JSON.stringify(keadaan));
+    if (!benar) fail_(habis ? 'lock_code_expired' : 'lock_code_wrong');
+
+    const kunci = 'dev_' + buatKode_();
+    const daftar = daftarPerangkat_().concat({ h: sidik_(kunci), n: catatan.n, at: nowIso_() }).slice(-MASUK.perangkat);
+    setProp_('DEVICES', JSON.stringify(daftar));
+    const en = body.lang === 'en';
+    try {
+      kirimEmailPemilik_(en ? 'AROES: a new device was connected' : 'AROES: perangkat baru tersambung', en ? [
+        'A device (' + catatan.n + ') can now open your AROES data.',
+        '',
+        'If this was not you, open Apps Script and run the function gantiKodeRahasia right away.'
+      ] : [
+        'Sebuah perangkat (' + catatan.n + ') sekarang bisa membuka data AROES-mu.',
+        '',
+        'Kalau bukan kamu, buka Apps Script dan segera jalankan fungsi gantiKodeRahasia.'
+      ]);
+    } catch (e) { console.error(e); /* pemberitahuan gagal tidak membatalkan masuk */ }
+    return { ok: true, key: kunci };
+  });
+}
+
+/** Perangkat memutuskan sambungan: kuncinya dibuang. */
+function keluarPerangkat_(body) {
+  const sidik = sidik_(String(body.token));
+  setProp_('DEVICES', JSON.stringify(daftarPerangkat_().filter(function (d) { return d.h !== sidik; })));
+  return { ok: true };
 }
 
 /* ---------- Pembuat QR (mode byte, koreksi M, versi 1 sampai 12) ---------- */

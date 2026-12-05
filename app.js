@@ -56,6 +56,8 @@
     if (!/^#sambung=/.test(location.hash)) return false;
     invite = A.readPairCode(location.hash.slice('#sambung='.length));
     history.replaceState(null, '', location.pathname + location.search);
+    /* Tautan baru menggantikan permintaan kode yang masih menunggu. */
+    if (invite && !S.config) S.keepChallenge(null);
     if (S.config) {
       invite = null;
       A.ui.toast(A.t('pair.already'), 'info', 5000);
@@ -192,6 +194,41 @@
       el('button', { type: 'button', class: 'btn btn-secondary btn-block pair-here', onclick: () => { draft.here = true; connectScreen(); } }, t('pair.here'))));
   }
 
+  /* ---------- Kode verifikasi dari email ---------- */
+  /* Dipakai saat menyambung baru dan untuk perangkat lama yang belum diverifikasi.
+     "confirm" menerima (permintaan, kode, tombol, pesan, formulir). */
+  function codeForm(challenge, confirm, cancel) {
+    const t = A.t;
+    let current = challenge;
+    const input = el('input', { class: 'verify-code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '······', 'aria-label': t('verify.code') });
+    const error = el('p', { class: 'form-error verify-error', role: 'alert' });
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); error.textContent = ''; });
+    const sent = el('p', { class: 'verify-sent' }, t('verify.sent', { email: current.email }));
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, t('verify.button'));
+    const resend = el('button', { type: 'button', class: 'btn btn-secondary btn-block verify-resend' }, t('verify.resend'));
+    resend.addEventListener('click', async () => {
+      resend.disabled = true;
+      error.textContent = '';
+      try {
+        current = await S.resendCode(current);
+        S.keepChallenge(current);
+        input.value = '';
+        A.ui.toast(t('verify.resent'), 'success');
+      } catch (e) { error.textContent = A.errorText(e.code); }
+      resend.disabled = false;
+    });
+    const form = el('form', { class: 'connect-form verify-form', novalidate: true },
+      sent, el('p', { class: 'field-hint verify-warn' }, t('verify.warn')),
+      A.ui.field(t('verify.code'), input), error, submit, resend,
+      el('button', { type: 'button', class: 'btn btn-quiet btn-block verify-cancel', onclick: () => { S.keepChallenge(null); cancel(); } }, t('common.cancel')));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (input.value.length !== 6) { error.textContent = t('verify.six'); A.ui.shake(form); return; }
+      confirm(current, input.value, submit, error, form);
+    });
+    return form;
+  }
+
   /* Satu jalur untuk kedua cara menyambung. */
   async function join(connect, button, label, error, shaken) {
     if (connecting) return;
@@ -200,9 +237,15 @@
     error.textContent = '';
     button.textContent = A.t('connect.connecting');
     try {
-      await connect();
+      const challenge = await connect();
       connecting = false;
       invite = null;
+      if (challenge) {
+        S.keepChallenge(challenge);
+        Object.assign(draft, { pair: '', here: false });
+        connectScreen();
+        return;
+      }
       Object.assign(draft, { url: '', token: '', pair: '', here: false });
       /* Passcode wajib dibuat sebelum masuk. */
       A.lock.onStart();
@@ -241,6 +284,15 @@
     host.dataset.shell = '';
     if (invite && iosBrowser() && !draft.here) { handoffScreen(); return; }
     const t = A.t;
+    const challenge = S.challenge();
+    if (challenge) {
+      const confirm = (c, code, button, error, form) => join(() => S.confirmCode(c, code), button, t('verify.button'), error, form);
+      host.replaceChildren(el('main', { class: 'connect verify' },
+        A.brand(true),
+        el('h1', null, t('verify.title')),
+        codeForm(challenge, confirm, connectScreen)));
+      return;
+    }
     const url = el('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://script.google.com/macros/s/…/exec', value: draft.url });
     const token = el('input', { type: 'password', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', value: draft.token });
     url.addEventListener('input', () => { draft.url = url.value; });
@@ -265,10 +317,61 @@
       /iphone|ipad/.test(A.device.type) && !A.installed() ? el('p', { class: 'field-hint ios-note' }, t('connect.iosNote')) : null));
   }
 
+  /* ---------- Perangkat lama: verifikasi tanpa memutus sambungan ---------- */
+  let verifySheet = null;
+  let verifyAsked = false;
+  function openVerify() {
+    if (verifySheet || !S.config) return;
+    const t = A.t;
+    const box = el('div', { class: 'verify-box' });
+    const sheet = A.ui.sheet({ title: t('verify.title'), className: 'sheet-form sheet-verify', body: box, onClose: () => { verifySheet = null; } });
+    verifySheet = sheet;
+    const confirm = async (c, code, button, error, form) => {
+      button.disabled = true;
+      error.textContent = '';
+      button.textContent = t('connect.connecting');
+      try {
+        await S.confirmCode(c, code);
+        if (verifySheet === sheet) sheet.close();
+        A.ui.toast(t('verify.done'), 'success');
+      } catch (e) {
+        button.disabled = false;
+        button.textContent = t('verify.button');
+        error.textContent = A.errorText(e.code);
+        A.ui.shake(form);
+      }
+    };
+    const show = (challenge) => box.replaceChildren(codeForm(challenge, confirm, () => sheet.close()));
+    const intro = () => {
+      const error = el('p', { class: 'form-error', role: 'alert' });
+      const send = el('button', { type: 'button', class: 'btn btn-primary btn-block verify-send', onclick: async () => {
+        send.disabled = true;
+        error.textContent = '';
+        try {
+          const challenge = await S.askCode();
+          S.keepChallenge(challenge);
+          show(challenge);
+        } catch (e) {
+          send.disabled = false;
+          error.textContent = A.errorText(e.code);
+        }
+      } }, t('verify.send'));
+      box.replaceChildren(el('div', { class: 'connect-form' }, el('p', null, t('verify.intro')), error, send));
+    };
+    const saved = S.challenge();
+    if (saved && saved.url === S.config.url) show(saved);
+    else intro();
+  }
+  function promptVerify() {
+    if (verifyAsked || S.status !== 'verify' || !shell || connecting || A.ui.hasLayer() || A.lock.sealed()) return;
+    verifyAsked = true;
+    openVerify();
+  }
+
   /* ---------- Kerangka utama ---------- */
   function buildShell() {
     const t = A.t;
-    const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else S.sync(); } });
+    const sync = el('button', { type: 'button', class: 'sync', onclick: () => { if (S.status === 'auth') A.go('atur'); else if (S.status === 'verify') openVerify(); else S.sync(); } });
     const history = el('button', { type: 'button', class: 'gear history', 'aria-label': t('nav.history'), onclick: () => A.go('riwayat') }, A.icon('history'));
     const gear = el('button', { type: 'button', class: 'gear settings', 'aria-label': t('nav.settings'), onclick: () => A.go('atur') }, A.icon('gear'));
     const count = el('span', { class: 'nav-badge', hidden: true });
@@ -302,6 +405,7 @@
     let text = '';
     if (state === 'syncing') text = t('sync.syncing');
     else if (state === 'auth') text = t('sync.auth');
+    else if (state === 'verify') text = t('sync.verify');
     else if (waiting) { text = t('sync.pending', { n: waiting }); state = 'pending'; }
     else if (state === 'ok') text = t('sync.ok');
     else if (state === 'offline') text = t('sync.offline');
@@ -328,10 +432,12 @@
     });
 
     let message = '';
-    if (S.status === 'auth') message = t('banner.auth');
+    if (S.status === 'verify') message = t('banner.verify');
+    else if (S.status === 'auth') message = t('banner.auth');
     else if (S.status === 'error') message = A.errorText(S.errorCode);
     else if (A.serverTooOld(S.data.version)) message = t('banner.oldServer');
-    shell.banner.textContent = message;
+    shell.banner.replaceChildren(message);
+    if (S.status === 'verify') shell.banner.append(el('button', { type: 'button', class: 'btn btn-primary btn-block banner-verify', onclick: openVerify }, t('verify.now')));
     shell.banner.hidden = !message;
   }
 
@@ -403,6 +509,7 @@
       A.push.refresh();
     }
     openPending();
+    promptVerify();
     promptOverdue();
     promptStore();
   }
@@ -458,7 +565,7 @@
   });
   window.addEventListener('online', () => S.sync());
   let hiddenAt = 0;
-  A.lock.afterUnlock = () => { openPending(); promptOverdue(); promptStore(); };
+  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOverdue(); promptStore(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();

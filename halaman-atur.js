@@ -318,6 +318,11 @@
     const patient = (work) => Promise.race([work, new Promise((resolve) => setTimeout(resolve, 4000))]);
     try { await patient(A.push.disable()); } catch (e) { console.warn(e); }
     try { await patient(A.push.clearSnapshot()); } catch (e) { console.warn(e); }
+    /* Kunci perangkat dibuang di server; sambungan lama (kode rahasia) tidak punya kunci. */
+    const config = A.store.config;
+    if (config && /^dev_/.test(config.token)) {
+      try { await patient(A.api('logout')); } catch (e) { console.warn(e); }
+    }
     A.push.updateBadge(0);
     A.store.disconnect();
   };

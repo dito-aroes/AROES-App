@@ -131,7 +131,7 @@
             setSaved(item.txId, item.kind, res.attachments);
             await drop(item.ref);
           } catch (err) {
-            if (['offline', 'network', 'unauthorized'].includes(err.code)) return;
+            if (['offline', 'network', 'unauthorized', 'verify_device'].includes(err.code)) return;
             if (PERMANENT.includes(err.code)) {
               await drop(item.ref);
               A.ui.toast(A.t('att.failed', { name: item.name, reason: A.errorText(err.code) }), 'error');

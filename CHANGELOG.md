@@ -1,5 +1,23 @@
 # Changelog AROES
 
+## 1.8.1 (5 Des 2026), website dan Apps Script
+- Setiap perangkat baru harus memasukkan kode 6 digit dari email pemilik server, baik lewat kode
+  sambung maupun isian manual. Pemilik mendapat email saat ada perangkat baru tersambung.
+- Kode rahasia saja kini hanya cukup untuk mengirim notifikasi bank dan meminta kode masuk. Pintasan
+  dan makro tidak perlu diubah.
+- Perangkat yang sudah tersambung diminta verifikasi sekali; data dan antrean di HP tidak hilang.
+- Fungsi editor baru: `keluarkanSemuaPerangkat`, `matikanVerifikasiPerangkat` (darurat),
+  `hidupkanVerifikasiPerangkat`.
+- E-money: semua kartu punya tombol Cek saldo, Update saldo, dan Top up. Beranda hanya menampilkan
+  saldo; tombolnya pindah ke bagian Kartu e-money di menu Dana (juga di layar kunci).
+- Animasi pembuka hanya muncul sesudah AROES ditinggal 2 menit atau lebih, baik saat kembali maupun
+  saat dibuka lagi.
+- File berubah dibanding 1.8.0: server Code.gs, Pasang.gs; web app.js, halaman-atur.js,
+  halaman-dana.js, i18n.js, kartu.js, kunci.js, lampiran.js, splash.js, store.js, styles.css, sw.js,
+  ui.js, util.js.
+- Urutan memperbarui: **website dulu**, lalu tempel Code.gs dan Pasang.gs, jalankan `setup` sekali,
+  deploy **New version**, buka AROES dan ketuk **Verifikasi sekarang**.
+
 ## 1.8.0 (5 Des 2026), website dan Apps Script
 - Pasang lewat salin template: menu **AROES** di spreadsheet (1. Pasang, 2. Sambungkan HP), tanpa
   menempel file satu per satu.
