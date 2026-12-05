@@ -319,7 +319,7 @@
 
     function show(data, mime) {
       if (mime === 'application/pdf') box.replaceChildren(el('div', { class: 'empty-mark' }, A.icon('file')), el('p', { class: 'muted' }, t('att.pdf')));
-      else box.replaceChildren(el('img', { class: 'att-view', src: 'data:' + mime + ';base64,' + data, alt: entry.name }));
+      else box.replaceChildren(el('img', { class: 'att-view', src: 'data:' + mime + ';base64,' + data, alt: entry.name, onclick: () => box.classList.toggle('zoomed') }));
       share.hidden = false;
       share.onclick = () => shareFile(data, mime, entry.name);
     }

@@ -53,6 +53,18 @@ function remTime_(value) {
   return s;
 }
 
+/**
+ * Lama acara: kosong berarti 30 menit, "allday" sepanjang hari, selain itu
+ * jumlah menit. Aplikasi versi lama tidak mengirimnya: yang lama dipertahankan.
+ */
+function duration_(value, old) {
+  if (value === undefined) return String((old && old.duration) || '');
+  const s = String(value === null ? '' : value);
+  if (s === '' || s === 'allday') return s;
+  if (!/^\d{1,4}$/.test(s) || Number(s) < 1 || Number(s) > 1439) fail_('invalid_duration');
+  return Number(s) === 30 ? '' : String(Number(s));
+}
+
 function safeLink_(value) {
   let s = str_(value, 500);
   if (!s) return '';
@@ -97,10 +109,23 @@ function validateReminder_(r, old) {
     sent: '',
     autoNext: !!(repeatEvery && r.autoNext),
     anchor: repeatEvery ? anchorFor_(r.anchor, r.dueDate) : '',
-    notifyTime: remTime_(r.notifyTime)
+    notifyTime: remTime_(r.notifyTime),
+    duration: duration_(r.duration, old)
   };
   fitAutoDebit_(r, old, rem);
+  rem.scope = scope_(r.scope, old, rem.autoDebit);
   return rem;
+}
+
+/**
+ * Pengingat ini terkait apa: 'dana', 'aset', atau kosong (lainnya).
+ * Aplikasi versi lama tidak mengirimnya, jadi yang tersimpan dipertahankan.
+ * Autodebit selalu urusan dana.
+ */
+function scope_(value, old, auto) {
+  if (auto) return 'dana';
+  const v = value === undefined ? (old && old.scope) || '' : String(value || '');
+  return v === 'dana' || v === 'aset' ? v : '';
 }
 
 /**
@@ -225,7 +250,10 @@ function remDelete_(id) {
   attList_(old.attachments).forEach(function (a) { attTrash_(a.id); });
 }
 
-/** Menandai selesai: simpan riwayat, catat pengeluaran, atur jadwal berikutnya. */
+/**
+ * Menandai selesai atau membatalkan satu jadwal: simpan riwayat, catat atau
+ * kaitkan pengeluaran, lalu atur jadwal berikutnya.
+ */
 function remComplete_(op) {
   const entry = op.entry || {};
   const entryId = id_(entry.id);
@@ -237,19 +265,36 @@ function remComplete_(op) {
   if (rem.autoDebit && readAll_(SHEETS.reminderLog).some(function (x) {
     return x.reminderId === rem.id && x.dueDate === entry.dueDate && String(x.id).indexOf('al-') === 0;
   })) fail_('already_autodebited');
-  const cost = money_(entry.cost || 0, 0, 'invalid_amount');
-  const fee = money_(entry.fee || 0, 0, 'invalid_fee');
+  const cancelled = op.action === 'batal';
+  const cost = cancelled ? 0 : money_(entry.cost || 0, 0, 'invalid_amount');
+  const fee = cancelled ? 0 : money_(entry.fee || 0, 0, 'invalid_fee');
   const next = op.nextDue ? String(op.nextDue) : '';
   if (next && !isDate_(next)) fail_('invalid_date');
-  const tx = op.tx ? validateTx_(op.tx) : null;
+  const tx = op.tx && !cancelled ? validateTx_(op.tx) : null;
   if (tx && tx.type === 'pengeluaran') tx.reminderId = rem.id;
+  const assetId = entry.assetId && !cancelled ? id_(entry.assetId) : '';
 
   const added = tx ? txAdd_(tx) : null;
+  /* Transaksi yang sudah dicatat sendiri lalu dikaitkan ke pengingat ini. */
+  let linked = null;
+  if (!tx && !cancelled && entry.txId) {
+    linked = findRowById_(SHEETS.tx, id_(entry.txId));
+    if (linked && linked.type !== 'pengeluaran') linked = null;
+    if (linked && linked.reminderId !== rem.id) {
+      linked.reminderId = rem.id;
+      writeRow_(SHEETS.tx, linked._row, linked);
+    }
+  }
+  const used = tx || linked;
+  const own = rem.currency || 'IDR';
+  const currency = used ? used.currency || 'IDR' : entry.currency ? currencyCode_(entry.currency) : own;
   appendObj_(SHEETS.reminderLog, {
     id: entryId, reminderId: rem.id, title: rem.title, doneDate: entry.doneDate,
     dueDate: isDate_(entry.dueDate) ? entry.dueDate : rem.dueDate,
-    cost: cost, fee: fee, txId: tx ? tx.id : '', note: str_(entry.note, 500), createdAt: nowIso_(),
-    currency: tx ? tx.currency : entry.currency ? currencyCode_(entry.currency) : rem.currency || 'IDR'
+    cost: cost, fee: fee, txId: used ? used.id : '', note: str_(entry.note, 500), createdAt: nowIso_(),
+    currency: currency, action: cancelled ? 'batal' : '',
+    /* Perkiraan hanya disimpan bila mata uangnya sama, supaya bisa dibandingkan. */
+    estCost: currency === own ? rem.estCost || 0 : 0, assetId: assetId
   });
   if (next) {
     rem.dueDate = next;
@@ -257,7 +302,7 @@ function remComplete_(op) {
     rem.status = 'aktif';
     rem.sent = '';
   } else {
-    rem.status = 'selesai';
+    rem.status = cancelled ? 'batal' : 'selesai';
   }
   rem.debitHold = '';
   rem.updatedAt = nowIso_();
@@ -409,7 +454,8 @@ function runAutoDebits_(now) {
         }
         const entry = {
           id: 'al-' + key, reminderId: r.id, title: r.title, doneDate: tx.date, dueDate: r.dueDate,
-          cost: tx.amount, fee: tx.fee || 0, txId: tx.id, note: '', createdAt: now.toISOString(), currency: tx.currency || 'IDR'
+          cost: tx.amount, fee: tx.fee || 0, txId: tx.id, note: '', createdAt: now.toISOString(), currency: tx.currency || 'IDR',
+          action: '', estCost: (tx.currency || 'IDR') === (r.currency || 'IDR') ? r.estCost || 0 : 0, assetId: ''
         };
         appendObj_(SHEETS.reminderLog, entry);
         log.push(entry);

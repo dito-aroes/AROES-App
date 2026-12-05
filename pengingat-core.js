@@ -24,6 +24,11 @@
   R.statusOf = (r) => (R.STATUSES.indexOf(r.status) >= 0 ? r.status : 'aktif');
   R.isOpen = (r) => r.status !== 'selesai' && r.status !== 'batal';
 
+  /* ---------- Terkait apa ---------- */
+  /* scope: '' = lainnya, 'dana', atau 'aset'. Autodebit selalu urusan dana. */
+  R.SCOPES = ['dana', 'aset', ''];
+  R.scopeOf = (r) => (r.autoDebit ? 'dana' : r.scope === 'dana' || r.scope === 'aset' ? r.scope : '');
+
   /* ---------- Autodebit ---------- */
   /* Dicatat sendiri oleh server pada harinya. Bila tidak bisa, periodenya
      ditahan ("jatuh tempo|alasan|kekurangan") sampai diperiksa. */
@@ -74,6 +79,20 @@
   R.hourTime = (hour) => String(hour).padStart(2, '0') + ':00';
   R.timeOf = (r, fallback) => (R.isTime(r.notifyTime) ? r.notifyTime : fallback);
 
+  /* ---------- Lama acara ---------- */
+  /* duration: kosong = 30 menit, "allday" = sepanjang hari, selain itu menit. */
+  R.isAllDay = (r) => r.duration === 'allday';
+  R.minutesOf = (r) => {
+    const n = Number(r.duration);
+    return Number.isInteger(n) && n >= 1 && n <= 1439 ? n : 30;
+  };
+  R.clockMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  /* Jam sesudah n menit; melewati tengah malam kembali dari 00.00. */
+  R.addMinutes = (time, n) => {
+    const total = (R.clockMinutes(time) + n) % 1440;
+    return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+  };
+
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   /* Tanggal acuan menjaga "tiap tanggal 31" tidak bergeser setelah Februari. */
   R.anchorOf = (r) => (isDate(r.anchor) && r.anchor <= r.dueDate ? r.anchor : r.dueDate);
@@ -93,6 +112,10 @@
     while (date < min) date = R.addInterval(anchor, ++k * months, 'bulan');
     return date;
   };
+
+  /* Jadwal sesudah yang sekarang dibereskan pada tanggal "done". */
+  R.nextAfter = (r, done) => (r.repeatEvery > 0
+    ? R.nextFrom(R.anchorOf(r), r.repeatEvery, r.repeatUnit, R.addInterval(r.dueDate > done ? r.dueDate : done, 1, 'hari')) : '');
 
   /* Yang sedang ditunda (On Hold) tidak dimajukan: tanggal barunya ditagih. */
   /* Tanggal kejadian satu pengingat di antara dua tanggal. Yang berulang

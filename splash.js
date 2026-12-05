@@ -3,8 +3,8 @@
  * File   : splash.js
  * Fungsi : Animasi pembuka: gelombang mengalir masuk, menyatu menjadi
  *          gelombang pada logo, lalu huruf A dan tulisan AROES menyusul.
- *          Hanya saat aplikasi baru dibuka, sekitar 2 detik, dan bisa
- *          dilewati dengan satu ketukan.
+ *          Saat aplikasi dibuka dan saat kembali dari aplikasi lain, sekitar
+ *          2 detik, dan bisa dilewati dengan satu ketukan.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -65,9 +65,28 @@
     setTimeout(leave, calm ? 500 : 1700);
   };
 
-  let off = false;
-  try { off = localStorage.getItem('arus.splash') === 'off'; } catch (e) { /* penyimpanan diblokir */ }
+  const switchedOff = () => {
+    try { return localStorage.getItem('arus.splash') === 'off'; } catch (e) { return false; /* penyimpanan diblokir */ }
+  };
+
+  /* Kembali dari aplikasi lain: animasinya diputar lagi, di atas halaman terakhir.
+     Kecuali sesudah memilih file atau memotret, dan perpindahan yang sekejap. */
+  const AWAY_MS = 1500;
+  let awayAt = 0;
+  let picking = false;
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.type === 'file') picking = true;
+  }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { awayAt = Date.now(); return; }
+    const long = awayAt && Date.now() - awayAt >= AWAY_MS;
+    awayAt = 0;
+    const skip = picking;
+    picking = false;
+    if (long && !skip && !switchedOff() && !document.querySelector('.splash')) A.splash();
+  });
+
   /* Datang dari ketukan notifikasi: langsung ke tujuannya. */
   const direct = /^#(riwayat|pengingat)\/./.test(location.hash);
-  if (!off && !direct && document.visibilityState !== 'hidden') A.splash();
+  if (!switchedOff() && !direct && document.visibilityState !== 'hidden') A.splash();
 })();

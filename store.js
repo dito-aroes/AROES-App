@@ -96,7 +96,16 @@
       case 'txAdd':
         if (!d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
         break;
-      case 'txUpdate': upsert(d.transactions, op.tx); break;
+      case 'txUpdate': {
+        const old = d.transactions.find((t) => t.id === op.tx.id);
+        /* Nominal yang diubah ikut diperbarui di riwayat pengingatnya. */
+        if (old && (old.amount !== op.tx.amount || (old.fee || 0) !== (op.tx.fee || 0) || old.currency !== op.tx.currency)) {
+          d.reminderLog = d.reminderLog.map((x) => (x.txId !== op.tx.id ? x : Object.assign({}, x,
+            { cost: op.tx.amount, fee: op.tx.fee || 0, currency: op.tx.currency, estCost: x.currency === op.tx.currency ? x.estCost : 0 })));
+        }
+        upsert(d.transactions, op.tx);
+        break;
+      }
       case 'txDelete':
         d.transactions = d.transactions.filter((t) => t.id !== op.id);
         d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
@@ -119,12 +128,15 @@
         const rem = d.reminders.find((r) => r.id === op.id);
         if (op.tx && !d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
         if (!d.reminderLog.some((x) => x.id === op.entry.id)) {
+          const txId = op.tx ? op.tx.id : op.entry.txId || '';
+          /* Transaksi yang sudah dicatat sendiri lalu dikaitkan. */
+          if (!op.tx && txId) d.transactions = d.transactions.map((t) => (t.id === txId ? Object.assign({}, t, { reminderId: op.id }) : t));
           d.reminderLog.push(Object.assign({
-            reminderId: op.id, title: rem ? rem.title : '', dueDate: rem ? rem.dueDate : '', txId: op.tx ? op.tx.id : ''
-          }, op.entry));
+            reminderId: op.id, title: rem ? rem.title : '', dueDate: rem ? rem.dueDate : ''
+          }, op.entry, { txId: txId, action: op.action === 'batal' ? 'batal' : '' }));
           if (rem) {
             if (op.nextDue) { rem.dueDate = op.nextDue; rem.anchor = op.nextAnchor || ''; rem.status = 'aktif'; }
-            else rem.status = 'selesai';
+            else rem.status = op.action === 'batal' ? 'batal' : 'selesai';
             rem.debitHold = '';
           }
         }
@@ -212,8 +224,8 @@
   const waiting = new Map();
   let running = null;
   let again = false;
-  /* Sedang menghapus semua data: sinkron lain menunggu. */
-  let wiping = false;
+  /* Sedang menghapus atau mengimpor data: sinkron lain menunggu. */
+  let busy = false;
 
   /* Data di server sudah dihapus: salinan turunannya di HP ini ikut dibuang. */
   function forgetCopies() {
@@ -291,7 +303,7 @@
   }
 
   S.sync = function () {
-    if (!S.config || wiping) return Promise.resolve();
+    if (!S.config || busy) return Promise.resolve();
     if (running) {
       again = true;
       return running;
@@ -321,7 +333,7 @@
     const config = S.config;
     if (!config) throw new ApiError('not_connected');
     while (running) await running;
-    wiping = true;
+    busy = true;
     let res;
     try {
       res = await A.api('wipe', { confirm: 'HAPUS-SEMUA-DATA' }, config, 180000);
@@ -337,8 +349,36 @@
       S.emit();
       dropped.forEach((op) => settle(op, { ok: true }));
     } finally {
-      wiping = false;
+      busy = false;
     }
+    return res;
+  };
+
+  /* Impor data: server menambahkan isi cadangan yang belum ada. Aman diulang. */
+  S.restore = async function (backup) {
+    const config = S.config;
+    if (!config) throw new ApiError('not_connected');
+    /* Perubahan yang masih antre dikirim dulu, supaya ikut diperhitungkan. */
+    await S.sync();
+    while (running) await running;
+    busy = true;
+    let res;
+    try {
+      res = await A.api('restore', { confirm: 'PULIHKAN-DATA', backup: backup }, config, 300000);
+      if (S.config !== config) return res;
+      if (A.assets) A.assets.forget();
+      const next = normalize(res.data);
+      S.outbox.forEach((op) => applyOp(next, op));
+      S.data = next;
+      S.status = 'ok';
+      S.errorCode = '';
+      S.lastSync = Date.now();
+      S.persist();
+      S.emit();
+    } finally {
+      busy = false;
+    }
+    S.sync();
     return res;
   };
 
@@ -354,6 +394,28 @@
     S.outbox = [];
     S.persist();
     await S.sync();
+  };
+
+  /* Kode sambung dari menu AROES di spreadsheet: "AROES1.[domain:]idDeployment.rahasia".
+     Alamatnya selalu disusun di script.google.com. Menerima juga tautan utuhnya. */
+  A.readPairCode = function (text) {
+    const m = /AROES1\.(?:([A-Za-z0-9.-]+):)?([A-Za-z0-9_-]{8,})\.([a-f0-9]{32})(?![A-Za-z0-9])/.exec(String(text || '').replace(/\s+/g, ''));
+    if (!m) return null;
+    return { url: 'https://script.google.com/' + (m[1] ? 'a/macros/' + m[1] + '/' : 'macros/') + 's/' + m[2] + '/exec', secret: m[3], code: m[0] };
+  };
+
+  S.pair = async function (text) {
+    const pair = A.readPairCode(text);
+    if (!pair) throw new ApiError('bad_pair');
+    let got;
+    try {
+      got = await A.api('pair', { code: pair.secret }, { url: pair.url, token: '' });
+    } catch (e) {
+      /* Server lama tidak mengenal kode sambung dan menolaknya sebagai tanpa izin. */
+      if (e.code === 'unauthorized') throw new ApiError('pair_old_server');
+      throw e;
+    }
+    await S.connect(pair.url, got.token);
   };
 
   S.disconnect = function () {

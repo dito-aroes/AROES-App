@@ -103,6 +103,56 @@
   }
   A.overdueReminders = () => R.overdue(A.store.data.reminders, A.today());
 
+  /* ---------- Terkait apa ---------- */
+  A.scopeName = (scope) => A.t('rem.scope.' + (scope || 'lain'));
+  A.scopeTag = (r) => el('span', { class: 'scope scope-' + (R.scopeOf(r) || 'lain') }, A.scopeName(R.scopeOf(r)));
+  /* Pengingat yang masih berjalan dan boleh dikaitkan dari dana atau aset. */
+  A.linkableReminders = (scope) => R.active(A.store.data.reminders).filter((r) => R.scopeOf(r) === scope || !R.scopeOf(r));
+
+  /* ---------- Selisih dari perkiraan ---------- */
+  /* "plain" dipakai di formulir, tempat nominalnya sedang diketik sendiri. */
+  A.diffText = function (actual, estimate, code, plain) {
+    if (!(estimate > 0) || !(actual > 0)) return '';
+    const diff = A.cents(actual - estimate);
+    if (!diff) return A.t('rem.diffSame');
+    return A.t(diff > 0 ? 'rem.diffHigh' : 'rem.diffLow', { amount: (plain ? A.fmtMoney : A.money)(Math.abs(diff), code) });
+  };
+  const diffClass = (actual, estimate) => (actual > estimate ? 'high' : actual < estimate ? 'low' : 'same');
+  A.diffNote = function (actual, estimate, code) {
+    const text = A.diffText(actual, estimate, code);
+    return text ? el('small', { class: 'diff diff-' + diffClass(actual, estimate) }, text) : null;
+  };
+  /* Baris selisih yang diperbarui selagi mengetik. */
+  A.liveDiff = function () {
+    const node = el('p', { class: 'diff diff-live', role: 'status' });
+    node.hidden = true;
+    node.show = function (actual, estimate, code) {
+      const text = A.diffText(actual, estimate, code, true);
+      node.hidden = !text;
+      node.className = 'diff diff-live diff-' + diffClass(actual, estimate);
+      A.setText(node, text);
+    };
+    return node;
+  };
+
+  /* Menyelesaikan satu jadwal karena transaksi atau aset yang dikaitkan. */
+  A.linkCompletion = function (reminder, paid) {
+    const now = new Date().toISOString();
+    const next = R.nextAfter(reminder, paid.date);
+    const own = A.currencyOf(reminder);
+    return {
+      type: 'remComplete', id: reminder.id, tx: null, nextDue: next, nextAnchor: next ? R.anchorOf(reminder) : '',
+      entry: {
+        id: A.uid(), doneDate: paid.date, dueDate: reminder.dueDate, cost: paid.cost || 0, fee: paid.fee || 0, currency: paid.currency,
+        estCost: paid.currency === own ? reminder.estCost || 0 : 0, txId: paid.txId || '', assetId: paid.assetId || '', note: '', createdAt: now
+      }
+    };
+  };
+  A.linkOutcome = (reminder, date) => {
+    const next = R.nextAfter(reminder, date);
+    return next ? A.t('rem.linkNext', { date: A.fmtDate(next) }) : A.t('rem.linkDone');
+  };
+
   /* Menyimpan status baru tanpa mengubah isian lain. */
   A.setReminderStatus = function (reminder, status, changes, message) {
     const record = Object.assign({}, reminder, changes, { status: status, updatedAt: new Date().toISOString() });
@@ -110,8 +160,34 @@
       message || A.t('rem.statusSaved', { status: A.statusName(status) }));
   };
 
+  /* Membatalkan satu jadwal selalu meninggalkan catatan di riwayat. */
+  function logCancel(reminder, next, message) {
+    const today = A.today();
+    return A.ui.saveFeedback(A.store.enqueue({
+      type: 'remComplete', action: 'batal', id: reminder.id, tx: null, nextDue: next, nextAnchor: next ? R.anchorOf(reminder) : '',
+      entry: {
+        id: A.uid(), doneDate: today, dueDate: reminder.dueDate, cost: 0, fee: 0, currency: A.currencyOf(reminder),
+        estCost: reminder.estCost || 0, action: 'batal', note: '', createdAt: new Date().toISOString()
+      }
+    }), message);
+  }
+
   A.cancelReminder = async function (reminder) {
     const t = A.t;
+    const repeats = reminder.repeatEvery > 0 && R.isOpen(reminder);
+    /* Server lama akan menganggap pembatalan satu jadwal sebagai selesai. */
+    if (repeats && !A.serverTooOld(A.store.data.version, A.SERVER_LINK)) {
+      const next = R.nextAfter(reminder, A.today());
+      const choice = await A.ui.dialog({
+        title: t('rem.cancelWhich'),
+        text: t('rem.cancelWhichText', { title: reminder.title, date: A.fmtDate(next) }),
+        actions: [{ label: t('rem.keep'), value: '' }, { label: t('rem.cancelOne'), value: 'one', style: 'btn-primary' }, { label: t('rem.cancelAll'), value: 'all', style: 'btn-danger' }]
+      });
+      if (!choice) return false;
+      if (choice === 'one') logCancel(reminder, next, t('rem.skipped', { date: A.fmtDate(next) }));
+      else logCancel(reminder, '', t('rem.cancelled'));
+      return true;
+    }
     const yes = await A.ui.dialog({
       title: t('rem.cancelTitle'),
       text: t(reminder.repeatEvery ? 'rem.cancelRepeatText' : 'rem.cancelText', { title: reminder.title }),
@@ -122,13 +198,61 @@
     return true;
   };
 
+  /* ---------- Satu catatan riwayat ---------- */
+  A.logPaid = (x) => (x.cost || 0) + (x.fee || 0);
+  const assetName = (id) => {
+    const found = A.store.data.assets.find((a) => a.id === id);
+    return found ? found.symbol || found.name : A.t('rem.assetGone');
+  };
+
+  A.openLogDetail = function (entry) {
+    const t = A.t;
+    const S = A.store;
+    let sheet = null;
+    const box = el('div', { class: 'log-detail' });
+    const eyeBox = el('span', { class: 'rem-eye' });
+    const cancelled = entry.action === 'batal';
+    function draw() {
+      const x = S.data.reminderLog.find((i) => i.id === entry.id) || entry;
+      const rem = S.data.reminders.find((r) => r.id === x.reminderId);
+      const tx = x.txId ? S.data.transactions.find((i) => i.id === x.txId) : null;
+      const code = A.currencyOf(x);
+      const full = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
+      const line = (label, value, extra) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, value, extra || null));
+      eyeBox.replaceChildren(A.eyeButton());
+      box.replaceChildren(...[
+        el('p', { class: 'sheet-lead' }, rem ? rem.title : x.title),
+        el('p', null, A.statusBadge({ status: cancelled ? 'batal' : 'selesai' })),
+        el('dl', { class: 'insights' },
+          line(t('rem.logDue'), A.fmtDate(x.dueDate, full)),
+          line(t(cancelled ? 'rem.logCancelled' : 'rem.doneDate'), A.fmtDate(x.doneDate, full)),
+          cancelled ? null : line(t('rem.actualCost'), A.money(x.cost || 0, code), A.diffNote(x.cost || 0, x.estCost, code)),
+          cancelled || !x.fee ? null : line(t('tx.fee'), A.money(x.fee, code)),
+          x.estCost ? line(t('rem.fieldCost'), A.money(x.estCost, code)) : null,
+          x.assetId ? line(t('rem.logAsset'), assetName(x.assetId)) : null,
+          x.note ? line(t('rem.fieldNote'), x.note) : null),
+        tx ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { sheet.close(); A.openTxForm({ tx: tx }); } }, t('rem.logTx')) : null,
+        rem ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { sheet.close(); A.openReminderForm({ reminder: rem }); } }, A.icon('repeat'), t('rem.logOpen')) : null
+      ].filter(Boolean));
+    }
+    document.addEventListener('arus-privacy', draw);
+    draw();
+    sheet = A.ui.sheet({
+      title: t('rem.logTitle'),
+      className: 'sheet-form sheet-log',
+      headExtra: eyeBox,
+      body: [box],
+      onClose: () => document.removeEventListener('arus-privacy', draw)
+    });
+  };
+
   /* Menunda selalu disertai tanggal dan jam baru, menurut jam HP. */
   A.openHoldForm = function (reminder) {
     const t = A.t;
     const today = A.today();
     const defaultTime = R.hourTime(A.store.data.settings.notify.hour);
     const date = el('input', { type: 'date', min: today, value: A.addDays(today, 1) });
-    const time = el('input', { type: 'time', value: R.timeOf(reminder, defaultTime) });
+    const time = A.ui.timeField(R.timeOf(reminder, defaultTime), t('rem.holdTime'));
     const error = el('p', { class: 'form-error', role: 'alert' });
     const choices = [['rem.holdTomorrow', A.addDays(today, 1)], ['rem.hold3', A.addDays(today, 3)], ['rem.hold7', A.addDays(today, 7)], ['rem.holdMonth', A.addMonths(today, 1)]];
     const quick = el('div', { class: 'chip-row' });
@@ -147,7 +271,7 @@
       sheet.close();
       A.setReminderStatus(reminder, 'tunda',
         { dueDate: date.value, notifyTime: clock === defaultTime ? '' : clock, anchor: reminder.repeatEvery ? R.anchorOf(reminder) : '' },
-        t('rem.held', { date: A.fmtDate(date.value), time: A.fmtTime(clock) }));
+        t('rem.held', { date: A.fmtDate(date.value), time: A.fmtClock(clock) }));
     }
     sheet = A.ui.sheet({
       title: t('rem.holdTitle'),
@@ -156,7 +280,7 @@
         el('p', { class: 'sheet-lead' }, reminder.title),
         el('p', { class: 'field-hint' }, t('rem.holdLead', { zone: A.zoneName() })),
         quick,
-        el('div', { class: 'two-cols' }, A.ui.field(t('rem.holdDate'), date), A.ui.field(t('rem.holdTime'), time))
+        A.ui.field(t('rem.holdDate'), date), A.ui.field(t('rem.holdTime'), time)
       ],
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, t('rem.holdDo'))]
     });
@@ -208,23 +332,112 @@
     render();
   };
 
-  /* Tombol cepat: peta, tautan, WhatsApp, telepon. */
+  /* Lampiran satu pengingat: satu file langsung dibuka, lebih dari satu dipilih dulu. */
+  A.openReminderFiles = function (r) {
+    const L = A.attachments;
+    const files = () => L.saved(r.id, 'rem').concat(L.pending(r.id, 'rem'));
+    const first = files();
+    if (!first.length) return;
+    if (first.length === 1) return L.view(first[0], r.id, null, 'rem');
+    let sheet = null;
+    const list = el('div', { class: 'att-list' });
+    const draw = () => list.replaceChildren(...files().map((entry) => el('button', {
+      type: 'button', class: 'att-chip', onclick: () => L.view(entry, r.id, draw, 'rem')
+    }, A.icon(entry.mime === 'application/pdf' ? 'file' : 'camera'), el('span', { class: 'att-name' }, entry.name))));
+    draw();
+    document.addEventListener('arus-att', draw);
+    sheet = A.ui.sheet({
+      title: A.t('rem.fieldAttach'), className: 'sheet-form sheet-files',
+      body: [el('p', { class: 'sheet-lead' }, r.title), list],
+      onClose: () => document.removeEventListener('arus-att', draw)
+    });
+    return sheet;
+  };
+
+  /* Tombol cepat: peta, tautan, WhatsApp, telepon, lampiran. */
   A.reminderActions = function (r, compact) {
     const t = A.t;
+    /* Ikon WhatsApp: file asli Font Awesome Free (ikon-whatsapp.svg, CC BY 4.0), dipakai apa adanya. */
+    const mark = (icon) => (icon === 'wa' ? el('span', { class: 'wa-icon', 'aria-hidden': 'true' }) : A.icon(icon));
     const make = (href, icon, label) => el('a', {
       class: 'action', href: href, target: href.startsWith('tel:') ? null : '_blank', rel: 'noopener noreferrer',
       'aria-label': label + ' ' + r.title, onclick: (e) => e.stopPropagation()
-    }, A.icon(icon), compact ? null : el('span', null, label));
+    }, mark(icon), compact ? null : el('span', null, label));
     const out = [];
     if (r.location) out.push(make(R.mapUrl(r.location), 'pin', t('rem.map')));
     const link = r.link ? R.normalizeLink(r.link) : null;
     if (link) out.push(make(link, 'link', t('rem.openLink')));
     if (r.phone && R.validPhone(r.phone)) {
-      out.push(make('https://wa.me/' + R.waNumber(r.phone), 'chat', t('rem.whatsapp')));
+      out.push(make('https://wa.me/' + R.waNumber(r.phone), 'wa', t('rem.whatsapp')));
       out.push(make('tel:' + r.phone.replace(/[^\d+]/g, ''), 'phone', t('rem.call')));
+    }
+    /* Di kartu daftar, lampiran bisa dibuka tanpa masuk ke detail. */
+    const files = compact ? A.attachments.countFor(r, 'rem') : 0;
+    if (files) {
+      out.push(el('button', {
+        type: 'button', class: 'action action-files', 'aria-label': t('rem.openFiles', { n: files }) + ' ' + r.title,
+        onclick: (e) => { e.stopPropagation(); A.openReminderFiles(r); }
+      }, A.icon('clip'), files > 1 ? el('small', { 'aria-hidden': 'true' }, String(files)) : null));
     }
     return out.length ? el('div', { class: 'actions' + (compact ? ' compact' : '') }, out) : null;
   };
+
+  /* ---------- Jam mulai dan lama acara ---------- */
+  /* Selesai: 30 menit, 1 jam, sepanjang hari, atau jam yang ditentukan.
+     value() mengembalikan isian "duration", atau null bila jam selesai salah. */
+  function lengthPicker(reminder, time, defaultTime) {
+    const t = A.t;
+    const start = () => (R.isTime(time.value.slice(0, 5)) ? time.value.slice(0, 5) : defaultTime);
+    const minutes = R.minutesOf(reminder);
+    let mode = R.isAllDay(reminder) ? 'allday' : minutes === 30 || minutes === 60 ? String(minutes) : 'custom';
+    let span = mode === 'custom' ? minutes : 120;
+    const end = A.ui.timeField(R.addMinutes(start(), span), t('rem.endAt'));
+    end.classList.add('len-end');
+    const chips = el('div', { class: 'chip-row len-chips', role: 'radiogroup', 'aria-label': t('rem.fieldEnd') });
+    const custom = A.ui.field(t('rem.endAt'), end);
+    const hint = el('p', { class: 'field-hint len-hint', role: 'status' });
+    const startField = A.ui.field(t('rem.fieldTime'), time, t('rem.timeHint', { zone: A.zoneName(), time: A.fmtClock(defaultTime) }));
+    /* Selisih jam selesai dari jam mulai pada hari yang sama. */
+    const gap = () => (R.isTime(end.value.slice(0, 5)) ? R.clockMinutes(end.value.slice(0, 5)) - R.clockMinutes(start()) : 0);
+    const until = (n) => A.fmtClock(R.addMinutes(start(), n));
+    const label = (id) => (id === '30' || id === '60' ? t('rem.end.' + id, { time: until(Number(id)) }) : t('rem.end.' + id));
+    function render() {
+      chips.replaceChildren(...['30', '60', 'allday', 'custom'].map((id) => el('button', {
+        type: 'button', class: 'chip' + (mode === id ? ' on' : ''), role: 'radio', 'aria-checked': mode === id ? 'true' : 'false', dataset: { length: id },
+        onclick: () => {
+          if (id === 'custom' && mode !== 'custom') {
+            if (mode !== 'allday') span = Number(mode);
+            end.value = R.addMinutes(start(), span);
+          }
+          mode = id;
+          render();
+          chips.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }, mode === id ? A.icon('check') : null, label(id))));
+      custom.hidden = mode !== 'custom';
+      startField.querySelector('label').textContent = t(mode === 'allday' ? 'rem.fieldAlertTime' : 'rem.fieldTime');
+      hint.hidden = mode !== 'allday';
+      A.setText(hint, mode === 'allday' ? t('rem.allDayHint') : '');
+    }
+    end.addEventListener('input', () => { if (gap() > 0) span = gap(); });
+    /* Jam mulai digeser: jam selesai ikut, lamanya tetap. */
+    time.addEventListener('input', () => {
+      if (mode === 'custom') end.value = R.addMinutes(start(), span);
+      render();
+    });
+    render();
+    return {
+      startField: startField,
+      end: end,
+      node: el('div', { class: 'field len-box' }, el('span', { class: 'label' }, t('rem.fieldEnd')), chips, hint, custom),
+      value: () => {
+        if (mode === 'allday') return 'allday';
+        const n = mode === 'custom' ? gap() : Number(mode);
+        if (!(n > 0)) return null;
+        return n === 30 ? '' : String(n);
+      }
+    };
+  }
 
   A.openReminderForm = function (options) {
     const t = A.t;
@@ -241,8 +454,9 @@
     };
     const offsets = new Set((base.offsets || []).map(Number));
     const defaultTime = R.hourTime(S.data.settings.notify.hour);
-    const time = el('input', { type: 'time', value: R.timeOf(base, defaultTime) });
+    const time = A.ui.timeField(R.timeOf(base, defaultTime), t('rem.fieldTime'));
     let sheet = null;
+    const length = lengthPicker(base, time, defaultTime);
 
     const title = el('input', { type: 'text', maxlength: '120', placeholder: t('rem.titlePh'), value: base.title, enterkeyhint: 'next' });
     const due = el('input', { type: 'date', value: base.dueDate });
@@ -250,6 +464,20 @@
     let currency = editing ? A.currencyOf(existing) : A.mainCurrency();
     const currencyButton = A.currencyButton(currency, (code) => { currency = code; }, t('rem.fieldCost'));
     const category = categorySelect(base.category);
+    /* Terkait apa: menentukan di mana pengingat ini bisa dikaitkan. */
+    let scope = editing ? R.scopeOf(existing) : (options && options.scope) || '';
+    const scopeChips = el('div', { class: 'chip-row scope-chips', role: 'radiogroup', 'aria-label': t('rem.fieldScope') });
+    const scopeHint = el('p', { class: 'field-hint scope-hint' });
+    function paintScope(locked) {
+      const shown = locked ? 'dana' : scope;
+      scopeChips.replaceChildren(...R.SCOPES.map((v) => el('button', {
+        type: 'button', class: 'chip' + (shown === v ? ' on' : ''), role: 'radio', 'aria-checked': shown === v ? 'true' : 'false', dataset: { scope: v || 'lain' },
+        disabled: locked && v !== 'dana',
+        onclick: () => { scope = v; paintScope(false); }
+      }, shown === v ? A.icon('check') : null, A.scopeName(v))));
+      A.setText(scopeHint, t(locked ? 'rem.scopeAuto' : 'rem.scopeHint.' + (shown || 'lain')));
+    }
+    const scopeField = el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.fieldScope')), scopeChips, scopeHint);
 
     const repeat = el('select', { value: R.presetOf(base.repeatEvery, base.repeatUnit) },
       R.PRESETS.map((p) => el('option', { value: p[0] }, t('rem.repeat.' + p[0]))),
@@ -293,6 +521,7 @@
       const on = auto && repeats;
       autoBox.hidden = !repeats;
       autoFields.hidden = !on;
+      paintScope(on);
       fixedToggle.hidden = !repeats || on;
       if (costField) {
         costField.querySelector('label').replaceChildren(...[t(on ? 'ad.amount' : 'rem.fieldCost'), on ? null : A.ui.optTag()].filter(Boolean));
@@ -318,7 +547,7 @@
       const clock = time.value.slice(0, 5) || defaultTime;
       const date = due.value;
       const soon = date === today && clock <= A.timeNow();
-      A.setText(autoWhen, !A.isDate(date) ? '' : soon ? t('ad.now') : t('ad.when', { date: A.fmtDate(date), time: A.fmtTime(clock) }));
+      A.setText(autoWhen, !A.isDate(date) ? '' : soon ? t('ad.now') : t('ad.when', { date: A.fmtDate(date), time: A.fmtClock(clock) }));
     }
 
     function syncRepeat() {
@@ -357,6 +586,7 @@
       const url = R.normalizeLink(link.value);
       if (url === null) return fail(t('err.invalid_link'), link);
       if (!R.validPhone(phone.value)) return fail(t('err.invalid_phone'), phone);
+      if (length.value() === null) return fail(t('rem.errEnd'), length.end);
       const debiting = auto && repeatEvery > 0;
       const dueChanged = editing && due.value !== existing.dueDate;
       const newlyAuto = debiting && !(editing && existing.autoDebit);
@@ -372,12 +602,14 @@
         title: title.value.trim(),
         dueDate: due.value,
         category: category.value,
+        scope: debiting ? 'dana' : scope,
         estCost: cost.amount(),
         currency: currency,
         repeatEvery: repeatEvery,
         repeatUnit: repeatUnit,
         offsets: R.cleanOffsets(Array.from(offsets), R.maxDays(repeatEvery, repeatUnit)),
         notifyTime: R.isTime(time.value.slice(0, 5)) && time.value.slice(0, 5) !== defaultTime ? time.value.slice(0, 5) : '',
+        duration: length.value(),
         autoNext: repeatEvery > 0 && fixed && !debiting,
         autoDebit: debiting,
         debitAccount: debiting ? debit.value : '',
@@ -412,7 +644,12 @@
     const calendar = editing && R.isOpen(existing) ? A.calendar.links(existing) : null;
     let history = null;
     let spending = null;
-    if (editing) {
+    /* Riwayat dan pengeluaran terkait digambar ulang saat sensor dibuka atau ditutup. */
+    const moneyBox = el('div', { class: 'rem-money' });
+    const eyeBox = el('span', { class: 'rem-eye' });
+    function drawMoney() {
+      history = null;
+      spending = null;
       /* Pengeluaran yang dikaitkan ke pengingat ini, termasuk pembayaran yang dicatat saat selesai. */
       const linked = A.insights.sortRecent(S.data.transactions.filter((x) => x.reminderId === existing.id));
       if (linked.length) {
@@ -427,6 +664,37 @@
           el('p', { class: 'field-hint' }, t('rem.linkedTotal', { n: linked.length, amount: sums.map((x) => A.money(x[1], x[0])).join(', ') })),
           el('ul', { class: 'list' }, rows));
       }
+      const entries = S.data.reminderLog.filter((x) => x.reminderId === existing.id)
+        .sort((a, b) => b.doneDate.localeCompare(a.doneDate) || b.dueDate.localeCompare(a.dueDate));
+      if (entries.length) {
+        const done = entries.filter((x) => x.action !== 'batal');
+        const totals = A.CODES.map((c) => [c, A.cents(A.sum(done.filter((x) => A.currencyOf(x) === c), A.logPaid))]).filter((x) => x[1]);
+        const total = totals.length ? totals.map((x) => A.money(x[1], x[0])).join(', ') : A.money(0, A.currencyOf(existing));
+        const series = existing.repeatEvery > 0;
+        const dates = entries.map((x) => x.doneDate).sort();
+        history = el('section', { class: 'rem-history' },
+          el('h3', null, t('rem.history')),
+          series ? null : el('p', { class: 'field-hint' }, t('rem.historyTotal', { amount: total })),
+          el('ul', { class: 'plain-list' }, entries.slice(0, 12).map((x) => {
+            const cancelled = x.action === 'batal';
+            return el('li', { class: cancelled ? 'log-cancel' : null }, el('button', { type: 'button', class: 'log-row', onclick: () => { sheet.close(); A.openLogDetail(x); } },
+              el('span', null, A.fmtDate(x.doneDate), el('small', null, [A.statusName(cancelled ? 'batal' : 'selesai'), x.note].filter(Boolean).join(', '))),
+              el('span', { class: 'log-side' }, cancelled ? el('strong', null, '–') : el('strong', null, A.money(A.logPaid(x), A.currencyOf(x))),
+                cancelled ? null : A.diffNote(x.cost || 0, x.estCost, A.currencyOf(x)))));
+          })),
+          series ? el('div', { class: 'series-total' },
+            el('span', null, t('rem.seriesTotal')),
+            el('strong', null, total),
+            el('small', null, t('rem.seriesRange', { from: A.fmtDate(dates[0]), to: A.fmtDate(dates[dates.length - 1]) })),
+            el('small', null, t('rem.seriesCount', { done: done.length, cancelled: entries.length - done.length }))) : null);
+      }
+      moneyBox.replaceChildren(...[history, spending].filter(Boolean));
+      eyeBox.replaceChildren(A.eyeButton());
+    }
+    const onPrivacy = () => drawMoney();
+    if (editing) {
+      drawMoney();
+      document.addEventListener('arus-privacy', onPrivacy);
       const days = R.daysUntil(today, existing.dueDate);
       const state = R.statusOf(existing);
       const open = R.isOpen(existing);
@@ -460,29 +728,20 @@
           el('span', null, A.fmtDate(existing.dueDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))),
         A.reminderActions(existing),
         control);
-      const entries = S.data.reminderLog.filter((x) => x.reminderId === existing.id).sort((a, b) => b.doneDate.localeCompare(a.doneDate));
-      if (entries.length) {
-        const paidOf = (x) => (x.cost || 0) + (x.fee || 0);
-        const totals = A.CODES.map((c) => [c, A.sum(entries.filter((x) => A.currencyOf(x) === c), paidOf)]).filter((x) => x[1]);
-        history = el('section', { class: 'rem-history' },
-          el('h3', null, t('rem.history')),
-          el('p', { class: 'field-hint' }, t('rem.historyTotal', { amount: totals.length ? totals.map((x) => A.money(x[1], x[0])).join(', ') : A.money(0, A.currencyOf(existing)) })),
-          el('ul', { class: 'plain-list' }, entries.slice(0, 12).map((x) => el('li', null,
-            el('span', null, A.fmtDate(x.doneDate), x.note ? el('small', null, x.note) : null),
-            el('strong', null, A.money(paidOf(x), A.currencyOf(x)))))));
-      }
     }
 
     const clearError = () => { error.textContent = ''; };
     sheet = A.ui.sheet({
       title: t(editing ? 'rem.edit' : 'rem.add'),
       className: 'sheet-form',
+      headExtra: editing ? eyeBox : null,
       body: [
         summary,
         A.ui.field(t('rem.fieldTitle'), title),
+        scopeField,
         A.ui.field(t('rem.fieldDate'), due),
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.fieldNotify'), A.ui.optTag()), picker.node, el('p', { class: 'field-hint' }, t('rem.dayHNote'))),
-        A.ui.field(t('rem.fieldTime'), time, t('rem.timeHint', { zone: A.zoneName(), time: A.fmtTime(defaultTime) })),
+        length.startField, length.node,
         A.ui.field(t('rem.fieldRepeat'), repeat), custom, fixedToggle,
         (costField = A.moneyField(t('rem.fieldCost'), cost, currencyButton, null, true)), autoBox,
         A.ui.field(t('rem.fieldCategory'), category),
@@ -491,11 +750,11 @@
         A.ui.field(t('rem.fieldPhone'), phone, null, true),
         A.ui.field(t('rem.fieldNote'), note, null, true),
         attachField,
-        calendar, history, spending,
+        calendar, editing ? moneyBox : null,
         editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('common.delete')) : null
       ],
       footer: [error, el('button', { type: 'button', class: 'btn btn-block ' + (editing ? 'btn-secondary' : 'btn-primary'), onclick: save }, t(editing ? 'common.saveChanges' : 'common.save'))],
-      onClose: () => attached.dispose()
+      onClose: () => { document.removeEventListener('arus-privacy', onPrivacy); attached.dispose(); }
     });
     sheet.body.addEventListener('input', clearError);
     sheet.body.addEventListener('change', clearError);
@@ -539,11 +798,14 @@
       feeField.querySelector('label').replaceChildren(t('tx.fee') + ' (' + code + ')', A.ui.optTag());
       if (!costTouched) cost.setAmount(code === own ? reminder.estCost : 0);
       costHint.hidden = code === own || !reminder.estCost;
+      syncDiff();
       if (costHint.hidden) return;
       const guess = A.convert(reminder.estCost, own, code);
       A.setText(costHint, t('rem.estimateOther', { amount: A.fmtMoney(reminder.estCost, own) }) + (guess === null ? '' : ' (≈ ' + A.fmtMoney(guess, code) + ')'));
     }
-    cost.addEventListener('input', () => { costTouched = true; });
+    const diff = A.liveDiff();
+    const syncDiff = () => diff.show(cost.amount(), costCurrency() === own ? reminder.estCost : 0, own);
+    cost.addEventListener('input', () => { costTouched = true; syncDiff(); });
     account.addEventListener('change', syncCurrency);
     const recordToggle = A.ui.toggle(t('rem.record'), '', true, (v) => { record = v; accountField.hidden = categoryField.hidden = !v; syncCurrency(); });
     syncCurrency();
@@ -595,7 +857,10 @@
       if (record && costValue + feeValue > 0 && !account.value) { error.textContent = t('rem.errAccount'); return A.ui.shake(accountField); }
       const now = new Date().toISOString();
       const code = costCurrency();
-      const entry = { id: A.uid(), doneDate: doneDate.value, dueDate: reminder.dueDate, cost: costValue, fee: feeValue, currency: code, note: note.value.trim(), createdAt: now };
+      const entry = {
+        id: A.uid(), doneDate: doneDate.value, dueDate: reminder.dueDate, cost: costValue, fee: feeValue, currency: code,
+        estCost: code === own ? reminder.estCost || 0 : 0, note: note.value.trim(), createdAt: now
+      };
       let tx = null;
       if (record && costValue + feeValue > 0) {
         tx = {
@@ -619,7 +884,7 @@
         el('p', { class: 'sheet-lead' }, reminder.title),
         A.ui.field(t('rem.doneDate'), doneDate),
         recordToggle, accountField,
-        el('div', { class: 'two-cols' }, costField, feeField), costHint,
+        el('div', { class: 'two-cols' }, costField, feeField), costHint, diff,
         categoryField,
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.next')), nextRow, picked),
         A.ui.field(t('rem.fieldNote'), note, null, true)

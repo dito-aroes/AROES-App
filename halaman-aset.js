@@ -200,6 +200,32 @@
     let read = null;
     let sheet = null;
 
+    /* ---------- Terkait pengingat ---------- */
+    const options = A.linkableReminders('aset');
+    let worth = () => ({ amount: 0, code: A.BASE });
+    const remSelect = el('select', { class: 'asset-reminder' }, el('option', { value: '' }, t('tx.reminderNone')),
+      options.map((r) => el('option', { value: r.id }, r.title + ', ' + A.fmtDate(r.dueDate, { day: 'numeric', month: 'short' }))));
+    const paid = A.ui.moneyInput(0, { class: 'asset-paid' });
+    let paidTouched = false;
+    const paidField = A.ui.field(t('rem.actualCost'), paid, t('asset.reminderHint'), true);
+    const outcome = el('p', { class: 'field-hint' });
+    const diff = A.liveDiff();
+    const paidBox = el('div', { class: 'asset-paid-box' }, paidField, diff, outcome);
+    const picked = () => options.find((r) => r.id === remSelect.value);
+    function syncLink() {
+      const linked = picked();
+      paidBox.hidden = !linked;
+      if (!linked) return;
+      const now = worth();
+      if (!paidTouched) paid.setAmount(now.amount);
+      paidField.querySelector('label').replaceChildren(t('rem.actualCost') + ' (' + now.code + ')', A.ui.optTag());
+      diff.show(paid.amount(), A.currencyOf(linked) === now.code ? linked.estCost : 0, now.code);
+      A.setText(outcome, A.linkOutcome(linked, A.today()));
+    }
+    paid.addEventListener('input', () => { paidTouched = true; syncLink(); });
+    remSelect.addEventListener('change', () => { paidTouched = false; syncLink(); });
+    const linkBox = options.length ? el('div', { class: 'asset-link' }, A.ui.field(t('tx.reminder'), remSelect, null, true), paidBox) : null;
+
     function draw() {
       const kind = form.kind;
       const symbol = symbolInput(form.symbol);
@@ -211,7 +237,7 @@
       const price = decimalInput(form.price, 'asset-price');
       const note = el('input', { type: 'text', maxlength: '200', value: form.note });
       const fixed = kind === 'kripto';
-      const currency = A.currencyButton(fixed ? A.BASE : form.currency, (c) => { form.currency = c; }, t('acc.currency'));
+      const currency = A.currencyButton(fixed ? A.BASE : form.currency, (c) => { form.currency = c; syncLink(); }, t('acc.currency'));
       const unit = () => t('asset.unit.' + (kind === 'saham' ? 'saham' : kind === 'emas' ? 'gram' : kind === 'kripto' ? 'koin' : 'unit'));
       const qtyField = decimalField('', qty);
       const qtyLabel = qtyField.querySelector('label');
@@ -235,6 +261,16 @@
         decimalField(t(isMarket(kind) ? 'asset.priceManual' : 'asset.price', { unit: unit() }), price, t(isMarket(kind) ? 'asset.priceManualHint' : 'asset.priceHint'), true),
         A.ui.field(t('form.note'), note, null, true)
       ].filter(Boolean));
+      /* Nilai yang baru dibeli: seluruh aset baru, atau tambahan jumlahnya. */
+      worth = () => {
+        const n = qty.read();
+        const units = n > 0 ? (lots() ? n * LOT : n) : 0;
+        const added = editing ? Math.max(0, units - asset.qty) : units;
+        const each = avg.read() > 0 ? avg.read() : price.read() > 0 ? price.read() : 0;
+        return { amount: A.cents(added * each), code: fixed ? A.BASE : currency.chosen() };
+      };
+      [symbol, qty.input, avg.input, price.input].forEach((input) => input.addEventListener('input', syncLink));
+      syncLink();
       read = () => {
         keep();
         const code = isMarket(kind) ? M.symbol(kind, symbol.value) : '';
@@ -278,7 +314,15 @@
       const record = read();
       if (!record) return;
       sheet.close();
-      A.ui.saveFeedback(S.enqueue({ type: editing ? 'assetUpdate' : 'assetAdd', asset: record }), t('asset.saved'));
+      const ops = [{ type: editing ? 'assetUpdate' : 'assetAdd', asset: record }];
+      let message = t('asset.saved');
+      const linked = picked();
+      if (linked) {
+        const done = A.linkCompletion(linked, { date: A.today(), cost: paid.amount(), currency: record.currency, assetId: record.id });
+        ops.push(done);
+        message += ' ' + (done.nextDue ? t('rem.completedNext', { date: A.fmtDate(done.nextDue) }) : t('rem.completed'));
+      }
+      A.ui.saveFeedback(S.enqueueMany(ops), message);
       A.refresh();
       if (isMarket(record.kind)) M.fetch(false);
     }
@@ -288,7 +332,7 @@
       title: t(editing ? 'asset.edit' : 'asset.add'),
       className: 'sheet-form sheet-asset',
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('common.save'))],
-      body: [kinds, fields, editing ? el('button', {
+      body: [kinds, fields, linkBox, editing ? el('button', {
         type: 'button', class: 'btn btn-link-danger', onclick: async () => {
           const yes = await A.ui.confirm({ title: t('asset.deleteTitle', { name: asset.symbol ? label(asset.kind, asset.symbol) : asset.name }), text: t('asset.deleteText') });
           if (!yes) return;

@@ -21,7 +21,7 @@
   /* Halaman yang tampil penuh: tanpa bilah atas dan navigasi, dengan tombol kembali. */
   const FOCUS = ['notif', 'atur'];
   const host = document.getElementById('app');
-  const draft = { url: '', token: '' };
+  const draft = { url: '', token: '', pair: '', here: false };
   let route = 'beranda';
   let lastMain = 'beranda';
   let shell = null;
@@ -33,6 +33,8 @@
   let refreshedAt = 0;
 
   A.lang = A.prefs.lang || 'id';
+  /* Safari di iPhone mengabaikan user-scalable=no untuk cubitan; yang ini menahannya. */
+  ['gesturestart', 'gesturechange'].forEach((name) => document.addEventListener(name, (e) => e.preventDefault(), { passive: false }));
   A.privacy.hidden = A.prefs.hideOnOpen ? true : !!A.prefs.hidden;
   document.documentElement.lang = A.lang;
 
@@ -45,6 +47,25 @@
     document.dispatchEvent(new Event('arus-privacy'));
   }
   A.togglePrivacy = () => setHidden(!A.privacy.hidden);
+
+  /* ---------- Tautan sambung (#sambung=KODE) ---------- */
+  /* Kodenya langsung dibuang dari alamat supaya tidak tertinggal di riwayat browser.
+     Tidak pernah menyambungkan sendiri: pemilik HP yang menekan tombolnya. */
+  let invite = null;
+  function takeInvite() {
+    if (!/^#sambung=/.test(location.hash)) return false;
+    invite = A.readPairCode(location.hash.slice('#sambung='.length));
+    history.replaceState(null, '', location.pathname + location.search);
+    if (S.config) {
+      invite = null;
+      A.ui.toast(A.t('pair.already'), 'info', 5000);
+    } else if (!invite) {
+      A.ui.toast(A.t('err.bad_pair'), 'error', 5000);
+    } else {
+      draft.pair = invite.code;
+    }
+    return true;
+  }
 
   /* ---------- Rute ---------- */
   function parseHash() {
@@ -152,49 +173,93 @@
   watchWidth();
 
   /* ---------- Layar sambungan ---------- */
+  const iosBrowser = () => /iphone|ipad/.test(A.device.type) && !A.installed();
+
+  /* Safari di iPhone menyimpan terpisah dari aplikasi di layar utama: kodenya
+     disalin dulu, lalu ditempel di aplikasi yang sudah dipasang. */
+  function handoffScreen() {
+    const t = A.t;
+    const code = el('textarea', { class: 'pair-code', readonly: true, rows: 4, 'aria-label': t('pair.label') });
+    code.value = invite.code;
+    const copy = el('button', { type: 'button', class: 'btn btn-primary btn-block pair-copy', onclick: async () => {
+      try { await navigator.clipboard.writeText(invite.code); A.ui.toast(t('pair.copied'), 'success'); } catch (e) { code.focus(); code.select(); A.ui.toast(t('pair.copyByHand'), 'info', 5000); }
+    } }, t('pair.copy'));
+    host.replaceChildren(el('main', { class: 'connect pair-handoff' },
+      A.brand(true),
+      el('h1', null, t('pair.iosTitle')),
+      el('ol', { class: 'pair-steps' }, ['pair.ios1', 'pair.ios2', 'pair.ios3'].map((k) => el('li', null, t(k)))),
+      code, copy,
+      el('button', { type: 'button', class: 'btn btn-secondary btn-block pair-here', onclick: () => { draft.here = true; connectScreen(); } }, t('pair.here'))));
+  }
+
+  /* Satu jalur untuk kedua cara menyambung. */
+  async function join(connect, button, label, error, shaken) {
+    if (connecting) return;
+    connecting = true;
+    button.disabled = true;
+    error.textContent = '';
+    button.textContent = A.t('connect.connecting');
+    try {
+      await connect();
+      connecting = false;
+      invite = null;
+      Object.assign(draft, { url: '', token: '', pair: '', here: false });
+      /* Passcode wajib dibuat sebelum masuk. */
+      A.lock.onStart();
+      start();
+      A.ui.toast(A.t('connect.done'), 'success');
+      if (S.status === 'ok' && S.data.settings.lang !== A.lang) S.enqueue({ type: 'settings', patch: { lang: A.lang } });
+    } catch (err) {
+      connecting = false;
+      button.disabled = false;
+      button.textContent = label;
+      error.textContent = A.errorText(err.code);
+      A.ui.shake(shaken);
+    }
+  }
+
+  function pairForm() {
+    const t = A.t;
+    const code = el('textarea', { class: 'pair-code', rows: 3, autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'AROES1.…' });
+    code.value = draft.pair;
+    code.addEventListener('input', () => { draft.pair = code.value; error.textContent = ''; });
+    const error = el('p', { class: 'form-error pair-error', role: 'alert' });
+    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, t('pair.button'));
+    const form = el('form', { class: 'connect-form pair-form', novalidate: true },
+      A.ui.field(t('pair.label'), code, t('pair.hint')),
+      el('p', { class: 'field-hint pair-warn' }, t('pair.warn')), error, submit);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      join(() => S.pair(code.value), submit, t('pair.button'), error, form);
+    });
+    return form;
+  }
+
   function connectScreen() {
     shell = null;
     host.dataset.focus = '';
     host.dataset.shell = '';
+    if (invite && iosBrowser() && !draft.here) { handoffScreen(); return; }
     const t = A.t;
     const url = el('input', { type: 'url', inputmode: 'url', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://script.google.com/macros/s/…/exec', value: draft.url });
     const token = el('input', { type: 'password', autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', value: draft.token });
     url.addEventListener('input', () => { draft.url = url.value; });
     token.addEventListener('input', () => { draft.token = token.value; });
     const error = el('p', { class: 'form-error', role: 'alert' });
-    const submit = el('button', { type: 'submit', class: 'btn btn-primary btn-block' }, t('connect.button'));
+    const submit = el('button', { type: 'submit', class: 'btn btn-secondary btn-block' }, t('connect.button'));
     const form = el('form', { class: 'connect-form', novalidate: true },
       A.ui.field(t('connect.url'), url, t('connect.urlHint')), A.ui.field(t('connect.token'), token), error, submit);
-    form.addEventListener('submit', async (e) => {
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (connecting) return;
-      connecting = true;
-      submit.disabled = true;
-      error.textContent = '';
-      submit.textContent = t('connect.connecting');
-      try {
-        await S.connect(url.value, token.value);
-        connecting = false;
-        draft.url = '';
-        draft.token = '';
-        /* Passcode wajib dibuat sebelum masuk. */
-        A.lock.onStart();
-        start();
-        A.ui.toast(A.t('connect.done'), 'success');
-        if (S.status === 'ok' && S.data.settings.lang !== A.lang) S.enqueue({ type: 'settings', patch: { lang: A.lang } });
-      } catch (err) {
-        connecting = false;
-        submit.disabled = false;
-        submit.textContent = t('connect.button');
-        error.textContent = A.errorText(err.code);
-        A.ui.shake(form);
-      }
+      join(() => S.connect(url.value, token.value), submit, t('connect.button'), error, form);
     });
     host.replaceChildren(el('main', { class: 'connect' },
       A.brand(true),
       el('h1', null, t('connect.title')),
       el('p', { class: 'muted' }, t('connect.intro')),
       A.ui.segmented([{ value: 'id', label: 'Bahasa Indonesia' }, { value: 'en', label: 'English' }], A.lang, (v) => A.setLanguage(v), t('set.language')),
+      pairForm(),
+      el('h2', { class: 'connect-or' }, t('pair.or')),
       form,
       /* Hanya iPhone dan iPad yang memisahkan penyimpanan Safari dan aplikasinya. */
       /iphone|ipad/.test(A.device.type) && !A.installed() ? el('p', { class: 'field-hint ios-note' }, t('connect.iosNote')) : null));
@@ -348,6 +413,7 @@
     updateDevice();
     openPending();
     checkTapped();
+    A.geo.check();
   }
 
   A.setLanguage = function (lang) {
@@ -381,6 +447,7 @@
   S.onDataReset = (n) => A.ui.toast(A.t('wipe.dropped', { n: n }), 'error', 9000);
 
   window.addEventListener('hashchange', () => {
+    if (takeInvite()) { if (!S.config) connectScreen(); return; }
     const from = route;
     parseHash();
     if (!shell) return;
@@ -402,6 +469,7 @@
       if (sign() !== signature) { scheduleView(); updateDevice(); }
       S.sync();
       checkTapped();
+      A.geo.check();
     }
   });
   setInterval(() => { if (shell && document.visibilityState === 'visible') S.sync(); }, 90000);
@@ -421,6 +489,7 @@
     });
   }
 
+  takeInvite();
   parseHash();
   if (S.config) {
     /* Layar ditutup dulu supaya isinya tidak sempat terlihat. */

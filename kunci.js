@@ -319,7 +319,11 @@
 
   /* Kode email berlaku hanya untuk keperluan saat diminta. */
   const verifying = () => !!view && view.flow === 'verify';
-  const purpose = () => (verifying() ? 'wipe' : 'passcode');
+  /* Pekerjaan yang sedang diverifikasi: hapus data atau impor data. */
+  const task = () => (guarded && guarded.kind === 'restore' ? 'restore' : 'wipe');
+  const purpose = () => (verifying() ? task() : 'passcode');
+  const taskText = (key) => t((task() === 'restore' ? 'imp.' : 'wipe.') + key);
+  const taskButton = () => (task() === 'restore' ? 'btn-primary' : 'btn-danger');
 
   async function sendCode(button, error) {
     button.disabled = true;
@@ -420,7 +424,7 @@
       const error = errorLine();
       const send = el('button', { type: 'button', class: 'btn btn-primary btn-block' }, t('lock.send'));
       send.addEventListener('click', () => sendCode(send, error));
-      return [title(t(wipe ? 'wipe.mailTitle' : 'lock.forgot')), note(t(wipe ? 'wipe.mailText' : 'lock.forgotText')), error, send,
+      return [title(wipe ? taskText('mailTitle') : t('lock.forgot')), note(wipe ? taskText('mailText') : t('lock.forgotText')), error, send,
         recentCode() ? el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => go('code') }, t('lock.haveCode')) : null,
         wipe && (L.hasPin() || L.canFace()) ? link(t('common.back'), () => go('verify', { usePin: false, message: '' })) : null,
         el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: wipe ? abandon : () => go('enter') }, t('common.cancel')),
@@ -430,8 +434,8 @@
       const sent = recentCode() || { email: '', minutes: 10 };
       const input = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '12', class: 'lock-code', 'aria-label': t('lock.codeLabel'), placeholder: '••••••' });
       const error = errorLine(view.message);
-      const label = t(verifying() ? 'wipe.codeCheck' : 'lock.codeCheck');
-      const check = el('button', { type: 'submit', class: 'btn btn-block ' + (verifying() ? 'btn-danger' : 'btn-primary') }, label);
+      const label = verifying() ? taskText('codeCheck') : t('lock.codeCheck');
+      const check = el('button', { type: 'submit', class: 'btn btn-block ' + (verifying() ? taskButton() : 'btn-primary') }, label);
       input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, LENGTH); error.textContent = ''; });
       const form = el('form', { class: 'lock-form', novalidate: true }, input, error, check);
       form.addEventListener('submit', async (e) => {
@@ -463,30 +467,30 @@
         if (resend.isConnected) resend.textContent = t('lock.resend');
       });
       return [title(t('lock.codeTitle')), note(t('lock.codeText', { email: sent.email, n: sent.minutes })),
-        verifying() ? note(t('wipe.codeWarn')) : null, form, resend,
+        verifying() ? note(taskText('codeWarn')) : null, form, resend,
         link(t('common.cancel'), verifying() ? abandon : () => go('enter', { message: '' }))];
     },
-    /* Verifikasi ulang sebelum menghapus: biometrik, passcode, atau kode email. */
+    /* Verifikasi ulang sebelum menghapus atau mengimpor: biometrik, passcode, atau kode email. */
     verify: function () {
       const mail = link(t('wipe.useMail'), () => go('forgot', { message: '' }));
       const cancel = el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: abandon }, t('common.cancel'));
       if (L.canFace() && !view.usePin) {
         const error = errorLine(view.message);
-        const open = el('button', { type: 'button', class: 'btn btn-danger btn-block lock-open' }, bioIcon(), t('wipe.withBio'));
+        const open = el('button', { type: 'button', class: 'btn btn-block lock-open ' + taskButton() }, bioIcon(), taskText('withBio'));
         open.addEventListener('click', () => openWithFace(error, open, passed));
-        return [title(t('wipe.verifyTitle')), note(t('wipe.verifyText')), error, open,
+        return [title(taskText('verifyTitle')), note(taskText('verifyText')), error, open,
           el('div', { class: 'lock-choices' }, L.hasPin() ? link(t('wipe.usePin'), () => go('verify', { usePin: true, message: '' })) : null, mail), cancel];
       }
       if (L.hasPin()) {
-        return currentPad(t('wipe.enterPin'), t('wipe.verifyText'), false, passed).concat(
+        return currentPad(t('wipe.enterPin'), taskText('verifyText'), false, passed).concat(
           el('div', { class: 'lock-links' }, L.canFace() ? link(t('wipe.useBio'), () => go('verify', { usePin: false, message: '' })) : null, mail,
             link(t('common.cancel'), abandon)));
       }
-      return [title(t('wipe.verifyTitle')), note(t('wipe.verifyText')),
-        el('button', { type: 'button', class: 'btn btn-danger btn-block', onclick: () => go('forgot', { message: '' }) }, t('wipe.useMail')), cancel];
+      return [title(taskText('verifyTitle')), note(taskText('verifyText')),
+        el('button', { type: 'button', class: 'btn btn-block ' + taskButton(), onclick: () => go('forgot', { message: '' }) }, t('wipe.useMail')), cancel];
     },
     working: function () {
-      return [el('p', { class: 'loading-line', role: 'status' }, el('span', { class: 'spinner' }), t('wipe.running')), note(t('wipe.keepOpen'))];
+      return [el('p', { class: 'loading-line', role: 'status' }, el('span', { class: 'spinner' }), taskText('running')), note(taskText('keepOpen'))];
     },
     erase: function () {
       const erase = el('button', { type: 'button', class: 'btn btn-danger btn-block' }, t('lock.reset'));
@@ -518,15 +522,15 @@
     const shopee = A.cards.store() === 'shopee';
     /* Update saldo tidak mencatat apa pun, jadi boleh dibuka tanpa passcode. */
     const update = tap
-      ? el('a', { class: 'btn btn-secondary store-app', href: A.cards.appLink(web), dataset: { card: 'update' } }, A.icon('emoney'), t('card.update'))
+      ? el('a', Object.assign({ class: 'btn btn-secondary store-app', dataset: { card: 'update' } }, A.cards.appAttrs(web)), A.icon('emoney'), t('card.update'))
       : null;
     const topUp = A.cards.usesStore(card)
-      ? el('a', {
-        class: 'btn btn-primary store-app' + (tap ? ' btn-block' : ''), href: A.cards.appLink(web), dataset: { card: 'topup' },
+      ? el('a', Object.assign({
+        class: 'btn btn-primary store-app' + (tap ? ' btn-block' : ''), dataset: { card: 'topup' },
         onclick: () => {
           if (card.number) A.ui.copyText(A.copyValue(card.number)).then((ok) => { if (ok) done.textContent = t('lockcard.copied'); });
         }
-      }, A.icon('plus'), t('card.topup'))
+      }, A.cards.appAttrs(web)), A.icon('plus'), t('card.topup'))
       : null;
     return el('li', { class: 'lock-card', dataset: { account: card.id } },
       el('div', { class: 'lock-card-head' }, el('span', { class: 'tx-icon' }, A.icon(card.icon)),
@@ -543,6 +547,11 @@
       done);
   }
 
+  function altStoreLink() {
+    const alt = A.cards.altLink('emoney/');
+    return el('a', { class: 'text-btn store-web', href: alt.href, target: alt.target || null, rel: alt.rel || null }, t(alt.text, { store: A.cards.storeName() }));
+  }
+
   function cardPanel() {
     const cards = A.cards.list(A.store.data.settings);
     const eye = el('button', {
@@ -553,10 +562,10 @@
       el('div', { class: 'lock-cards-head' }, title(t('card.title')), cards.length ? eye : null),
       note(t(cards.length ? 'lockcard.note' : 'lockcard.none')),
       cards.length ? el('ul', { class: 'lock-cards' }, cards.map(cardBox)) : null,
-      cards.length ? null : el('a', { class: 'btn btn-primary btn-block store-app', href: A.cards.appLink('emoney/') }, A.icon('plus'), t('card.openStore', { store: A.cards.storeName() })),
+      cards.length ? null : el('a', Object.assign({ class: 'btn btn-primary btn-block store-app' }, A.cards.appAttrs('emoney/')), A.icon('plus'), t('card.openStore', { store: A.cards.storeName() })),
       cards.length ? null : el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => afterUnlocking(() => A.cards.add()) }, t('lockcard.add')),
       cards.length && !cards.some(A.cards.usesStore) ? null
-        : el('a', { class: 'text-btn store-web', href: A.cards.webLink('emoney/'), target: '_blank', rel: 'noopener noreferrer' }, t('card.openWeb', { store: A.cards.storeName() })),
+        : altStoreLink(),
       el('button', { type: 'button', class: 'btn btn-quiet btn-block lock-back', onclick: () => go('enter', { message: '' }) }, t('common.back'))
     ];
   }
@@ -595,10 +604,10 @@
   /* ---------- Verifikasi sebelum pekerjaan berbahaya ---------- */
   /* Menjalankan "work" hanya sesudah pemilik terverifikasi. Hasilnya
      { value } bila selesai, null bila dibatalkan; kegagalan diteruskan. */
-  L.guard = function (work) {
+  L.guard = function (work, kind) {
     if (screen) return Promise.resolve(null);
     return new Promise((resolve, reject) => {
-      guarded = { work: work, resolve: resolve, reject: reject };
+      guarded = { work: work, kind: kind || 'wipe', resolve: resolve, reject: reject };
       strayed = false;
       seal('verify', 'verify');
     });

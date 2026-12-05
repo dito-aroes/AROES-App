@@ -163,3 +163,29 @@ function refreshRates_(force) {
   setProp_('KURS', JSON.stringify(state));
   return state;
 }
+
+/* ---------------------------------------------------------------
+ * Negara tempat berada (hanya bila dinyalakan di aplikasi)
+ * --------------------------------------------------------------- */
+
+/**
+ * Koordinat sudah dibulatkan oleh aplikasi dan dibulatkan lagi di sini.
+ * Dipakai sekali untuk menanya layanan peta Google, tidak disimpan.
+ */
+function handleGeo_(body) {
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  if (body.lat === undefined || body.lng === undefined || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) fail_('invalid_location');
+  const found = Maps.newGeocoder().reverseGeocode(Math.round(lat * 10) / 10, Math.round(lng * 10) / 10);
+  if (!found || found.status === 'OVER_QUERY_LIMIT' || found.status === 'REQUEST_DENIED') fail_('geo_unavailable');
+  let country = '';
+  (found.results || []).some(function (r) {
+    return (r.address_components || []).some(function (c) {
+      if ((c.types || []).indexOf('country') < 0 || !/^[A-Z]{2}$/.test(c.short_name)) return false;
+      country = c.short_name;
+      return true;
+    });
+  });
+  if (!country) fail_('geo_unavailable');
+  return { ok: true, country: country };
+}

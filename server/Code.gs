@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.4.0';
+const ARUS_VERSION = '1.8.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -40,7 +40,8 @@ const SHEETS = {
       ['autoNext', 'Jadwal Tetap', 'bool'], ['anchor', 'Tanggal Acuan', 'date'], ['notifyTime', 'Jam Ingatkan', 'time'],
       ['currency', 'Mata Uang'], ['attachments', 'Lampiran'],
       ['calEventId', 'ID Acara Kalender'], ['calHash', 'Sidik Kalender'],
-      ['autoDebit', 'Autodebit', 'bool'], ['debitAccount', 'Sumber Autodebit'], ['debitHold', 'Autodebit Tertahan']
+      ['autoDebit', 'Autodebit', 'bool'], ['debitAccount', 'Sumber Autodebit'], ['debitHold', 'Autodebit Tertahan'],
+      ['duration', 'Durasi Acara'], ['scope', 'Terkait']
     ]
   },
   reminderLog: {
@@ -48,7 +49,8 @@ const SHEETS = {
     cols: [
       ['id', 'ID'], ['reminderId', 'ID Pengingat'], ['title', 'Judul'], ['doneDate', 'Tanggal Selesai', 'date'],
       ['dueDate', 'Jatuh Tempo', 'date'], ['cost', 'Biaya', 'num'], ['fee', 'Biaya Admin', 'num'],
-      ['txId', 'ID Transaksi'], ['note', 'Catatan'], ['createdAt', 'Dibuat'], ['currency', 'Mata Uang']
+      ['txId', 'ID Transaksi'], ['note', 'Catatan'], ['createdAt', 'Dibuat'], ['currency', 'Mata Uang'],
+      ['action', 'Tindakan'], ['estCost', 'Perkiraan Biaya', 'num'], ['assetId', 'ID Aset']
     ]
   },
   notifLog: {
@@ -120,6 +122,11 @@ function setup() {
   const props = PropertiesService.getScriptProperties();
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   const savedId = props.getProperty('SHEET_ID');
+  /* Salinan spreadsheet tidak boleh mewarisi kode rahasia spreadsheet asalnya. */
+  if (ss && savedId && savedId !== ss.getId()) {
+    ['TOKEN', 'SAMBUNG'].forEach(function (k) { props.deleteProperty(k); });
+    saveSubscriptions_([]);
+  }
   if (!ss && savedId) ss = SpreadsheetApp.openById(savedId);
   if (!ss) ss = SpreadsheetApp.create('AROES - Database Keuangan');
   props.setProperty('SHEET_ID', ss.getId());
@@ -178,6 +185,14 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'bad_request' });
   }
+  if (body && typeof body === 'object' && body.action === 'pair') {
+    try {
+      return json_(tukarSambungan_(body));
+    } catch (err) {
+      console.error(err && err.stack ? err.stack : err);
+      return json_({ ok: false, error: 'server_error' });
+    }
+  }
   if (!body || typeof body !== 'object' || !isTokenValid_(body.token)) {
     return json_({ ok: false, error: 'unauthorized' });
   }
@@ -206,11 +221,14 @@ function route_(body) {
     case 'pushUnsubscribe': return withLock_(function () { removeSubscription_(body.endpoint); return { ok: true, devices: getSubscriptions_().length }; });
     case 'testNotif': return withLock_(function () { return kirimTes_(); });
     case 'rates': return withLock_(function () { refreshRates_(true); return { ok: true, rates: publicRates_() }; });
+    case 'geo': return handleGeo_(body);
     case 'lockCodeSend': return withLock_(function () { return lockCodeSend_(body); });
     case 'lockCodeCheck': return withLock_(function () { return lockCodeCheck_(body); });
     case 'market': return handleMarket_(body);
     case 'assetHistory': return handleAssetHistory_(body);
     case 'wipe': return withLock_(function () { return handleWipe_(body); });
+    case 'backup': return withLock_(function () { return handleBackup_(); });
+    case 'restore': return withLock_(function () { return handleRestore_(body); });
     case 'contact': return withLock_(function () { return handleContact_(body); });
     case 'devlog': return withLock_(function () { return handleDevLog_(body); });
     default: return { ok: false, error: 'unknown_action' };
@@ -258,7 +276,8 @@ function withLock_(fn) {
 }
 
 /* ---------------------------------------------------------------
- * Kode sekali pakai lewat email: lupa passcode, atau konfirmasi hapus data
+ * Kode sekali pakai lewat email: lupa passcode, atau konfirmasi hapus dan
+ * impor data
  * Kode hanya dikirim ke akun Google pemilik server ini. Alamatnya tidak
  * bisa dipilih atau diubah dari aplikasi. Yang disimpan hanya sidiknya.
  * --------------------------------------------------------------- */
@@ -269,7 +288,23 @@ function lockState_() {
   try { return JSON.parse(prop_('LOCK_CODE') || '{}') || {}; } catch (e) { return {}; }
 }
 
-function lockPurpose_(body) { return body.purpose === 'wipe' ? 'wipe' : 'passcode'; }
+function lockPurpose_(body) { return body.purpose === 'wipe' || body.purpose === 'restore' ? body.purpose : 'passcode'; }
+
+/* Judul dan kalimat pertama email untuk tiap keperluan: [Indonesia, Inggris]. */
+const LOCK_MAIL = {
+  passcode: {
+    subject: ['AROES: lupa passcode', 'AROES: forgotten passcode'],
+    first: ['Ada permintaan membuat passcode baru untuk aplikasi AROES-mu.', 'A new passcode was requested for your AROES app.']
+  },
+  wipe: {
+    subject: ['AROES: hapus semua data', 'AROES: delete all data'],
+    first: ['Ada permintaan MENGHAPUS SEMUA DATA di aplikasi AROES-mu.', 'Someone asked to DELETE ALL DATA in your AROES app.']
+  },
+  restore: {
+    subject: ['AROES: impor data', 'AROES: import data'],
+    first: ['Ada permintaan MENGIMPOR DATA dari file cadangan ke aplikasi AROES-mu.', 'Someone asked to IMPORT DATA from a backup file into your AROES app.']
+  }
+};
 
 function lockHash_(salt, code) {
   return hex_(sha256_(utf8_(salt + '|' + code)));
@@ -292,16 +327,16 @@ function lockCodeSend_(body) {
   const code = ('000000' + number).slice(-6);
   const en = body.lang === 'en';
   const purpose = lockPurpose_(body);
-  const wipe = purpose === 'wipe';
+  const mail = LOCK_MAIL[purpose];
   const text = en ? [
-    wipe ? 'Someone asked to DELETE ALL DATA in your AROES app.' : 'A new passcode was requested for your AROES app.',
+    mail.first[1],
     '',
     'Code: ' + code,
     'Valid for ' + LOCK_CODE.minutes + ' minutes, one use only.',
     '',
     'If this was not you, do not give this code to anyone. Open Apps Script, run the function gantiKodeRahasia, then connect your own phone again.'
   ] : [
-    wipe ? 'Ada permintaan MENGHAPUS SEMUA DATA di aplikasi AROES-mu.' : 'Ada permintaan membuat passcode baru untuk aplikasi AROES-mu.',
+    mail.first[0],
     '',
     'Kode: ' + code,
     'Berlaku ' + LOCK_CODE.minutes + ' menit, sekali pakai.',
@@ -312,8 +347,7 @@ function lockCodeSend_(body) {
   try { quota = MailApp.getRemainingDailyQuota(); } catch (err) { console.error(err); fail_('mail_failed'); }
   if (quota < 1) fail_('mail_quota');
   try {
-    const subject = wipe ? (en ? 'AROES: delete all data' : 'AROES: hapus semua data') : (en ? 'AROES: forgotten passcode' : 'AROES: lupa passcode');
-    MailApp.sendEmail({ to: owner, subject: subject, name: 'AROES', body: text.join('\n') });
+    MailApp.sendEmail({ to: owner, subject: mail.subject[en ? 1 : 0], name: 'AROES', body: text.join('\n') });
   } catch (err) {
     console.error(err);
     fail_('mail_failed');
@@ -466,6 +500,324 @@ function trashAttachments_() {
 }
 
 /* ---------------------------------------------------------------
+ * Cadangan dan impor data
+ * Cadangan berisi data yang bisa dihapus lewat "Hapus data" (kecuali log
+ * notifikasi dan daftar data terhapus), ditambah sumber dana, pantauan,
+ * kategori buatan sendiri, dan kata kunci nama sendiri. Kode rahasia,
+ * perangkat, dan alamat email tidak ikut.
+ * Impor hanya MENAMBAH yang belum ada: tidak ada yang ditimpa atau dihapus.
+ * Face ID, passcode, atau kode email diperiksa di aplikasi.
+ * --------------------------------------------------------------- */
+
+const BACKUP_FORMAT = 1;
+const RESTORE_WORD = 'PULIHKAN-DATA';
+const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules'];
+const RESTORE_MAX_ROWS = 50000;
+/* Panjang teks terpanjang yang diterima per kolom; selain ini 500. */
+const RESTORE_TEXT = { data: 45000, raw: 1000, attachments: 5000, sent: 5000 };
+const ASSET_MAX = 200;
+
+function handleBackup_() {
+  const tables = {};
+  BACKUP_SHEETS.forEach(function (k) {
+    tables[k] = readAll_(SHEETS[k]).map(function (row) {
+      const copy = stripRow_(row);
+      delete copy.calEventId;
+      delete copy.calHash;
+      return copy;
+    });
+  });
+  const s = getSettings_();
+  return {
+    ok: true,
+    backup: {
+      app: 'AROES', format: BACKUP_FORMAT, version: ARUS_VERSION, at: nowIso_(),
+      tables: tables,
+      settings: { accounts: s.accounts, watchlist: s.watchlist, customCategories: s.customCategories, ownKeywords: s.ownKeywords },
+      attFolder: prop_('ATT_FOLDER_ID') || ''
+    }
+  };
+}
+
+function handleRestore_(body) {
+  if (body.confirm !== RESTORE_WORD) fail_('invalid_confirm');
+  const backup = body.backup;
+  if (!backup || backup.app !== 'AROES' || !(backup.format >= 1) || !backup.tables || typeof backup.tables !== 'object') fail_('invalid_backup');
+  if (backup.format > BACKUP_FORMAT) fail_('backup_newer');
+  const total = BACKUP_SHEETS.reduce(function (n, k) { return n + (Array.isArray(backup.tables[k]) ? backup.tables[k].length : 0); }, 0);
+  if (total > RESTORE_MAX_ROWS) fail_('invalid_backup');
+  noteTimeZone_(body.tz);
+
+  const report = { added: {}, skipped: 0, invalid: 0, accounts: 0, filesLost: 0 };
+  restoreFolder_(String(backup.attFolder || ''));
+  /* Sumber dana lebih dulu: mata uangnya dipakai untuk memeriksa transaksi. */
+  restoreSettings_(backup.settings || {}, report);
+
+  const currencies = accountCurrencies_();
+  restoreRows_(backup, 'tx', 'id', report, function (row) { return restoreTx_(row, currencies, report); });
+  restoreRows_(backup, 'reminders', 'id', report, function (row) { return restoreReminder_(row, report); });
+  restoreRows_(backup, 'reminderLog', 'id', report, restoreLog_);
+  restoreRows_(backup, 'rules', 'key', report, restoreRule_);
+  const room = ASSET_MAX - readAll_(SHEETS.assets).length;
+  let assets = 0;
+  restoreRows_(backup, 'assets', 'id', report, function (row) {
+    if (assets >= room) return null;
+    const asset = validateAsset_(row);
+    asset.updatedAt = str_(row.updatedAt, 40) || asset.updatedAt;
+    assets++;
+    return asset;
+  });
+  restoreRows_(backup, 'assetHistory', 'date', report, restoreHistory_);
+  restoreRows_(backup, 'inbox', 'id', report, restoreInbox_);
+
+  /* Dua daftar ini dipangkas dari atas, jadi urutannya harus dari yang lama. */
+  if (report.added.assetHistory) {
+    sortSheet_(SHEETS.assetHistory, 'date');
+    const extra = sheet_(SHEETS.assetHistory).getLastRow() - 1 - HISTORY_DAYS;
+    if (extra > 0) sheet_(SHEETS.assetHistory).deleteRows(2, extra);
+  }
+  if (report.added.inbox) {
+    sortSheet_(SHEETS.inbox, 'at');
+    inboxTrim_();
+  }
+  markAssetsChanged_();
+  return { ok: true, report: report, data: snapshot_() };
+}
+
+/* Baris yang kuncinya sudah ada dilewati; yang rusak dihitung, bukan dipaksakan. */
+function restoreRows_(backup, name, key, report, build) {
+  const def = SHEETS[name];
+  const list = Array.isArray(backup.tables[name]) ? backup.tables[name] : [];
+  const have = {};
+  readAll_(def).forEach(function (r) { have['k' + r[key]] = true; });
+  const fresh = [];
+  list.forEach(function (source) {
+    /* Yang sudah ada tidak diperiksa lebih jauh: file buktinya tidak disentuh. */
+    if (source && have['k' + source[key]]) { report.skipped++; return; }
+    let row = null;
+    try {
+      row = build(restoreShape_(def, source));
+    } catch (err) {
+      if (!err.code) throw err;
+    }
+    if (!row) { report.invalid++; return; }
+    have['k' + row[key]] = true;
+    fresh.push(row);
+  });
+  appendMany_(def, fresh);
+  report.added[name] = fresh.length;
+}
+
+/* Hanya kolom yang dikenal, dengan jenis nilai yang benar. */
+function restoreShape_(def, source) {
+  if (!source || typeof source !== 'object') fail_('invalid_row');
+  const row = {};
+  def.cols.forEach(function (c) {
+    const key = c[0];
+    const value = source[key];
+    if (c[2] === 'num') {
+      const n = Number(value || 0);
+      if (!isFinite(n) || Math.abs(n) > 1e15) fail_('invalid_row');
+      row[key] = n;
+    } else if (c[2] === 'bool') {
+      row[key] = value === true;
+    } else {
+      const text = str_(value, RESTORE_TEXT[key] || 500);
+      if (text && c[2] === 'date' && !isDate_(text)) fail_('invalid_date');
+      if (text && c[2] === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) fail_('invalid_time');
+      row[key] = text;
+    }
+  });
+  return row;
+}
+
+function restoreTx_(row, currencies, report) {
+  id_(row.id);
+  if (TX_TYPES.indexOf(row.type) < 0 || !row.date) fail_('invalid_tx');
+  money_(row.amount, 0.01, 'invalid_amount');
+  money_(row.fee, 0, 'invalid_fee');
+  category_(row.category);
+  account_(row.account);
+  account_(row.toAccount);
+  if (row.reminderId) id_(row.reminderId);
+  if (row.currency) currencyCode_(row.currency);
+  if (row.toCurrency) currencyCode_(row.toCurrency);
+  /* Mata uang sumber dana sudah diganti sejak cadangan dibuat: minta dicek. */
+  const own = row.account && row.account !== 'talangan' ? currencies[row.account] || 'IDR' : '';
+  if (own && own !== (row.currency || 'IDR')) {
+    row.account = '';
+    row.review = true;
+  }
+  row.attachments = restoreFiles_(row.attachments, report);
+  return row;
+}
+
+function restoreReminder_(row, report) {
+  id_(row.id);
+  if (!row.title || !row.dueDate) fail_('invalid_reminder');
+  category_(row.category);
+  money_(row.estCost, 0, 'invalid_amount');
+  if (row.repeatEvery && (REM_UNITS.indexOf(row.repeatUnit) < 0 || row.repeatEvery > 999)) fail_('invalid_repeat');
+  if (REM_STATUSES.indexOf(row.status) < 0) row.status = 'aktif';
+  if (row.currency) currencyCode_(row.currency);
+  account_(row.debitAccount);
+  row.offsets = parseOffsets_(row.offsets).join(',');
+  row.duration = duration_(row.duration);
+  row.scope = scope_(row.scope, null, row.autoDebit);
+  row.link = safeLink_(row.link);
+  row.phone = phone_(row.phone);
+  row.calEventId = '';
+  row.calHash = '';
+  /* Autodebit yang jatuh temponya sudah lewat tidak ditarik diam-diam. */
+  if (row.autoDebit && remOpen_(row) && row.dueDate <= deviceToday_()) row.debitHold = holdText_(row.dueDate, 'past', 0);
+  row.attachments = restoreFiles_(row.attachments, report);
+  return row;
+}
+
+function restoreLog_(row) {
+  id_(row.id);
+  if (!row.reminderId || !row.doneDate) fail_('invalid_reminder');
+  money_(row.cost, 0, 'invalid_amount');
+  money_(row.fee, 0, 'invalid_fee');
+  if (row.currency) currencyCode_(row.currency);
+  row.action = row.action === 'batal' ? 'batal' : '';
+  row.estCost = money_(row.estCost || 0, 0, 'invalid_amount');
+  row.assetId = row.assetId ? id_(row.assetId) : '';
+  return row;
+}
+
+function restoreRule_(row) {
+  if (!/^[A-Z0-9]{1,40}$/.test(row.key) || TX_TYPES.indexOf(row.type) < 0) fail_('invalid_row');
+  category_(row.category);
+  account_(row.toAccount);
+  return row;
+}
+
+function restoreHistory_(row) {
+  if (!row.date || !parseItems_(row.data).length) fail_('invalid_row');
+  return row;
+}
+
+function restoreInbox_(row) {
+  if (!/^n_[A-Za-z0-9_:-]{1,78}$/.test(row.id) || ['tx', 'rem'].indexOf(row.kind) < 0) fail_('invalid_row');
+  return row;
+}
+
+/* Folder bukti yang ikut terhapus dikembalikan dari Sampah Drive (tersedia
+   sekitar 30 hari). Hanya folder bernama folder bukti AROES yang disentuh. */
+function restoreFolder_(id) {
+  if (!/^[A-Za-z0-9_-]{10,100}$/.test(id)) return;
+  try {
+    const folder = DriveApp.getFolderById(id);
+    if (folder.getName() !== ATT_FOLDER_NAME) return;
+    if (folder.isTrashed()) folder.setTrashed(false);
+    if (!prop_('ATT_FOLDER_ID')) setProp_('ATT_FOLDER_ID', id);
+  } catch (err) {
+    console.error(err);
+    devNote_('impor', String((err && err.message) || err));
+  }
+}
+
+/* Hanya lampiran yang filenya masih ada di folder bukti yang dicatat lagi. */
+function restoreFiles_(value, report) {
+  const list = attList_(value).filter(function (a) {
+    const ok = a && /^[A-Za-z0-9_-]{10,100}$/.test(a.id || '') && ATT_TYPES.hasOwnProperty(a.mime) && attInFolder_(a.id);
+    if (!ok) report.filesLost++;
+    return ok;
+  }).slice(0, ATT_MAX_FILES).map(function (a) {
+    return { id: a.id, ref: str_(a.ref, 64), name: str_(a.name, 70), mime: a.mime, size: Number(a.size) || 0, at: str_(a.at, 40) };
+  });
+  return list.length ? JSON.stringify(list) : '';
+}
+
+function attInFolder_(fileId) {
+  try {
+    const file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) return false;
+    const parents = file.getParents();
+    while (parents.hasNext()) if (parents.next().getName() === ATT_FOLDER_NAME) return true;
+  } catch (err) {
+    console.error(err);
+  }
+  return false;
+}
+
+/* Sumber dana bawaan yang masih kosong diisi lagi; sumber buatan sendiri yang
+   belum ada ditambahkan. Yang sudah kamu isi sekarang tidak diubah. */
+function restoreSettings_(saved, report) {
+  const s = getSettings_();
+  /* Mata uang catatan yang sekarang sudah ada, per sumber dana. */
+  const used = {};
+  const note = function (id, code) { if (id) (used[id] = used[id] || {})[code || 'IDR'] = true; };
+  readAll_(SHEETS.tx).forEach(function (t) {
+    note(t.account, t.currency);
+    note(t.toAccount, t.toCurrency || t.currency);
+  });
+  (Array.isArray(saved.accounts) ? saved.accounts : []).forEach(function (a) {
+    let item = null;
+    try {
+      item = restoreAccount_(a);
+    } catch (err) {
+      if (!err.code) throw err;
+    }
+    if (!item) { report.invalid++; return; }
+    const now = s.accounts.filter(function (x) { return x.id === item.id; })[0];
+    if (now && accountBlank_(item)) return;
+    const clash = Object.keys(used[item.id] || {}).some(function (code) { return code !== (item.currency || 'IDR'); });
+    if (now) {
+      if (ACCOUNT_BUILTIN.indexOf(item.id) < 0 || !accountBlank_(now) || clash) return;
+      Object.assign(now, item);
+    } else {
+      if (s.accounts.length >= ACCOUNT_BUILTIN.length + 15) return;
+      s.accounts.push(item);
+    }
+    report.accounts++;
+  });
+
+  const list = function (value) { return Array.isArray(value) ? value : []; };
+  const categories = list(s.customCategories).slice();
+  list(saved.customCategories).forEach(function (c) {
+    if (c && !categories.some(function (x) { return x.id === c.id; })) categories.push(c);
+  });
+  const words = list(s.ownKeywords).slice();
+  list(saved.ownKeywords).forEach(function (w) { if (words.indexOf(w) < 0) words.push(w); });
+  delete s.wallets;
+  setProp_('SETTINGS', JSON.stringify(s));
+  const patch = { customCategories: categories, ownKeywords: words };
+  if (!list(s.watchlist).length && list(saved.watchlist).length) patch.watchlist = saved.watchlist;
+  updateSettings_(patch);
+}
+
+/* Diperiksa dengan aturan yang sama seperti saat diisi di aplikasi. */
+function restoreAccount_(a) {
+  if (!a || typeof a !== 'object') fail_('invalid_account');
+  const builtIn = ACCOUNT_BUILTIN.indexOf(a.id) >= 0;
+  const temp = { accounts: builtIn ? [blankAccount_(a.id)] : [] };
+  const patch = { id: a.id, active: a.active === true, number: a.number || '', limit: a.limit === undefined ? null : a.limit, checkedAt: a.checkedAt || '' };
+  if (!builtIn) {
+    patch.name = a.name;
+    if (a.kind) patch.kind = a.kind;
+  }
+  if (a.opening !== null && a.opening !== undefined && a.opening !== '') {
+    patch.opening = a.opening;
+    patch.openingDate = a.openingDate;
+  }
+  upsertAccount_(temp, patch);
+  const item = temp.accounts[0];
+  /* Waktu isi saldo harus sama persis: transaksi sesudahnya ikut dihitung. */
+  if (patch.opening !== undefined) item.openingAt = str_(a.openingAt, 40);
+  item.currency = a.currency && a.id !== 'talangan' ? currencyCode_(a.currency) : '';
+  return item;
+}
+
+/* Sama seperti saat baru dipasang: belum diisi apa pun. */
+function accountBlank_(item) {
+  const blank = blankAccount_(item.id);
+  return item.active === blank.active && (item.opening === null || item.opening === undefined) &&
+    ['number', 'currency', 'limit', 'checkedAt'].every(function (k) { return (item[k] || blank[k]) === blank[k]; });
+}
+
+/* ---------------------------------------------------------------
  * Transaksi
  * --------------------------------------------------------------- */
 
@@ -534,7 +886,21 @@ function txUpdate_(t, remember) {
   /* Daftar lampiran hanya diubah lewat Lampiran.gs. */
   tx.attachments = old.attachments;
   writeRow_(SHEETS.tx, old._row, tx);
+  followTx_(old, tx);
   if (remember && tx.merchant) learnRule_(tx);
+}
+
+/** Nominal yang diubah di transaksi ikut diperbarui di riwayat pengingatnya. */
+function followTx_(old, tx) {
+  if (old.amount === tx.amount && (old.fee || 0) === tx.fee && (old.currency || 'IDR') === (tx.currency || 'IDR')) return;
+  readAll_(SHEETS.reminderLog).forEach(function (x) {
+    if (x.txId !== tx.id) return;
+    if ((x.currency || 'IDR') !== (tx.currency || 'IDR')) x.estCost = 0;
+    x.cost = tx.amount;
+    x.fee = tx.fee || 0;
+    x.currency = tx.currency || 'IDR';
+    writeRow_(SHEETS.reminderLog, x._row, x);
+  });
 }
 
 function txDelete_(id) {
@@ -1068,6 +1434,34 @@ function appendObj_(def, obj) {
   const row = sh.getLastRow() + 1;
   if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
   writeRow_(def, row, obj);
+}
+
+/* Menambah banyak baris sekaligus: satu kali tulis. */
+function appendMany_(def, list) {
+  if (!list.length) return;
+  const sh = sheet_(def);
+  const header = headerOf_(sh);
+  const first = sh.getLastRow() + 1;
+  const last = first + list.length - 1;
+  if (last > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), last - sh.getMaxRows() + 50);
+  const formats = [];
+  const values = [];
+  list.forEach(function (obj) {
+    const cols = header.map(function (h) { return colDef_(def, h); });
+    formats.push(cols.map(function (c) { return c ? numberFormat_(c, obj[c[0]]) : '@'; }));
+    values.push(cols.map(function (c) { return c ? toCell_(obj[c[0]], c[2]) : ''; }));
+  });
+  const range = sh.getRange(first, 1, list.length, header.length);
+  range.setNumberFormats(formats);
+  range.setValues(values);
+}
+
+function sortSheet_(def, key) {
+  const sh = sheet_(def);
+  const rows = sh.getLastRow() - 1;
+  if (rows < 2) return;
+  const col = def.cols.filter(function (c) { return c[0] === key; })[0];
+  sh.getRange(2, 1, rows, sh.getLastColumn()).sort({ column: headerOf_(sh).indexOf(col[1]) + 1, ascending: true });
 }
 
 function trash_(kind, obj) {

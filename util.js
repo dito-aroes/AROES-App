@@ -7,13 +7,17 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.5.0';
+  A.VERSION = '1.8.0';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-  /* Server Apps Script di bawah versi ini belum bisa menghapus semua data. */
+  /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
   A.SERVER_NEEDS = '1.4.0';
+  /* Cadangan di file Excel dan "Impor data" butuh server versi ini. */
+  A.SERVER_IMPORT = '1.6.0';
+  /* Kategori terkait, batal per jadwal, dan penghubungan aset. */
+  A.SERVER_LINK = '1.7.0';
   const versionNumber = (v) => String(v || '').split('.').reduce((n, part) => n * 1000 + (Number(part) || 0), 0);
-  A.serverTooOld = (v) => !!v && versionNumber(v) < versionNumber(A.SERVER_NEEDS);
+  A.serverTooOld = (v, needs) => !!v && versionNumber(v) < versionNumber(needs || A.SERVER_NEEDS);
   A.lang = 'id';
 
   A.uid = function () {
@@ -83,6 +87,11 @@
 
   /* "14:30" ditulis 14.30 dalam bahasa Indonesia. */
   A.fmtTime = (time) => (A.lang === 'en' ? String(time) : String(time).replace(':', '.'));
+  /* Jam pengingat dan lama acaranya ditulis 12 jam: 8.30 AM (Indonesia), 8:30 AM (Inggris). */
+  A.fmtClock = (time) => {
+    const hour = Number(String(time).slice(0, 2));
+    return ((hour % 12) || 12) + (A.lang === 'en' ? ':' : '.') + String(time).slice(3, 5) + (hour < 12 ? ' AM' : ' PM');
+  };
 
   /* ---------- Uang ----------
      Mata uang selalu ditulis dengan kode internasional 3 huruf: IDR 45.000,

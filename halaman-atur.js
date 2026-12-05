@@ -114,7 +114,7 @@
       if (value !== notify.email) save({ notify: { email: value } });
     });
     const hour = el('select', { value: String(notify.hour) },
-      Array.from({ length: 17 }, (_, i) => i + 5).map((h) => el('option', { value: String(h) }, A.fmtTime(R.hourTime(h)))));
+      Array.from({ length: 17 }, (_, i) => i + 5).map((h) => el('option', { value: String(h) }, A.fmtClock(R.hourTime(h)))));
     hour.addEventListener('change', () => save({ notify: { hour: Number(hour.value) } }));
 
     const offsets = new Set((notify.defaultOffsets || []).map(Number));
@@ -352,12 +352,110 @@
         list(t('wipe.gone'), GONE, 'gone'),
         list(t('wipe.kept'), KEPT, 'kept'),
         el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => A.excel.export() }, A.icon('download'), t('wipe.export')),
+        el('p', { class: 'field-hint' }, t('wipe.exportHint')),
         outdated ? el('p', { class: 'form-error' }, t('wipe.oldServer')) : null
       ],
       footer: el('button', {
         type: 'button', class: 'btn btn-danger btn-block wipe-next', disabled: outdated,
         onclick: () => { sheet.close(); runWipe(); }
       }, t('wipe.next'))
+    });
+  }
+
+  /* ---------- Impor data ---------- */
+  const IMPORT_RULES = ['add', 'removed', 'files', 'autodebit'];
+  const rowsOf = (backup, name) => (Array.isArray(backup.tables[name]) ? backup.tables[name] : []);
+  const filesIn = (row) => {
+    try { return JSON.parse((row && row.attachments) || '[]').length || 0; } catch (e) { return 0; }
+  };
+
+  /* Isi file cadangan, untuk dilihat sebelum diimpor. */
+  function importCounts(backup) {
+    const filled = (a) => a && (!A.isBuiltInAccount(a.id) || (a.opening !== null && a.opening !== undefined && a.opening !== '') || !!a.number);
+    const accounts = ((backup.settings && backup.settings.accounts) || []).filter(filled);
+    return [
+      ['tx', rowsOf(backup, 'tx').length], ['funds', accounts.length], ['reminders', rowsOf(backup, 'reminders').length],
+      ['reminderLog', rowsOf(backup, 'reminderLog').length], ['assets', rowsOf(backup, 'assets').length],
+      ['files', rowsOf(backup, 'tx').concat(rowsOf(backup, 'reminders')).reduce((n, row) => n + filesIn(row), 0)]
+    ];
+  }
+
+  function importResult(report) {
+    const t = A.t;
+    const added = report.added || {};
+    const lines = [['tx', added.tx], ['funds', report.accounts], ['reminders', added.reminders], ['reminderLog', added.reminderLog], ['assets', added.assets]]
+      .map((x) => t('imp.count.' + x[0], { n: x[1] || 0 }));
+    const extra = ['skipped', 'invalid', 'filesLost'].filter((k) => report[k] > 0).map((k) => t('imp.' + k, { n: report[k] }));
+    let sheet = null;
+    sheet = A.ui.sheet({
+      title: t('imp.done'), className: 'sheet-form sheet-imported',
+      body: [
+        el('div', { class: 'wipe-group' }, el('h3', null, t('imp.added')), el('ul', null, lines.map((line) => el('li', null, line)))),
+        extra.map((line) => el('p', { class: 'notice info' }, line))
+      ].flat(),
+      footer: el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => sheet.close() }, t('imp.ok'))
+    });
+  }
+
+  async function runImport(backup) {
+    try {
+      const done = await A.lock.guard(() => A.store.restore(backup), 'restore');
+      if (!done || !done.value || !done.value.report) return;
+      A.go('beranda');
+      importResult(done.value.report);
+    } catch (e) {
+      A.ui.toast(A.t('imp.failed', { reason: A.errorText(e.code) }), 'error', 12000);
+    }
+  }
+
+  function openImport() {
+    const t = A.t;
+    const outdated = A.serverTooOld(A.store.data.version, A.SERVER_IMPORT);
+    let backup = null;
+    let sheet = null;
+    const input = el('input', { type: 'file', class: 'imp-file', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', hidden: true });
+    const label = el('span', null, t('imp.choose'));
+    const choose = el('button', { type: 'button', class: 'btn btn-secondary btn-block imp-choose', disabled: outdated, onclick: () => input.click() }, A.icon('file'), label);
+    const preview = el('div', { class: 'imp-preview', 'aria-live': 'polite' });
+    const next = el('button', {
+      type: 'button', class: 'btn btn-primary btn-block imp-next', disabled: true,
+      onclick: () => { sheet.close(); runImport(backup); }
+    }, t('wipe.next'));
+    let latest = 0;
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      const mine = ++latest;
+      backup = null;
+      next.disabled = true;
+      preview.replaceChildren(el('p', { class: 'loading-line', role: 'status' }, el('span', { class: 'spinner' }), t('imp.reading')));
+      try {
+        const found = await A.excel.readBackup(file);
+        if (mine !== latest) return;
+        backup = found;
+        const made = new Date(found.at);
+        preview.replaceChildren(el('div', { class: 'wipe-group' },
+          el('h3', null, t('imp.fileFrom', { date: isNaN(made) ? '?' : A.fmtDate(A.today(made)) })),
+          el('ul', null, importCounts(found).map((x) => el('li', null, t('imp.count.' + x[0], { n: x[1] }))))));
+        label.textContent = t('imp.chooseOther');
+        next.disabled = outdated;
+        next.scrollIntoView({ block: 'nearest' });
+      } catch (e) {
+        if (mine !== latest) return;
+        console.error(e);
+        preview.replaceChildren(el('p', { class: 'form-error', role: 'alert' }, A.errorText(e.code)));
+      }
+    });
+    sheet = A.ui.sheet({
+      title: t('imp.title'), className: 'sheet-form sheet-import',
+      body: [
+        el('p', { class: 'row-hint' }, t('imp.intro')),
+        el('div', { class: 'wipe-group' }, el('h3', null, t('imp.rules')), el('ul', null, IMPORT_RULES.map((k) => el('li', null, t('imp.rule.' + k))))),
+        outdated ? el('p', { class: 'form-error' }, t('imp.oldServer')) : null,
+        input, choose, preview
+      ],
+      footer: next
     });
   }
 
@@ -419,6 +517,7 @@
             A.theme.set(v);
           }, t('set.theme')))),
         currencySettings(),
+        group(t('geo.group'), A.geo.settings()),
         lockSettings(),
         group(t('set.privacy'),
           A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
@@ -445,6 +544,9 @@
           button(t('set.syncNow'), syncNow, 'btn-secondary btn-block', 'sync'),
           sheetUrl ? el('a', { class: 'btn btn-secondary btn-block', href: sheetUrl, target: '_blank', rel: 'noopener noreferrer' }, A.icon('link'), t('set.openSheet')) : null,
           button(t('set.disconnect'), disconnect, 'btn-link-danger'))),
+        group(t('imp.group'), el('div', { class: 'row-block stack' },
+          el('p', { class: 'row-hint' }, t('imp.groupHint')),
+          button(t('imp.open'), openImport, 'btn-secondary btn-block imp-open', 'file'))),
         group(t('wipe.group'), el('div', { class: 'row-block stack' },
           el('p', { class: 'row-hint' }, t('wipe.groupHint')),
           button(t('wipe.open'), openWipe, 'btn-danger btn-block wipe-open', 'trash'))),

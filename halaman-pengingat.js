@@ -42,7 +42,12 @@
     const open = R.isOpen(r);
     const info = A.categoryInfo(r.category, 'pengeluaran', A.store.data.settings);
     const meta = [A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short', year: r.dueDate.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })];
-    if (r.notifyTime) meta.push(A.fmtTime(r.notifyTime));
+    if (window.ArusReminder.isAllDay(r)) meta.push(t('rem.end.allday').toLowerCase());
+    else if (r.notifyTime || r.duration) {
+      const Rm = window.ArusReminder;
+      const from = Rm.timeOf(r, Rm.hourTime(A.store.data.settings.notify.hour));
+      meta.push(A.fmtClock(from) + ' – ' + A.fmtClock(Rm.addMinutes(from, Rm.minutesOf(r))));
+    }
     if (r.repeatEvery) meta.push(A.repeatLabel(r).toLowerCase());
     if (R.isAuto(r)) meta.push(A.accountInfo(r.debitAccount, A.store.data.settings).short);
     const actions = A.reminderActions(r, true);
@@ -52,7 +57,7 @@
         el('span', { class: 'tx-icon reminder' }, A.icon(info.icon)),
         el('span', { class: 'tx-main' },
           el('span', { class: 'tx-title' }, r.title),
-          el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r),
+          el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r), A.scopeTag(r),
             files ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: files }) }, A.icon('clip')) : null,
             el('span', null, meta.join(', '))),
           r.location && !/^https?:/i.test(r.location) ? el('span', { class: 'tx-sub' }, el('span', null, r.location)) : null),
@@ -64,27 +69,59 @@
         : group === 'overdue' ? el('div', { class: 'rem-foot' }, el('p', { class: 'ad-note quiet' }, t('ad.waiting')), actions)
         : el('div', { class: 'rem-foot' },
           actions || el('span'),
-          el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.openCompleteForm(r) }, A.icon('check'), t('rem.done'))));
+          el('button', { type: 'button', class: 'rem-done-btn', 'aria-label': t('rem.done'), title: t('rem.done'), onclick: () => A.openCompleteForm(r) }, A.icon('check'))));
   }
+
+  /* ---------- Riwayat jadwal ---------- */
+  /* Putaran pengingat berulang yang sudah dibereskan, sebagai kartu tersendiri.
+     Yang sudah diwakili kartu pengingatnya (rutinitas ditutup) tidak diulang. */
+  function pastEvents(data) {
+    const byId = new Map(data.reminders.map((r) => [r.id, r]));
+    return data.reminderLog.filter((x) => {
+      const r = byId.get(x.reminderId);
+      return r && r.repeatEvery > 0 && !(!R.isOpen(r) && x.dueDate === r.dueDate);
+    }).map((x) => ({ log: x, r: byId.get(x.reminderId), date: x.dueDate }));
+  }
+  const logStatus = (x) => (x.action === 'batal' ? 'batal' : 'selesai');
+
+  function logCard(item) {
+    const t = A.t;
+    const x = item.log;
+    const cancelled = x.action === 'batal';
+    const code = A.currencyOf(x);
+    return el('li', { class: 'rem rem-event rem-' + (cancelled ? 'cancelled' : 'done') },
+      el('button', { type: 'button', class: 'rem-main', onclick: () => A.openLogDetail(x) },
+        el('span', { class: 'tx-icon reminder' }, A.icon(cancelled ? 'ban' : 'check')),
+        el('span', { class: 'tx-main' },
+          el('span', { class: 'tx-title' }, item.r.title),
+          el('span', { class: 'tx-sub rem-sub' }, A.statusBadge({ status: logStatus(x) }), A.scopeTag(item.r),
+            el('span', null, t(cancelled ? 'cal.cancelledOn' : 'cal.doneOn', { date: A.fmtDate(x.doneDate, { day: 'numeric', month: 'short' }) })))),
+        el('span', { class: 'tx-side' },
+          cancelled || !A.logPaid(x) ? null : el('span', { class: 'tx-fee' }, A.money(A.logPaid(x), code)),
+          cancelled ? null : A.diffNote(x.cost || 0, x.estCost, code))));
+  }
+  const entryCard = (item) => (item.log ? logCard(item) : card(item.r));
 
   /* ---------- Daftar ---------- */
   function listView(data, today) {
     const t = A.t;
     const parts = [];
     const active = R.active(data.reminders);
-    const withStatus = (status) => data.reminders.filter((r) => R.statusOf(r) === status)
-      .sort((a, b) => (R.isOpen(a) ? a.dueDate.localeCompare(b.dueDate) : b.dueDate.localeCompare(a.dueDate)));
+    const past = pastEvents(data);
+    const withStatus = (status) => data.reminders.filter((r) => R.statusOf(r) === status).map((r) => ({ r: r, date: r.dueDate }))
+      .concat(past.filter((x) => logStatus(x.log) === status))
+      .sort((a, b) => (status !== 'selesai' && status !== 'batal' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
     const chip = (value, label, count) => el('button', {
       type: 'button', class: 'chip' + (filter === value ? ' on' : ''), 'aria-pressed': filter === value ? 'true' : 'false', dataset: { status: value },
       onclick: () => { filter = value; A.refresh(); }
     }, label + ' (' + count + ')');
     parts.push(el('div', { class: 'chip-scroll status-filter', role: 'group', 'aria-label': t('rem.filter') },
-      chip('', t('rem.all'), data.reminders.length),
+      chip('', t('rem.all'), data.reminders.length + past.length),
       R.STATUSES.map((status) => chip(status, A.statusName(status), withStatus(status).length))));
     if (filter) {
       const items = withStatus(filter);
       parts.push(items.length
-        ? el('ul', { class: 'rem-list' }, items.slice(0, 100).map(card))
+        ? el('ul', { class: 'rem-list' }, items.slice(0, 100).map(entryCard))
         : el('p', { class: 'muted' }, t('rem.noneStatus', { status: A.statusName(filter) })));
       return parts;
     }
@@ -99,7 +136,7 @@
       if (!items.length) return;
       const box = el('details', { class: 'filters', open: folded[closed[0]] },
         el('summary', null, t(closed[1]) + ' (' + items.length + ')'),
-        el('ul', { class: 'rem-list' }, items.slice(0, 30).map(card)));
+        el('ul', { class: 'rem-list' }, items.slice(0, 30).map(entryCard)));
       box.addEventListener('toggle', () => { folded[closed[0]] = box.open; });
       coming.push(box);
     });
@@ -133,7 +170,7 @@
     /* Putaran pengingat berulang yang sudah dibereskan. */
     data.reminderLog.forEach((x) => {
       const r = data.reminders.find((i) => i.id === x.reminderId);
-      if (r && x.dueDate >= from && x.dueDate <= to && x.dueDate !== r.dueDate) add(x.dueDate, { r: r, state: 'done', log: x });
+      if (r && x.dueDate >= from && x.dueDate <= to && x.dueDate !== r.dueDate) add(x.dueDate, { r: r, state: x.action === 'batal' ? 'cancel' : 'done', log: x });
     });
     return map;
   }
@@ -143,11 +180,11 @@
     const t = A.t;
     const info = A.categoryInfo(item.r.category, 'pengeluaran', A.store.data.settings);
     return el('li', { class: 'rem cal-echo cal-echo-' + item.state },
-      el('button', { type: 'button', class: 'rem-main', onclick: () => A.openReminderForm({ reminder: item.r }) },
-        el('span', { class: 'tx-icon reminder' }, A.icon(item.log ? 'check' : info.icon)),
+      el('button', { type: 'button', class: 'rem-main', onclick: () => (item.log ? A.openLogDetail(item.log) : A.openReminderForm({ reminder: item.r })) },
+        el('span', { class: 'tx-icon reminder' }, A.icon(item.log ? (item.state === 'cancel' ? 'ban' : 'check') : info.icon)),
         el('span', { class: 'tx-main' },
           el('span', { class: 'tx-title' }, item.r.title),
-          el('span', { class: 'tx-sub' }, el('span', null, item.log ? t('cal.doneOn', { date: A.fmtDate(item.log.doneDate, { day: 'numeric', month: 'short' }) }) : t('cal.projected')))),
+          el('span', { class: 'tx-sub' }, el('span', null, item.log ? t(item.state === 'cancel' ? 'cal.cancelledOn' : 'cal.doneOn', { date: A.fmtDate(item.log.doneDate, { day: 'numeric', month: 'short' }) }) : t('cal.projected')))),
         el('span', { class: 'tx-side' }, item.r.estCost && !item.log ? el('span', { class: 'tx-fee' }, A.money(item.r.estCost, A.currencyOf(item.r))) : null)));
   }
 

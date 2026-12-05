@@ -3,7 +3,8 @@
  * File   : Kalender.gs
  * Fungsi : Menyalin pengingat ke kalender "AROES" di Google Calendar milik
  *          pemilik server (opsional, bawaannya mati). Satu pengingat = satu
- *          acara; pengingat berulang menjadi acara berulang.
+ *          acara; pengingat berulang menjadi acara berulang. Lamanya
+ *          mengikuti pilihan di pengingat, atau sepanjang hari.
  * Privasi: nominal, nomor telepon, dan catatan tidak ikut disalin.
  * ===================================================================== */
 
@@ -34,17 +35,29 @@ function calSpec_(r, settings, zone) {
     const monthly = r.repeatUnit === 'bulan' || r.repeatUnit === 'tahun';
     if (!monthly || Number(anchorFor_(r.anchor, r.dueDate).slice(8)) <= 28) repeat = [r.repeatEvery, r.repeatUnit];
   }
-  const alerts = [CAL_ALERT.first].concat(parseOffsets_(r.offsets).map(function (n) { return n * 1440; }))
-    .filter(function (m) { return m <= CAL_ALERT.longest; }).slice(0, CAL_ALERT.most);
-  return {
-    title: r.title, date: r.dueDate, time: r.notifyTime || usual, zone: zone, repeat: repeat,
+  const time = r.notifyTime || usual;
+  const allDay = r.duration === 'allday';
+  /* Acara sepanjang hari mulai tengah malam: peringatannya dihitung ke jam pengingat. */
+  const clock = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const ahead = parseOffsets_(r.offsets).map(function (n) { return n * 1440 - (allDay ? clock : 0); });
+  const alerts = (allDay ? [] : [CAL_ALERT.first]).concat(ahead)
+    .filter(function (m) { return m >= 5 && m <= CAL_ALERT.longest; }).slice(0, CAL_ALERT.most);
+  const spec = {
+    title: r.title, date: r.dueDate, time: time, zone: zone, repeat: repeat,
     location: r.location || '', link: r.link || '', alerts: alerts
   };
+  /* Hanya ditambahkan bila bukan bawaan, supaya acara lama tidak dibuat ulang. */
+  if (allDay) spec.allDay = true;
+  else if (Number(r.duration) > 0) spec.minutes = Number(r.duration);
+  return spec;
 }
 
 function calCreate_(calendar, spec) {
   const start = Utilities.parseDate(spec.date + ' ' + spec.time, spec.zone, 'yyyy-MM-dd HH:mm');
-  const end = new Date(start.getTime() + 30 * 60000);
+  const end = new Date(start.getTime() + (spec.minutes || 30) * 60000);
+  /* Acara sepanjang hari hanya memakai tanggalnya (menurut zona waktu skrip). */
+  const parts = spec.date.split('-').map(Number);
+  const day = new Date(parts[0], parts[1] - 1, parts[2], 12);
   const options = { location: spec.location, description: (spec.link ? spec.link + '\n\n' : '') + 'AROES' };
   let event = null;
   if (spec.repeat) {
@@ -53,9 +66,9 @@ function calCreate_(calendar, spec) {
     const rule = unit === 'hari' ? recurrence.addDailyRule() : unit === 'minggu' ? recurrence.addWeeklyRule()
       : unit === 'bulan' ? recurrence.addMonthlyRule() : recurrence.addYearlyRule();
     rule.interval(spec.repeat[0]);
-    event = calendar.createEventSeries(spec.title, start, end, recurrence, options);
+    event = spec.allDay ? calendar.createAllDayEventSeries(spec.title, day, recurrence, options) : calendar.createEventSeries(spec.title, start, end, recurrence, options);
   } else {
-    event = calendar.createEvent(spec.title, start, end, options);
+    event = spec.allDay ? calendar.createAllDayEvent(spec.title, day, options) : calendar.createEvent(spec.title, start, end, options);
   }
   event.removeAllReminders();
   spec.alerts.forEach(function (minutes) { event.addPopupReminder(minutes); });

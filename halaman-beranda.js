@@ -203,6 +203,7 @@
           A.linkButton(t('acc.detail'), () => (credit ? A.openAccountSheet(chosen.id) : A.showFunds()))),
         A.bigMoney(balance, currency),
         estimate ? el('p', { class: 'estimate-line' }, estimate) : null,
+        A.geo.line(balance, currency),
         chosen ? null : A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         chosen ? null : A.creditSummary(data, accounts, () => A.showFunds()),
         credit ? A.creditMeter(credit, currency) : null,
@@ -226,28 +227,43 @@
         chosen ? null : otherFlows(data, info, main)));
   }
 
+  /* Satu daftar untuk semua pengingat, diurutkan menurut tanggal, berlabel
+     Dana, Aset, atau Lainnya, dengan saringan kecil. */
+  const HOME_REMINDERS = 4;
   function reminderSection() {
     const t = A.t;
     const today = A.today();
     const active = R.active(A.store.data.reminders);
     if (!active.length) return null;
-    let soon = active.filter((r) => R.daysUntil(today, r.dueDate) <= 14);
-    if (!soon.length) soon = active.slice(0, 1);
     const waiting = A.overdueReminders();
     const late = waiting.length;
+    const keyOf = (r) => R.scopeOf(r) || 'lain';
+    const counts = active.reduce((m, r) => { m[keyOf(r)] = (m[keyOf(r)] || 0) + 1; return m; }, {});
+    const chosen = counts[A.prefs.homeScope] ? A.prefs.homeScope : '';
+    const shown = chosen ? active.filter((r) => keyOf(r) === chosen) : active;
+    const chip = (value, label, count) => el('button', {
+      type: 'button', class: 'chip' + (chosen === value ? ' on' : ''), 'aria-pressed': chosen === value ? 'true' : 'false', dataset: { scope: value || 'semua' },
+      onclick: () => { A.prefs.homeScope = value; A.savePrefs(); A.refresh(); }
+    }, label + ' ' + count);
+    /* Saringan hanya muncul bila memang ada lebih dari satu kelompok. */
+    const filters = Object.keys(counts).length < 2 ? null : el('div', { class: 'chip-scroll scope-filter', role: 'group', 'aria-label': t('home.reminderFilter') },
+      chip('', t('rem.all'), active.length),
+      ['dana', 'aset', 'lain'].filter((k) => counts[k]).map((k) => chip(k, A.scopeName(k === 'lain' ? '' : k), counts[k])));
     return A.section(t('home.reminders'), A.linkButton(t('common.seeAll'), () => A.go('pengingat')),
       late ? el('button', { type: 'button', class: 'notice warn', onclick: A.openActionSheet },
         el('span', null, t(waiting.some(R.holdOf) ? 'ad.notice' : 'rem.overdueNotice', { n: late })), el('strong', null, t('rem.overdueAct'))) : null,
-      el('ul', { class: 'list' }, soon.slice(0, 3).map((r) => {
+      filters,
+      el('ul', { class: 'list home-reminders' }, shown.slice(0, HOME_REMINDERS).map((r) => {
         const days = R.daysUntil(today, r.dueDate);
         const info = A.categoryInfo(r.category, 'pengeluaran', A.store.data.settings);
         return el('li', null, el('button', { type: 'button', class: 'tx', onclick: () => A.openReminderForm({ reminder: r }) },
           el('span', { class: 'tx-icon reminder' }, A.icon(info.icon)),
           el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, r.title),
-            el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })))),
+            el('span', { class: 'tx-sub rem-sub' }, A.scopeTag(r), A.statusBadge(r), A.autoBadge(r), el('span', null, A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })))),
           el('span', { class: 'tx-side' }, el('span', { class: 'due due-' + R.group(r, today) }, R.dueText(days, A.lang)),
             r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null)));
-      })));
+      })),
+      shown.length > HOME_REMINDERS ? el('p', { class: 'field-hint' }, t('home.reminderMore', { n: shown.length - HOME_REMINDERS })) : null);
   }
 
   function insightSection(info, period, main) {
@@ -294,12 +310,13 @@
            layar lebar pengingat tetap di bawah kartu, di kolom kiri. */
         const card = A.assets.homeHero(cardTabs('aset'));
         const reminders = reminderSection();
+        const rate = A.geo.rateCard();
         const wide = A.isWide();
-        root.replaceChildren(...top.concat(A.columns(wide ? [card, reminders] : [card, assetSide, reminders], wide ? assetSide : [])));
+        root.replaceChildren(...top.concat(A.columns((wide ? [card, rate, reminders] : [card, rate, assetSide, reminders]).filter(Boolean), wide ? assetSide : [])));
         restoreSourceScroll(root);
         return;
       }
-      const parts = [A.periodBar(() => A.refresh()), hero(data, info)];
+      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.geo.rateCard()].filter(Boolean);
       const side = [];
 
       if (reviewCount) {

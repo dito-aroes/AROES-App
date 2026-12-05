@@ -136,6 +136,7 @@
     }
 
     function showAmount() {
+      paintDiff();
       const code = state.currency;
       const fee = A.typedValue(state.fee);
       const amount = A.typedValue(state.amount);
@@ -241,17 +242,38 @@
     const remName = el('strong', null);
     const remSub = el('small', null);
     const reminderRow = el('label', { class: 'chip rem-chip reminder-link' }, A.icon('bell'), el('span', { class: 'rem-text' }, remName, remSub), reminderSelect);
-    const reminderHint = el('p', { class: 'field-hint rem-hint' }, t('tx.reminderHint'));
+    const reminderHint = el('p', { class: 'field-hint rem-hint' });
+    /* Mengaitkan pengingat yang masih berjalan sekaligus menyelesaikannya. */
+    let completes = true;
+    const doneToggle = A.ui.toggle(t('tx.reminderDone'), '', true, (v) => { completes = v; paintReminder(); });
+    doneToggle.classList.add('rem-done-toggle');
+    const reminderDiff = A.liveDiff();
+    const reminderBox = el('div', { class: 'rem-link-box' }, doneToggle, reminderHint, reminderDiff);
+    const newLink = () => !editing || tx.reminderId !== state.reminderId;
+    const linkedNow = () => S.data.reminders.find((r) => r.id === state.reminderId);
+    /* Dipanggil juga setiap nominal berubah. */
+    function paintDiff() {
+      const linked = state.type === 'pengeluaran' && state.reminderId ? linkedNow() : null;
+      if (!linked) return reminderDiff.show(0, 0, '');
+      const logged = newLink() ? null : S.data.reminderLog.find((x) => x.txId === tx.id);
+      const estimate = logged ? (logged.currency === state.currency ? logged.estCost : 0)
+        : A.currencyOf(linked) === state.currency ? linked.estCost : 0;
+      reminderDiff.show(A.typedValue(state.amount), estimate, state.currency);
+    }
     reminderSelect.setAttribute('aria-label', t('tx.reminder'));
     function paintReminder() {
       const linked = S.data.reminders.find((r) => r.id === state.reminderId);
       A.setText(remName, linked ? linked.title : state.reminderId ? t('tx.reminderGone') : t('tx.reminderShort'));
       A.setText(remSub, state.reminderId ? t('tx.reminderLinked') : t('common.optional'));
       reminderRow.classList.toggle('on', !!state.reminderId);
-      reminderHint.hidden = reminderRow.hidden || !state.reminderId;
+      reminderBox.hidden = reminderRow.hidden || !state.reminderId;
+      const open = !!linked && window.ArusReminder.isOpen(linked) && newLink();
+      doneToggle.hidden = !open;
+      A.setText(reminderHint, !open ? t('tx.reminderKept') : completes ? A.linkOutcome(linked, state.date) : t('tx.reminderHint'));
+      paintDiff();
     }
     function showReminders() {
-      const active = window.ArusReminder.active(S.data.reminders).slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const active = A.linkableReminders('dana');
       if (state.reminderId && !active.some((r) => r.id === state.reminderId)) {
         const linked = S.data.reminders.find((r) => r.id === state.reminderId);
         active.unshift(linked || { id: state.reminderId, title: t('tx.reminderGone'), dueDate: '' });
@@ -291,6 +313,7 @@
     }
 
     function showDates() {
+      paintReminder();
       const yesterday = A.addDays(today, -1);
       const other = state.date !== today && state.date !== yesterday;
       const picker = el('input', { type: 'date', value: state.date, max: '2100-12-31', 'aria-label': t('tx.date') });
@@ -356,10 +379,17 @@
         raw: editing ? tx.raw || '' : '',
         reminderId: state.type === 'pengeluaran' ? state.reminderId : ''
       };
+      const linked = record.reminderId ? linkedNow() : null;
+      const finishing = !!(linked && completes && newLink() && window.ArusReminder.isOpen(linked));
+      const ops = [editing ? { type: 'txUpdate', tx: record, remember: state.remember } : { type: 'txAdd', tx: record }];
+      let message = t(editing ? 'tx.updated' : 'tx.saved');
+      if (finishing) {
+        const done = A.linkCompletion(linked, { date: record.date, cost: record.amount, fee: record.fee, currency: record.currency, txId: record.id });
+        ops.push(done);
+        message += ' ' + (done.nextDue ? t('rem.completedNext', { date: A.fmtDate(done.nextDue) }) : t('rem.completed'));
+      }
       sheet.close();
-      A.ui.saveFeedback(
-        S.enqueue(editing ? { type: 'txUpdate', tx: record, remember: state.remember } : { type: 'txAdd', tx: record }),
-        t(editing ? 'tx.updated' : 'tx.saved'));
+      A.ui.saveFeedback(S.enqueueMany(ops), message);
       if (!editing) staged.forEach((file) => A.attachments.queue(record.id, file));
     }
 
@@ -435,7 +465,7 @@
       block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips)),
       block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),
       categoryBlock,
-      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderHint),
+      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderBox),
       editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('tx.delete')) : null
     ];
     const saveLabel = editing ? (tx.review ? t('tx.checked') : t('common.saveChanges')) : t('common.save');

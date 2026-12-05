@@ -17,11 +17,11 @@
 
   function timing(r) {
     const time = R.timeOf(r, R.hourTime(A.store.data.settings.notify.hour));
-    const parts = time.split(':').map(Number);
-    const end = parts[0] * 60 + parts[1] + 30;
-    const two = (n) => ('0' + n).slice(-2);
-    const endDate = end >= 1440 ? A.addDays(r.dueDate, 1) : r.dueDate;
-    return { start: compact(r.dueDate, time), end: compact(endDate, two(Math.floor(end / 60) % 24) + ':' + two(end % 60)) };
+    const day = (date) => date.replace(/-/g, '');
+    if (R.isAllDay(r)) return { allDay: true, clock: R.clockMinutes(time), start: day(r.dueDate), end: day(A.addDays(r.dueDate, 1)) };
+    const minutes = R.minutesOf(r);
+    const endDate = R.clockMinutes(time) + minutes >= 1440 ? A.addDays(r.dueDate, 1) : r.dueDate;
+    return { minutes: minutes, start: compact(r.dueDate, time), end: compact(endDate, R.addMinutes(time, minutes)) };
   }
 
   /* Aturan ulang standar kalender. "Tiap tanggal 31" jatuh di akhir bulan. */
@@ -77,13 +77,20 @@
     const made = (now || new Date()).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AROES//Reminders//ID', 'CALSCALE:GREGORIAN'];
     reminders.filter((r) => R.isOpen(r) && A.isDate(r.dueDate)).forEach((r) => {
-      lines.push('BEGIN:VEVENT', 'UID:' + r.id + '@aroes', 'DTSTAMP:' + made, 'DTSTART:' + timing(r).start, 'DURATION:PT30M', 'SUMMARY:' + escape(r.title));
+      const when = timing(r);
+      lines.push('BEGIN:VEVENT', 'UID:' + r.id + '@aroes', 'DTSTAMP:' + made);
+      if (when.allDay) lines.push('DTSTART;VALUE=DATE:' + when.start, 'DTEND;VALUE=DATE:' + when.end);
+      else lines.push('DTSTART:' + when.start, 'DURATION:PT' + when.minutes + 'M');
+      lines.push('SUMMARY:' + escape(r.title));
       if (r.location) lines.push('LOCATION:' + escape(r.location));
       if (r.link) lines.push('URL:' + r.link.replace(/\s/g, ''));
       const rule = C.rule(r);
       if (rule) lines.push('RRULE:' + rule);
       (r.offsets || []).map(Number).concat(0).forEach((days) => {
-        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escape(r.title), 'TRIGGER:' + (days ? '-P' + days + 'D' : 'PT0S'), 'END:VALARM');
+        /* Sepanjang hari mulai tengah malam: peringatannya dihitung ke jam pengingat. */
+        const shift = when.allDay ? when.clock - days * 1440 : 0;
+        const trigger = when.allDay ? (shift < 0 ? '-' : '') + 'PT' + Math.abs(shift) + 'M' : days ? '-P' + days + 'D' : 'PT0S';
+        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escape(r.title), 'TRIGGER:' + trigger, 'END:VALARM');
       });
       lines.push('END:VEVENT');
     });

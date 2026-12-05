@@ -1,5 +1,59 @@
 # Changelog AROES
 
+## 1.8.0 (5 Des 2026), website dan Apps Script
+- Pasang lewat salin template: menu **AROES** di spreadsheet (1. Pasang, 2. Sambungkan HP), tanpa
+  menempel file satu per satu.
+- Sambung dengan kode sekali pakai (30 menit) lewat QR, tautan, atau tempel, tanpa mengetik alamat
+  server dan kode rahasia. Tautan tidak pernah menyambungkan sendiri. Di Safari iPhone muncul langkah
+  salin lalu pasang ke layar utama.
+- Salinan spreadsheet yang sudah dipasang otomatis mendapat kode rahasia baru.
+- File berubah dibanding 1.7.0: server Code.gs, Pasang.gs (baru); web app.js, i18n.js, store.js,
+  styles.css, sw.js, util.js.
+- Memperbarui pemasangan lama: tempel file yang berubah, jalankan `setup` sekali dari editor (supaya
+  izin baru bisa disetujui; kode rahasia tidak berubah), lalu deploy **New version**.
+
+## 1.7.0 (5 Des 2026), website dan Apps Script
+- Pengingat punya kategori terkait: Dana, Aset, atau Lainnya. Beranda menampilkan satu daftar berlabel
+  dengan saringan. Autodebit selalu Dana.
+- Transaksi yang dikaitkan ke pengingat menandainya selesai (sakelar menyala dari awal), dengan selisih
+  dari perkiraan. Aset juga bisa dikaitkan ke pengingat Aset atau Lainnya.
+- Pengingat berulang: tiap jadwal yang selesai atau dibatalkan tercatat sebagai riwayat sendiri;
+  membatalkan bisa "jadwal ini saja" atau "hentikan rutinitas". Detail menampilkan total belanja semua
+  jadwal. Mengubah nominal transaksi ikut memperbarui riwayat.
+- Kartu pengingat lebih ringkas: tombol kecil, tombol lampiran, ikon WhatsApp (Font Awesome Free,
+  CC BY 4.0), selesai berupa ikon centang. Detail pengingat punya tombol sensor.
+- Detail sumber dana menampilkan selisih bulan ini.
+- Kurs sesuai lokasi (opsional): "setara dengan" mata uang setempat dan kartu kurs kecil di Beranda.
+  Catatan developer punya tab Simulasi negara.
+- Tombol Shopee menuju halaman Uang Elektronik; tautan cadangan membuka aplikasinya.
+- Cek saldo, top up, dan update kartu yang dibatalkan kembali ke detail kartu.
+- Zoom tak sengaja dicegah (ketuk dua kali dan cubit). Foto lampiran diperbesar dengan sekali ketuk.
+- Animasi pembuka tampil lagi saat kembali ke AROES, lalu halaman terakhir.
+- Spreadsheet mendapat kolom baru: 1 di Pengingat, 3 di Riwayat Pengingat (dibuat sendiri).
+- File berubah dibanding 1.6.0: server Code.gs, Kurs.gs, Pengingat.gs; web app.js, bantuan.js,
+  excel.js, form-pengingat.js, form-transaksi.js, halaman-aset.js, halaman-atur.js, halaman-beranda.js,
+  halaman-dana.js, halaman-pengingat.js, i18n.js, ikon-whatsapp.svg (baru), index.html, kartu.js,
+  kunci.js, lampiran.js, lokasi.js (baru), pengingat-core.js, splash.js, store.js, styles.css, sw.js,
+  ui.js, util.js.
+- Dari server 1.3.0 langsung ke 1.7.0: tempel Code.gs, Kalender.gs, Kurs.gs, Pengingat.gs, dan Push.gs,
+  lalu deploy sekali.
+
+## 1.6.0 (5 Des 2026), website dan Apps Script
+- Impor data di Pengaturan: memulihkan catatan dari file Excel hasil Ekspor, misalnya sesudah Hapus
+  data. Hanya menambah yang belum ada, dengan verifikasi Face ID, passcode, atau kode email. Autodebit
+  yang jatuh temponya sudah lewat ditahan untuk diperiksa.
+- File ekspor kini berisi cadangan untuk Impor data. File ekspor dari versi sebelumnya tidak bisa diimpor.
+- Pengingat punya lama acara: 30 menit, 1 jam, sepanjang hari, atau jam selesai sendiri. Ikut ke Google
+  Calendar, Apple Calendar, file .ics, dan Excel.
+- Jam pengingat ditulis 12 jam dengan AM/PM, dengan pemilih jam sendiri (jam, menit, AM/PM) apa pun
+  format jam di HP. Jam transaksi dan notifikasi tetap 24 jam.
+- Spreadsheet mendapat 1 kolom baru di sheet Pengingat (dibuat sendiri; setup tidak perlu).
+- File berubah dibanding 1.5.0: server Code.gs, Kalender.gs, Pengingat.gs; web excel.js,
+  form-pengingat.js, halaman-atur.js, halaman-pengingat.js, i18n.js, kalender.js, kunci.js,
+  pengingat-core.js, store.js, styles.css, sw.js, ui.js, util.js.
+- Dari server 1.3.0 langsung ke 1.6.0: tempel Code.gs, Kalender.gs, Pengingat.gs, dan Push.gs, lalu
+  deploy sekali.
+
 ## 1.5.0 (5 Des 2026), hanya website
 - Kartu e-money: pilih Tokopedia atau Shopee untuk top up, cek, dan update saldo. Ditanyakan sekali saat
   pertama dipakai, bisa diganti di Pengaturan, dan bisa dipindah sekali jalan di panelnya.

@@ -21,10 +21,11 @@
      Tokopedia untuk aplikasi iOS dan Android-nya. */
   const TOKOPEDIA_PATH = 'digital/form?category_id=34';
   const TOKOPEDIA_WEB = 'https://www.tokopedia.com/top-up/';
-  /* Shopee tidak menyediakan tautan resmi langsung ke Uang Elektronik, jadi
-     aplikasinya dibuka dan menunya disebutkan di AROES. */
+  /* Halaman Uang Elektronik Shopee. Bila HP tidak meneruskannya ke aplikasi,
+     tersedia tautan cadangan yang membuka aplikasinya saja. */
+  const SHOPEE_PAGE = 'shopee.co.id/produk-digital/m/emoney';
+  const SHOPEE_WEB = 'https://' + SHOPEE_PAGE;
   const SHOPEE_APP = 'shopeeid://';
-  const SHOPEE_WEB = 'https://shopee.co.id/produk-digital/lainnya';
   const STORES = { tokopedia: 'Tokopedia', shopee: 'Shopee' };
   const DRAFT = 'arus.topup';
   const NOMINALS = [20000, 50000, 100000, 200000, 500000];
@@ -80,12 +81,23 @@
   C.webLink = (web, store) => ((store || C.store()) === 'shopee' ? SHOPEE_WEB : TOKOPEDIA_WEB + web);
   /* Di Android dipakai tautan intent: bila aplikasinya belum terpasang,
      Chrome membuka halaman webnya. */
+  const intent = (target, fallback) => 'intent://' + target[0] + '#Intent;scheme=' + target[1] + ';package=' + target[2] +
+    ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
   C.appLink = function (web, store) {
     const shopee = (store || C.store()) === 'shopee';
-    if (A.device.type !== 'android') return shopee ? SHOPEE_APP : 'tokopedia://' + TOKOPEDIA_PATH;
-    const target = shopee ? ['home', 'shopeeid', 'com.shopee.id'] : [TOKOPEDIA_PATH, 'tokopedia', 'com.tokopedia.tkpd'];
-    return 'intent://' + target[0] + '#Intent;scheme=' + target[1] + ';package=' + target[2] + ';S.browser_fallback_url=' +
-      encodeURIComponent(C.webLink(web, store)) + ';end';
+    if (A.device.type !== 'android') return shopee ? SHOPEE_WEB : 'tokopedia://' + TOKOPEDIA_PATH;
+    return intent(shopee ? [SHOPEE_PAGE, 'https', 'com.shopee.id'] : [TOKOPEDIA_PATH, 'tokopedia', 'com.tokopedia.tkpd'], C.webLink(web, store));
+  };
+  /* Atribut tombol utama: tautan web dibuka di luar AROES, bukan menggantikannya. */
+  C.appAttrs = function (web, store) {
+    const href = C.appLink(web, store);
+    return href.indexOf('https:') === 0 ? { href: href, target: '_blank', rel: 'noopener noreferrer' } : { href: href };
+  };
+  /* Tautan cadangan di bawah tombol: Shopee membuka aplikasinya, Tokopedia webnya. */
+  C.altLink = function (web, store) {
+    if ((store || C.store()) !== 'shopee') return { href: C.webLink(web, store), target: '_blank', rel: 'noopener noreferrer', text: 'card.openWeb' };
+    const home = A.device.type === 'android' ? intent(['home', 'shopeeid', 'com.shopee.id'], SHOPEE_WEB) : SHOPEE_APP;
+    return { href: home, text: 'card.openHome' };
   };
 
   C.checkedText = function (account, today) {
@@ -276,11 +288,12 @@
     const t = A.t;
     const type = C.typeOf(account.name);
     const name = { store: C.storeName(store) };
+    const alt = C.altLink(type.web, store);
     return [
-      el('a', { class: 'btn btn-secondary btn-block store-app', href: C.appLink(type.web, store), dataset: { store: store }, onclick: () => onLeave() },
+      el('a', Object.assign({ class: 'btn btn-secondary btn-block store-app', dataset: { store: store }, onclick: () => onLeave() }, C.appAttrs(type.web, store)),
         A.icon('link'), t(label || (account.number ? 'card.openCopy' : 'card.openStore'), name)),
       store === 'shopee' ? el('p', { class: 'field-hint store-path' }, t('card.shopeePath')) : null,
-      el('a', { class: 'text-btn store-web', href: C.webLink(type.web, store), target: '_blank', rel: 'noopener noreferrer', onclick: () => onLeave() }, t('card.openWeb', name))
+      el('a', { class: 'text-btn store-web', href: alt.href, target: alt.target || null, rel: alt.rel || null, onclick: () => onLeave() }, t(alt.text, name))
     ];
   }
   /* Pindah aplikasi untuk kali ini saja; pilihan utamanya tidak berubah. */
@@ -325,7 +338,7 @@
   }
 
   /* ---------- Cek saldo ---------- */
-  C.check = function (id, seenValue) {
+  C.check = function (id, seenValue, back) {
     const t = A.t;
     const S = A.store;
     const card = A.accountInfo(id, S.data.settings);
@@ -418,8 +431,9 @@
       const ops = C.checkOps(now.account, now.value, now.balance, state.choice, {
         category: state.category, note: t('card.spendNote'), from: state.from, payment: now.payment
       });
+      const sent = S.enqueueMany(ops);
       sheet.close();
-      A.ui.saveFeedback(S.enqueueMany(ops), t('card.saved', { name: card.name }));
+      A.ui.saveFeedback(sent, t('card.saved', { name: card.name }));
     }
 
     seen.addEventListener('input', draw);
@@ -443,7 +457,7 @@
     sheet = A.ui.sheet({
       title: t(tap ? 'card.checkTitle' : 'card.enterTitle', { name: card.name }),
       className: 'sheet-form sheet-card',
-      onClose: () => document.removeEventListener('arus-privacy', onPrivacy),
+      onClose: () => { document.removeEventListener('arus-privacy', onPrivacy); if (back && !A.ui.closingAll) back(); },
       footer: foot.nodes,
       body: [
         /* Di iPhone hanya Shopee yang bisa, jadi tidak ada yang perlu dipilih. */
@@ -465,12 +479,13 @@
   /* ---------- Update saldo ---------- */
   /* Menulis saldo ke chip dilakukan oleh Tokopedia atau Shopee; AROES hanya mengantar ke
      sana, lalu mencatat hasilnya lewat panel cek saldo. */
-  C.update = function (id) {
+  C.update = function (id, unused, back) {
     const t = A.t;
     const card = A.accountInfo(id, A.store.data.settings);
     const type = C.typeOf(card.name);
     const waiting = C.recentTopUps(A.store.data.transactions, card, A.today())[0];
     let sheet = null;
+    let onward = false;
     let store = C.store();
     const how = el('p', { class: 'field-hint card-howto' });
     const links = el('div', { class: 'card-links' });
@@ -482,7 +497,8 @@
     sheet = A.ui.sheet({
       title: t('card.updateTitle', { name: card.name }),
       className: 'sheet-form sheet-card sheet-update',
-      footer: [el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => { sheet.close(); C.check(id); } }, t('card.updateDone'))],
+      onClose: () => { if (back && !onward && !A.ui.closingAll) back(); },
+      footer: [el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => { onward = true; sheet.close(); C.check(id, undefined, back); } }, t('card.updateDone'))],
       body: [
         waiting ? el('p', { class: 'notice info' }, t('card.updateWaiting', {
           amount: A.money(A.insights.received(waiting), card.currency), date: A.fmtDate(waiting.date, { day: 'numeric', month: 'short' })
@@ -495,7 +511,7 @@
   };
 
   /* ---------- Top up ---------- */
-  C.topUp = function (id, preset) {
+  C.topUp = function (id, preset, back) {
     const t = A.t;
     const S = A.store;
     const card = A.accountInfo(id, S.data.settings);
@@ -591,9 +607,10 @@
         ops = [{ type: 'txAdd', tx: C.newTopUp(card, state.from, value, cost) }];
       }
       C.forget();
+      const sent = ops.length ? S.enqueueMany(ops) : null;
       sheet.close();
-      if (!ops.length) return A.refresh();
-      A.ui.saveFeedback(S.enqueueMany(ops), t(C.usesStore(card) ? 'card.recorded' : 'card.recordedPlain'));
+      if (!sent) return A.refresh();
+      A.ui.saveFeedback(sent, t(C.usesStore(card) ? 'card.recorded' : 'card.recordedPlain'));
     }
 
     amount.addEventListener('input', draw);
@@ -606,7 +623,7 @@
     sheet = A.ui.sheet({
       title: t('card.topupTitle', { name: card.name }),
       className: 'sheet-form sheet-card',
-      onClose: () => { document.removeEventListener('arus-privacy', onPrivacy); A.refresh(); },
+      onClose: () => { document.removeEventListener('arus-privacy', onPrivacy); A.refresh(); if (back && !A.ui.closingAll) back(); },
       footer: foot.nodes,
       body: [
         el('div', { class: 'field-group' }, A.ui.field(t('card.nominal', { code: code }), amount), rupiah ? amountChips(NOMINALS, amount, number, draw) : null),
@@ -689,9 +706,10 @@
   /* Tombol di daftar kartu dan panel sumber dana: Catat saldo dan Top up; di
      Android menjadi Cek saldo, Update saldo, dan Top up. before dipanggil
      untuk menutup panel yang sedang terbuka. */
-  C.actions = function (account, before) {
+  C.actions = function (account, before, back) {
     const t = A.t;
-    const go = (open) => () => { if (before) before(); open(account.id); };
+    /* back: ke mana kembali sesudah panelnya ditutup (detail kartu). */
+    const go = (open) => () => { if (before) before(); open(account.id, undefined, back); };
     const tap = C.canTap(account);
     return el('div', { class: (tap ? 'three-cols' : 'two-cols') + ' card-actions' },
       el('button', { type: 'button', class: 'btn btn-primary', dataset: { card: 'check' }, onclick: go(C.check) }, A.icon(tap ? 'sync' : 'check'), t(tap ? 'card.check' : 'card.enter')),

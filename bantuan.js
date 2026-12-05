@@ -189,7 +189,10 @@
       holder.replaceChildren(el('p', { class: 'loading-line' }, el('span', { class: 'spinner' }), t('set.logLoading')));
       try {
         let nodes;
-        if (current === 'app') {
+        if (current === 'sim') {
+          shown = 'simulasi: ' + (A.geo.simulating() || '-');
+          nodes = A.geo.devPanel();
+        } else if (current === 'app') {
           const list = H.entries().concat(await fromWorker()).sort((a, b) => b.at - a.at);
           const info = appInfo();
           shown = asText(info, list);
@@ -215,7 +218,7 @@
       }
     }
 
-    const tabs = A.ui.segmented([{ value: 'app', label: t('dev.app') }, { value: 'server', label: 'Server' }, { value: 'notif', label: t('dev.notif') }], tab, (v) => { tab = v; show(); }, t('dev.title'));
+    const tabs = A.ui.segmented([{ value: 'app', label: t('dev.app') }, { value: 'server', label: 'Server' }, { value: 'notif', label: t('dev.notif') }, { value: 'sim', label: t('dev.sim') }], tab, (v) => { tab = v; show(); }, t('dev.title'));
     A.ui.sheet({
       title: t('dev.title'),
       className: 'sheet-form sheet-dev',
@@ -225,6 +228,7 @@
         el('button', {
           type: 'button', class: 'btn btn-secondary dev-clear', onclick: async () => {
             if (tab === 'notif') return A.ui.toast(t('dev.keepNotif'), 'info');
+            if (tab === 'sim') { A.geo.simulate(''); A.refresh(); return show(); }
             if (tab === 'server') {
               try { await A.api('devlog', { clear: true }); } catch (e) { return A.ui.toast(A.errorText(e.code), 'error'); }
             } else {

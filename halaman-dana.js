@@ -148,6 +148,8 @@
       el('div', null,
         el('div', { class: 'hero-label' }, A.eyeLabel(t(info.limit === null ? 'credit.bill' : 'credit.remaining'))),
         A.bigMoney(value, code),
+        A.geo.line(value, code),
+        monthActivity(flow, code),
         code !== main && value ? el('p', { class: 'estimate-line' }, A.estimateLine([{ currency: code, amount: value }], main, 'cur.approx')) : null,
         info.limit === null ? el('p', { class: 'field-hint' }, t('credit.noLimit')) : A.creditMeter(info, code),
         info.limit === null && info.extra ? el('p', { class: 'field-hint' }, t('credit.extra', { amount: A.money(info.extra, code) })) : null),
@@ -186,6 +188,20 @@
   }
 
   /* ---------- Panel satu sumber dana ---------- */
+  /* Selisih bulan ini di bawah saldo, sama dengan ringkasan di kartu daftar. */
+  function monthActivity(flow, code) {
+    const t = A.t;
+    const came = A.cents(flow.income + flow.transferIn);
+    const went = A.cents(flow.expense + flow.transferOut);
+    if (!came && !went) return el('p', { class: 'month-net' }, t('acc.quiet'));
+    const net = A.cents(came - went);
+    const hidden = A.privacy.hidden;
+    const sign = hidden ? '' : net > 0 ? '+' : '';
+    return el('div', { class: 'month-box' },
+      el('p', { class: 'month-net' + (hidden || !net ? '' : net > 0 ? ' up' : ' down') }, t('acc.monthNet', { amount: sign + A.money(net, code) })),
+      el('p', { class: 'field-hint month-sides' }, t('acc.monthSides', { in: A.money(came, code), out: A.money(went, code) })));
+  }
+
   A.openAccountSheet = function (id) {
     if (id === 'talangan') return openOwed();
     const t = A.t;
@@ -209,6 +225,8 @@
         el('div', null,
           el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.balance'))),
           A.bigMoney(balance, code),
+          A.geo.line(balance, code),
+          monthActivity(flow, code),
           code !== main && balance ? el('p', { class: 'estimate-line' }, A.estimateLine([{ currency: code, amount: balance }], main, 'cur.approx')) : null,
           A.cards.is(current)
             ? el('p', { class: 'field-hint card-when' }, A.cards.updatedText(current, S.data.transactions), el('br'), A.cards.checkedText(current, today))
@@ -318,7 +336,7 @@
       body: [
         numbers,
         /* Kartu e-money: saldonya diisi lewat "Cek saldo". */
-        A.cards.is(account) ? A.cards.actions(account, () => sheet.close()) : null,
+        A.cards.is(account) ? A.cards.actions(account, () => sheet.close(), () => A.openAccountSheet(id)) : null,
         currencyRow,
         kindBox,
         isCredit ? creditEditor(account, () => sheet.close()) : null,
@@ -356,6 +374,7 @@
       el('div', { class: 'hero-balance' },
         el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.total')), el('span', { class: 'hero-range' }, t('acc.count', { n: accounts.filter(A.insights.holds).length }))),
         A.bigMoney(A.insights.totalBalance(data.transactions, accounts, main), main),
+        A.geo.line(A.insights.totalBalance(data.transactions, accounts, main), main),
         A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         A.creditSummary(data, accounts),
         el('p', { class: 'fee-note' }, t('acc.monthFlow', { in: A.money(all.income, main), out: A.money(all.expense, main) })),
@@ -374,6 +393,12 @@
     });
   }
 
+  /* Di luar negeri: padanan dalam mata uang setempat. */
+  const equalNote = (amount, code) => {
+    const text = A.geo.equivalent(amount, code);
+    return text ? el('span', { class: 'tx-sub geo-equal' }, el('span', null, text)) : null;
+  };
+
   function accountRow(data, account, balance, share, today) {
     const t = A.t;
     const flow = A.insights.accountFlow(data.transactions, account.id, month(today));
@@ -386,7 +411,7 @@
         : t('acc.quiet')));
     return el('li', null, el('button', { type: 'button', class: 'fund', dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id) },
       el('span', { class: 'tx-icon' }, A.icon(account.icon)),
-      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub),
+      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(balance, account.currency)),
       el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency)),
       el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
       account.number ? A.ui.numberLine(account) : null);
@@ -404,7 +429,7 @@
       type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
     },
     el('span', { class: 'tx-icon' }, A.icon(account.icon)),
-    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub),
+    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
     el('span', { class: 'tx-amount stacked' }, A.money(info.limit === null ? info.used : info.remaining, account.currency),
       el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
     el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),

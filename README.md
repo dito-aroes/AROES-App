@@ -13,18 +13,48 @@ meminta password atau PIN mobile banking.
 | Bagian | Isi | Dipakai di |
 | --- | --- | --- |
 | Folder utama (`index.html`, `*.js`, ikon, dan lainnya) | Website aplikasi | GitHub Pages (langkah 2) |
-| Folder [`server/`](server) | 10 file Google Apps Script | script.google.com (langkah 1) |
+| Folder [`server/`](server) | 11 file Google Apps Script | script.google.com (langkah 1) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Perubahan tiap versi, termasuk file yang berubah | Saat memperbarui |
 
 Yang perlu disiapkan: akun Google, akun GitHub gratis, dan HP. Langkah 1 dan 2 lebih nyaman di
 komputer.
+
+## Cara termudah: salin template
+
+Kalau kamu diberi **tautan salin template** AROES, tidak perlu menempel file dan tidak perlu GitHub.
+Lebih nyaman di komputer.
+
+1. Buka tautannya, klik **Make a copy** (Buat salinan). Salinannya menjadi milikmu sendiri.
+2. Muat ulang halaman bila menu **AROES** belum muncul. Pilih **AROES**, **1. Pasang AROES**. Setujui
+   izinnya (**Advanced**, **Go to … (unsafe)**, **Allow**; centang semua bila ada kotaknya), lalu pilih
+   menu itu sekali lagi.
+3. **Extensions**, **Apps Script**, **Deploy**, **New deployment**, roda gigi, **Web app**. **Execute
+   as: Me**, **Who has access: Anyone**, **Deploy**. Salin **Web app URL** yang berakhiran `/exec`.
+4. Kembali ke spreadsheet, **AROES**, **2. Sambungkan HP**, tempel alamatnya, **Buat kode sambung**.
+5. Di HP, pindai QR atau buka tautannya:
+   - **iPhone:** di Safari salin kodenya, **Bagikan**, **Tambah ke Layar Utama**, buka AROES dari
+     ikonnya, tempel, **Pakai kode sambung**.
+   - **Android atau komputer:** ketuk **Pakai kode sambung**, lalu pasang dari menu browser.
+
+Kode sambung berlaku 30 menit dan hanya sekali. Pakai hanya kode dari spreadsheet milikmu sendiri.
+Website yang dibuka adalah `https://dito-aroes.github.io/AROES-App/`: datamu tetap di Google-mu, tetapi
+kamu memercayai kode website yang disajikan pemiliknya. Ingin website sendiri? Ikuti langkah 2, lalu
+isi Script Properties bernama `SITUS` dengan alamatmu.
+
+### Membuat template (untuk yang membagikan)
+
+1. Buat Google Sheet **baru yang kosong**. Jangan menyalin spreadsheet berisi datamu.
+2. **Extensions**, **Apps Script**: buat 11 file seperti di langkah 1, tambahkan **Drive API v3**,
+   **Save**. Jangan menjalankan fungsi apa pun dan jangan deploy.
+3. **Share**, **General access: Anyone with the link**, peran **Viewer**.
+4. Salin alamat spreadsheet, ganti bagian `/edit…` di ujungnya dengan `/copy`. Itu tautan salinnya.
 
 ## Langkah 1: server dan database pribadi di Google
 
 Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode rahasia**.
 
 1. Buka [script.google.com](https://script.google.com), pilih **New project**, beri nama `AROES`.
-2. Buat 10 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
+2. Buat 11 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
    tempel isi file yang sesuai. File `Code.gs` bawaan cukup diganti isinya. Di GitHub, buka file lalu
    ketuk ikon **Copy raw file** untuk menyalin seluruh isinya.
 
@@ -40,6 +70,7 @@ Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode 
    | Aset | [server/Aset.gs](server/Aset.gs) |
    | Bantuan | [server/Bantuan.gs](server/Bantuan.gs) |
    | Kalender | [server/Kalender.gs](server/Kalender.gs) |
+   | Pasang | [server/Pasang.gs](server/Pasang.gs) |
 
 3. Di samping **Services**, klik **+**, pilih **Drive API** versi **v3**, lalu **Add**
    ([panduan layanan Drive](https://developers.google.com/apps-script/advanced/drive)). Tanpa ini baca
@@ -160,6 +191,30 @@ Nilai `app` yang dikenali: `myBCA`, `Livin'`, `BRImo`, `Jenius`, `GoPay`, `OVO`,
 Sesudah transaksi kecil pertama, cek ikon gerigi, **Log notifikasi**. Pembaca notifikasi dibuat dari
 contoh buatan, jadi periksa catatan pertamamu.
 
+## Pengingat, cadangan, dan impor data
+
+- **Terkait dengan:** pilih Dana, Aset, atau Lainnya. Pengingat Dana dan Lainnya bisa dikaitkan saat
+  mencatat transaksi; Aset dan Lainnya saat menambah atau mengubah aset. Menyimpan dengan kaitan itu
+  menandai pengingatnya selesai.
+- **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
+  total belanjanya di detail pengingat.
+- **Kurs sesuai lokasi:** ikon gerigi, **Lokasi dan kurs setempat**. Lokasi dibaca paling sering sekali
+  per 6 jam, koordinatnya dibulatkan dan dikirim ke server Google-mu sendiri; yang disimpan hanya kode
+  negara.
+- **Lama acara:** di form pengingat pilih jam mulai, lalu 30 menit, 1 jam, **Sepanjang hari**, atau
+  **Tentukan jam**. Jam pengingat memakai AM/PM. Pada sepanjang hari, jam yang diisi menjadi jam
+  notifikasi.
+- **Cadangan:** ikon gerigi, **Ekspor semua ke Excel**. Simpan file `.xlsx`-nya di tempat yang hanya
+  kamu bisa buka, karena isinya seluruh catatan keuanganmu.
+- **Impor data:** ikon gerigi, **Impor data**, **Impor dari file Excel**, pilih file hasil ekspor,
+  periksa jumlah isinya, lalu verifikasi. Butuh internet dan server minimal 1.6.0.
+  - Hanya menambah yang belum ada. Data sekarang tidak ditimpa atau dihapus.
+  - Catatan yang dihapus sesudah file dibuat akan muncul lagi. Yang diisi ulang manual bisa dobel.
+  - Lampiran kembali bila foldernya masih ada di Google Drive (sampah Drive sekitar 30 hari).
+  - Pakai file asli dari tombol Ekspor. File yang disimpan ulang aplikasi lain bisa kehilangan
+    cadangannya.
+- **Hapus data:** ekspor dulu bila ingin bisa memulihkannya.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |
@@ -171,6 +226,10 @@ contoh buatan, jadi periksa catatan pertamamu.
 | Transaksi tidak tercatat otomatis | Log notifikasi kosong berarti masalahnya di Pintasan atau makro |
 | Tampilan belum berubah sesudah update | Tutup penuh AROES lalu buka, dua kali |
 | Pesan "server masih versi lama" | Tempel file server yang berubah, lalu deploy **New version** |
+| Menu **AROES** tidak muncul di spreadsheet | Muat ulang halaman; skripnya harus menempel di spreadsheet (dibuka dari **Extensions**) |
+| Kode sambung ditolak | Buat yang baru: berlaku 30 menit dan sekali pakai; server minimal 1.8.0 |
+| Lokasi tidak terbaca | Izin lokasi untuk AROES atau browser; server sudah 1.7.0; coba **Cek lokasi sekarang** |
+| File tidak bisa diimpor | Hanya file ekspor AROES 1.6.0 atau lebih baru, tanpa disimpan ulang aplikasi lain |
 
 ## Memperbarui versi
 
@@ -194,6 +253,8 @@ contoh buatan, jadi periksa catatan pertamamu.
 
 ## Batasan
 
+- Kurs sesuai lokasi hanya perkiraan. Negara dicari lewat layanan peta Google di server-mu; iPhone bisa
+  menanyakan izin lokasi lagi dari waktu ke waktu.
 - Aplikasi web tidak bisa membaca chip kartu e-money. Saldo dibaca di Tokopedia, Shopee, atau aplikasi
   bank, lalu diketik atau diambil dari screenshot. Tombol Cek saldo dan Update saldo tersedia di Android,
   dan di iPhone hanya untuk Mandiri e-money lewat Shopee. Jenis kartu yang terbaca tergantung aplikasinya.
@@ -202,6 +263,12 @@ contoh buatan, jadi periksa catatan pertamamu.
 - Layanan gratis Google punya [kuota harian](https://developers.google.com/apps-script/guides/services/quotas).
 - Jangan mengubah atau menghapus kolom di Google Sheet.
 - Jam transaksi otomatis dari bank memakai WIB.
+
+## Ikon pihak ketiga
+
+`web/ikon-whatsapp.svg` adalah ikon WhatsApp dari [Font Awesome Free 7.3.1](https://fontawesome.com),
+dipakai tanpa diubah, lisensi [CC BY 4.0](https://fontawesome.com/license/free). WhatsApp adalah merek
+milik pemiliknya; ikon ini hanya menandai tombol yang membuka WhatsApp.
 
 ## Masukan
 

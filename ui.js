@@ -70,7 +70,12 @@
     };
   }
   UI.hasLayer = () => stack.length > 0;
-  UI.closeAll = () => { for (let i = stack.length; i > 0 && stack.length; i--) stack[stack.length - 1].escape(); };
+  /* Menutup semua lapisan: panel yang ditutup begini tidak membuka lagi panel asalnya. */
+  UI.closingAll = false;
+  UI.closeAll = () => {
+    UI.closingAll = true;
+    try { for (let i = stack.length; i > 0 && stack.length; i--) stack[stack.length - 1].escape(); } finally { UI.closingAll = false; }
+  };
   UI.isTop = (node) => stack.length > 0 && stack[stack.length - 1].node === node;
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && stack.length && !(A.lock && A.lock.sealed())) stack[stack.length - 1].escape();
@@ -276,9 +281,36 @@
 
   UI.optTag = () => el('small', { class: 'opt' }, ' (' + A.t('common.optional') + ')');
 
+  /* Pemilih jam 12 jam dengan AM/PM, apa pun format jam di HP (input jam bawaan
+     mengikuti setelan HP). "value" tetap "HH:mm" 24 jam seperti input jam. */
+  UI.timeField = function (value, name) {
+    const two = (n) => String(n).padStart(2, '0');
+    const select = (part, list) => el('select', { class: 't12-' + part, 'aria-label': name + ', ' + A.t('time.' + part) },
+      list.map((x) => el('option', { value: x[0] }, x[1])));
+    const hour = select('hour', Array.from({ length: 12 }, (_, i) => [String(i || 12), String(i || 12)]));
+    const minute = select('minute', Array.from({ length: 60 }, (_, i) => [two(i), two(i)]));
+    const period = select('period', [['AM', 'AM'], ['PM', 'PM']]);
+    const node = el('div', { class: 'time12', role: 'group', 'aria-label': name }, hour, minute, period);
+    Object.defineProperty(node, 'value', {
+      get: () => two((Number(hour.value) % 12) + (period.value === 'PM' ? 12 : 0)) + ':' + minute.value,
+      set: (v) => {
+        if (!window.ArusReminder.isTime(v)) return;
+        const h = Number(v.slice(0, 2));
+        hour.value = String(h % 12 || 12);
+        minute.value = v.slice(3, 5);
+        period.value = h < 12 ? 'AM' : 'PM';
+      }
+    });
+    node.focus = () => hour.focus();
+    node.labelTarget = hour;
+    node.value = value;
+    return node;
+  };
+
   UI.field = function (label, control, hint, optional) {
-    const id = control.id || 'f' + Math.random().toString(36).slice(2, 8);
-    control.id = id;
+    const target = control.labelTarget || control;
+    const id = target.id || 'f' + Math.random().toString(36).slice(2, 8);
+    target.id = id;
     return el('div', { class: 'field' }, el('label', { for: id }, label, optional ? UI.optTag() : null), control, hint ? el('p', { class: 'field-hint' }, hint) : null);
   };
 

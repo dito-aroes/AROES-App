@@ -2,7 +2,8 @@
  * AROES - APLIKASI WEB
  * File   : excel.js
  * Fungsi : Membuat file Excel (.xlsx) langsung di HP, tanpa server
- *          tambahan dan tanpa library luar.
+ *          tambahan dan tanpa library luar. File ekspor juga membawa
+ *          cadangan lengkap untuk "Impor data", dan dibaca lagi di sini.
  * ===================================================================== */
 (function () {
   'use strict';
@@ -128,7 +129,23 @@
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   }
 
-  X.workbook = function (sheets) {
+  /* ---------- Cadangan di dalam file ----------
+     Disimpan sebagai bagian XML tersendiri (tidak tampil di lembar mana pun),
+     yang tetap ikut bila file disimpan ulang dengan Excel. */
+  const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+  function toBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  }
+  const backupParts = (backup) => [
+    { name: 'customXml/item1.xml', text: XML + '<aroesBackup xmlns="urn:aroes:backup" version="1">' + toBase64(encoder.encode(JSON.stringify(backup))) + '</aroesBackup>' },
+    { name: 'customXml/itemProps1.xml', text: XML + '<ds:datastoreItem ds:itemID="{6A0F3B1E-8C5D-4E2A-9B47-1D2E5F7A9C31}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="urn:aroes:backup"/></ds:schemaRefs></ds:datastoreItem>' },
+    { name: 'customXml/_rels/item1.xml.rels', text: XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + REL_TYPE + 'customXmlProps" Target="itemProps1.xml"/></Relationships>' }
+  ];
+
+  X.workbook = function (sheets, backup) {
     const used = new Set();
     sheets.forEach((s) => s.rows.forEach((row) => row.forEach((v) => { if (isRich(v) && v.type === 'money') used.add(v.currency); })));
     used.delete('IDR');
@@ -140,7 +157,8 @@
           '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
           '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
           '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
-          sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>'
+          sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') +
+          (backup ? '<Override PartName="/customXml/itemProps1.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/>' : '') + '</Types>'
       },
       {
         name: '_rels/.rels',
@@ -156,18 +174,20 @@
         name: 'xl/_rels/workbook.xml.rels',
         text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
           sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
-          '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+          '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + REL_TYPE + 'styles" Target="styles.xml"/>' +
+          (backup ? '<Relationship Id="rId' + (sheets.length + 2) + '" Type="' + REL_TYPE + 'customXml" Target="../customXml/item1.xml"/>' : '') + '</Relationships>'
       },
       { name: 'xl/styles.xml', text: styles(currencies) }
     ];
     sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', text: worksheet(s, currencies) }));
+    if (backup) files.push(...backupParts(backup));
     return zip(files);
   };
 
   /* ---------- Isi laporan ----------
      Angka tiap mata uang tidak pernah dijumlahkan campur; gabungannya hanya
      satu baris perkiraan yang diberi label. */
-  X.report = function (data) {
+  X.report = function (data, backup) {
     const t = A.t;
     const I = A.insights;
     const settings = data.settings;
@@ -304,50 +324,177 @@
       const held = window.ArusReminder.holdOf(r);
       return held ? name + ' (' + t('ad.held') + ': ' + t('ad.inbox.' + held.reason) + ')' : name;
     };
+    const timeOf = (r) => {
+      const R = window.ArusReminder;
+      if (R.isAllDay(r)) return t('rem.end.allday');
+      const from = R.timeOf(r, R.hourTime((data.settings.notify || {}).hour || 8));
+      return A.fmtClock(from) + ' – ' + A.fmtClock(R.addMinutes(from, R.minutesOf(r)));
+    };
     const reminders = {
       name: t('xl.sheetReminders'), filter: true,
       columns: [col(t('xl.title'), 30), col(t('xl.due'), 13, 'date'), col(t('xl.category'), 18), col(t('xl.estimate'), 18), col(t('xl.repeat'), 18), col(t('xl.autodebit'), 30),
-        col(t('xl.notify'), 44), col(t('xl.location'), 28), col(t('xl.link'), 32), col(t('xl.phone'), 18), col(t('xl.note'), 32), col(t('xl.status'), 16), col(t('xl.proof'), 60)],
+        col(t('xl.notify'), 44), col(t('xl.location'), 28), col(t('xl.link'), 32), col(t('xl.phone'), 18), col(t('xl.note'), 32), col(t('xl.status'), 16), col(t('xl.proof'), 60), col(t('xl.time'), 22), col(t('rem.fieldScope'), 16)],
       rows: data.reminders.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map((r) => [
         r.title, r.dueDate, cat(r.category, 'pengeluaran'), money(r.estCost || 0, A.currencyOf(r)), repeat(r), debit(r),
-        (r.offsets || []).concat(0).map((o) => window.ArusReminder.offsetLabel(o, A.lang)).join(', ') + ' (' + A.fmtTime(window.ArusReminder.timeOf(r, window.ArusReminder.hourTime((data.settings.notify || {}).hour || 8))) + ')',
+        (r.offsets || []).concat(0).map((o) => window.ArusReminder.offsetLabel(o, A.lang)).join(', ') + ' (' + A.fmtClock(window.ArusReminder.timeOf(r, window.ArusReminder.hourTime((data.settings.notify || {}).hour || 8))) + ')',
         r.location || '', r.link || '', r.phone || '', r.note || '',
         t('rem.status.' + window.ArusReminder.statusOf(r)),
-        (r.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' ')])
+        (r.attachments || []).map((f) => 'https://drive.google.com/file/d/' + f.id + '/view').join(' '), timeOf(r), t('rem.scope.' + (window.ArusReminder.scopeOf(r) || 'lain'))])
     };
     const reminderLog = {
       name: t('xl.sheetReminderLog'), filter: true,
-      columns: [col(t('xl.title'), 30), col(t('xl.doneDate'), 15, 'date'), col(t('xl.due'), 13, 'date'), col(t('xl.cost'), 18), col(t('xl.fee'), 14), col(t('xl.note'), 32)],
-      rows: data.reminderLog.slice().sort((a, b) => a.doneDate.localeCompare(b.doneDate)).map((r) => [r.title, r.doneDate, r.dueDate, money(r.cost || 0, A.currencyOf(r)), money(r.fee || 0, A.currencyOf(r)), r.note || ''])
+      columns: [col(t('xl.title'), 30), col(t('xl.doneDate'), 15, 'date'), col(t('xl.due'), 13, 'date'), col(t('xl.cost'), 18), col(t('xl.fee'), 14), col(t('xl.note'), 32), col(t('xl.status'), 16), col(t('xl.estimate'), 18)],
+      rows: data.reminderLog.slice().sort((a, b) => a.doneDate.localeCompare(b.doneDate)).map((r) => [r.title, r.doneDate, r.dueDate, money(r.cost || 0, A.currencyOf(r)), money(r.fee || 0, A.currencyOf(r)), r.note || '', t('rem.status.' + (r.action === 'batal' ? 'batal' : 'selesai')), r.estCost ? money(r.estCost, A.currencyOf(r)) : ''])
     };
-    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog, assetSheet, assetHistorySheet]);
+    return X.workbook([transactions, fundSheet, summary, byCategory, byMonth, reminders, reminderLog, assetSheet, assetHistorySheet], backup);
   };
 
+  /* ---------- Ekspor ---------- */
+  /* Cadangan diambil dari server. Bila tidak bisa, Excel tetap dibuat tanpa
+     cadangan dan alasannya diberitahukan. */
+  async function fetchBackup() {
+    const S = A.store;
+    if (!S.config) return { why: 'export.noBackup' };
+    await S.sync();
+    if (A.serverTooOld(S.data.version, A.SERVER_IMPORT)) return { why: 'export.oldServer' };
+    try {
+      const res = await A.api('backup', {}, null, 120000);
+      return { backup: res.backup, why: '' };
+    } catch (e) {
+      return { why: e.code === 'unknown_action' ? 'export.oldServer' : 'export.noBackup' };
+    }
+  }
+
+  function download(file) {
+    const url = URL.createObjectURL(file);
+    const link = A.el('a', { href: url, download: file.name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  /* iPhone hanya membuka lembar Bagikan langsung dari ketukan. Bila menunggu
+     server terlalu lama, ketukan kedua diminta di sini. */
+  function readySheet(file, note) {
+    let sheet = null;
+    const share = A.el('button', {
+      type: 'button', class: 'btn btn-primary btn-block export-share',
+      onclick: async () => {
+        try {
+          await navigator.share({ files: [file] });
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+          download(file);
+        }
+        sheet.close();
+      }
+    }, A.icon('download'), A.t('export.share'));
+    sheet = A.ui.sheet({
+      title: A.t('export.readyTitle'), className: 'sheet-export',
+      body: [A.el('p', { class: 'row-hint' }, file.name), note ? A.el('p', { class: 'notice info' }, note) : null],
+      footer: share
+    });
+  }
+
+  let exporting = false;
   /* Di iPhone membuka lembar Bagikan (Simpan ke File, Mail, Excel). */
   X.export = async function () {
+    if (exporting) return;
+    exporting = true;
+    const toast = A.ui.toast(A.t('export.preparing'), 'loading');
     try {
-      const bytes = X.report(A.store.data);
+      const got = await fetchBackup();
+      const bytes = X.report(A.store.data, got.backup);
       const name = 'AROES-' + A.today() + '.xlsx';
       const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       const file = new File([bytes], name, { type: type });
+      const note = got.why ? A.t(got.why) : '';
+      const finish = (message) => (note || message ? toast.update(note || message, note ? 'info' : 'success', note ? 9000 : 0) : toast.dismiss());
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
-          return;
+          return finish('');
         } catch (e) {
-          if (e && e.name === 'AbortError') return;
+          if (e && e.name === 'AbortError') return toast.dismiss();
+          if (e && e.name === 'NotAllowedError') {
+            toast.dismiss();
+            return readySheet(file, note);
+          }
         }
       }
-      const url = URL.createObjectURL(file);
-      const link = A.el('a', { href: url, download: name });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-      A.ui.toast(A.t('export.done'), 'success');
+      download(file);
+      finish(A.t('export.done'));
     } catch (e) {
       console.error(e);
-      A.ui.toast(A.t('export.failed'), 'error');
+      toast.update(A.t('export.failed'), 'error');
+    } finally {
+      exporting = false;
     }
+  };
+
+  /* ---------- Membaca cadangan dari file hasil ekspor ---------- */
+  const IMPORT_MAX = 30 * 1024 * 1024;
+  const failure = (code) => new A.ApiError(code);
+  const text = (bytes) => new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8').decode(bytes);
+
+  /* Daftar isi ZIP, dibaca dari bagian akhir file. */
+  function entries(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let end = -1;
+    for (let i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 65535; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) throw failure('imp_not_xlsx');
+    const out = [];
+    let at = view.getUint32(end + 16, true);
+    for (let n = view.getUint16(end + 10, true); n > 0; n--) {
+      if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw failure('imp_broken');
+      const length = view.getUint16(at + 28, true);
+      out.push({ name: text(bytes.subarray(at + 46, at + 46 + length)), method: view.getUint16(at + 10, true), size: view.getUint32(at + 20, true), local: view.getUint32(at + 42, true) });
+      at += 46 + length + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    }
+    return out;
+  }
+
+  /* File yang disimpan ulang oleh Excel dikompresi (deflate). */
+  async function content(bytes, entry) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const at = entry.local;
+    if (at + 30 > bytes.length || view.getUint32(at, true) !== 0x04034b50) throw failure('imp_broken');
+    const start = at + 30 + view.getUint16(at + 26, true) + view.getUint16(at + 28, true);
+    const data = bytes.subarray(start, start + entry.size);
+    if (data.length !== entry.size) throw failure('imp_broken');
+    if (entry.method === 0) return data;
+    if (entry.method !== 8) throw failure('imp_broken');
+    try {
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) {
+      throw failure('imp_broken');
+    }
+  }
+
+  X.readBackup = async function (file) {
+    if (file.size > IMPORT_MAX) throw failure('imp_too_big');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const list = entries(bytes);
+    if (!list.some((e) => e.name === 'xl/workbook.xml')) throw failure('imp_not_xlsx');
+    for (const entry of list) {
+      if (!/^customXml\/item\d*\.xml$/.test(entry.name)) continue;
+      const found = /<(?:[\w.-]+:)?aroesBackup\b[^>]*>([A-Za-z0-9+/=\s]*)</.exec(text(await content(bytes, entry)));
+      if (!found) continue;
+      let backup = null;
+      try {
+        const binary = atob(found[1].replace(/\s+/g, ''));
+        backup = JSON.parse(text(Uint8Array.from(binary, (c) => c.charCodeAt(0))));
+      } catch (e) {
+        throw failure('imp_broken');
+      }
+      if (!backup || backup.app !== 'AROES' || !backup.tables) throw failure('imp_broken');
+      if (backup.format > 1) throw failure('backup_newer');
+      return backup;
+    }
+    throw failure('imp_no_backup');
   };
 })();
