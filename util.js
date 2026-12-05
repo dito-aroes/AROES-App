@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.16.3';
+  A.VERSION = '1.16.4';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */

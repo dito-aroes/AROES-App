@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.16.4 (5 Des 2026), website saja
+- Insight di Beranda: tombol Lihat Semua pindah ke kanan judul, dan rinciannya memanjang di dalam kartu
+  yang sama (sebelumnya tombol terpisah dan kartu kedua).
+- File berubah dibanding 1.16.3: web halaman-beranda.js, i18n.js, panduan.js, styles.css, sw.js, util.js,
+  PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.16.3 (5 Des 2026), website saja
 - Pilihan file jadi tiga: Kamera (langsung memotret), Foto (galeri), dan Dokumen PDF. Berlaku di pindai
   struk, lampiran bukti, dan impor mutasi. Di komputer hanya Foto dan Dokumen.

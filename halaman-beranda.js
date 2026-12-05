@@ -302,18 +302,23 @@
     }
     if (current.largest) row(t('insight.largest'), money(current.largest.amount), (current.largest.merchant || current.largest.note || A.categoryInfo(current.largest.category, 'pengeluaran', settings).name) + ', ' + A.fmtDate(current.largest.date, { day: 'numeric', month: 'short' }));
     if (info.projection) row(t('insight.projection'), money(info.projection));
-    /* Yang selalu tampil hanya perbandingan; sisanya dibuka bila perlu. */
+    /* Yang selalu tampil hanya perbandingan. Lihat Semua memanjangkan kartu yang sama ke bawah. */
     const [change] = rows.splice(changeAt, 1);
-    const more = el('dl', { class: 'insights insight-more' }, rows);
-    const toggle = el('button', { type: 'button', class: 'text-btn insight-toggle', onclick: () => { insightOpen = !insightOpen; show(); } });
-    function show() {
-      more.hidden = !insightOpen;
-      toggle.textContent = t(insightOpen ? 'home.insightLess' : 'home.insightMore');
-      toggle.setAttribute('aria-expanded', insightOpen ? 'true' : 'false');
+    const title = t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : '');
+    if (!current.expense) return A.section(title, null, el('p', { class: 'muted' }, t('insight.empty')));
+    let toggle = null;
+    if (rows.length) {
+      rows.forEach((node) => node.classList.add('insight-extra'));
+      const show = () => {
+        rows.forEach((node) => { node.hidden = !insightOpen; });
+        toggle.textContent = t(insightOpen ? 'common.hide' : 'common.seeAll');
+        toggle.setAttribute('aria-expanded', insightOpen ? 'true' : 'false');
+      };
+      toggle = A.linkButton('', () => { insightOpen = !insightOpen; show(); });
+      toggle.classList.add('insight-toggle');
+      show();
     }
-    show();
-    return A.section(t('home.insights') + (A.isMultiCurrency() ? ' (' + main + ')' : ''), null,
-      current.expense ? [el('dl', { class: 'insights' }, change), rows.length ? [toggle, more] : null] : el('p', { class: 'muted' }, t('insight.empty')));
+    return A.section(title, toggle, el('dl', { class: 'insights' }, change, rows));
   }
 
   A.pages.beranda = {

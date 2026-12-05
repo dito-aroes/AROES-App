@@ -255,7 +255,7 @@ Perlu website dan server 1.16.1. File server yang berubah: `Code.gs`, `Aset.gs`,
 
 ## Tampilan ringkas dan pilihan file (1.16.2 dan 1.16.3)
 
-- Beranda: peringatan ada di kotak **Perlu Perhatian**; insight lain lewat **Lihat Insight**. Rata-rata per
+- Beranda: peringatan ada di kotak **Perlu Perhatian**; insight lain lewat **Lihat Semua** (sejak 1.16.4 kartunya memanjang ke bawah). Rata-rata per
   bulan ada di paling bawah Grafik.
 - Pindai struk, lampiran bukti, dan impor mutasi: pilih **Kamera**, **Foto**, atau **Dokumen PDF**. Di komputer
   hanya Foto dan Dokumen.
