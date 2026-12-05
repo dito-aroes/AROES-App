@@ -129,6 +129,34 @@
     return value === true;
   };
 
+  /* ---------- Pilih file: kamera, foto, atau dokumen ---------- */
+  /* Kembalian: inputs (wajib ikut terpasang di halaman) dan row(sesudah),
+     deretan tombolnya. Kamera tidak ditawarkan di komputer. */
+  UI.sources = function (onFiles, multiple) {
+    const kinds = [
+      ['camera', 'camera', { accept: 'image/*', capture: 'environment' }],
+      ['photo', 'image', { accept: 'image/*', multiple: !!multiple }],
+      ['doc', 'file', { accept: 'application/pdf,.pdf', multiple: !!multiple }]
+    ].filter((k) => k[0] !== 'camera' || A.device.type !== 'desktop');
+    const items = kinds.map((k) => {
+      const input = el('input', Object.assign({ type: 'file', class: 'sr-only pick-' + k[0], tabindex: '-1', 'aria-hidden': 'true' }, k[2]));
+      input.addEventListener('change', () => {
+        const files = Array.from(input.files || []);
+        input.value = '';
+        if (files.length) onFiles(files);
+      });
+      return { name: k[0], icon: k[1], input: input };
+    });
+    return {
+      inputs: items.map((i) => i.input),
+      row: (after) => el('div', { class: 'sources' }, items.map((i) => el('button', {
+        type: 'button', class: 'source source-' + i.name,
+        /* Harus dipanggil langsung dari ketukan (aturan Safari). */
+        onclick: () => { i.input.click(); if (after) after(); }
+      }, A.icon(i.icon), el('span', null, A.t('pick.' + i.name)))))
+    };
+  };
+
   /* ---------- Kontrol ---------- */
   UI.segmented = function (items, value, onChange, label) {
     const box = el('div', { class: 'segmented', role: 'radiogroup', 'aria-label': label || '' });

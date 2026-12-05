@@ -253,6 +253,14 @@ contoh buatan, jadi periksa catatan pertamamu.
 
 Perlu website dan server 1.16.1. File server yang berubah: `Code.gs`, `Aset.gs`, `Pengingat.gs`, `Push.gs`.
 
+## Tampilan ringkas dan pilihan file (1.16.2 dan 1.16.3)
+
+- Beranda: peringatan ada di kotak **Perlu Perhatian**; insight lain lewat **Lihat Insight**. Rata-rata per
+  bulan ada di paling bawah Grafik.
+- Pindai struk, lampiran bukti, dan impor mutasi: pilih **Kamera**, **Foto**, atau **Dokumen PDF**. Di komputer
+  hanya Foto dan Dokumen.
+- Hanya website yang berubah; Apps Script tetap 1.16.1.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |

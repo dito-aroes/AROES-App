@@ -257,16 +257,24 @@
     let sheet = null;
     const body = el('div', { class: 'stm' });
     const foot = el('div', { class: 'stm-foot' });
-    const input = el('input', { type: 'file', class: 'stm-file', accept: 'application/pdf,.pdf,image/*', multiple: true, hidden: true });
+    const sources = A.ui.sources((files) => read(files), true);
+    sources.inputs[sources.inputs.length - 1].classList.add('stm-file');
+
+    /* Garis bawah lembar hanya tampil bila ada tombol di dalamnya. */
+    const setFoot = (...nodes) => {
+      foot.replaceChildren(...nodes);
+      if (foot.parentElement) foot.parentElement.hidden = !nodes.length;
+    };
 
     function pick(error) {
-      foot.replaceChildren();
-      body.replaceChildren(
+      setFoot();
+      /* filter: replaceChildren akan mencetak "null" untuk bagian yang kosong. */
+      body.replaceChildren(...[
         el('p', { class: 'sheet-lead' }, t('stm.lead')),
         el('p', { class: 'field-hint' }, t('stm.privacy')),
         error ? el('p', { class: 'notice warn', role: 'alert' }, error) : null,
-        el('button', { type: 'button', class: 'btn btn-primary btn-block stm-choose', onclick: () => input.click() }, A.icon('inbox'), t('stm.choose')),
-        input);
+        sources.row(), ...sources.inputs
+      ].filter(Boolean));
     }
 
     async function read(files) {
@@ -297,7 +305,6 @@
         pick(code === 'statement_locked' ? t('stm.locked') : !code || code === 'statement_unreadable' ? t('stm.unreadable') : A.errorText(code));
       }
     }
-    input.addEventListener('change', () => { const files = Array.from(input.files || []); input.value = ''; if (files.length) read(files); });
 
     let setBalance = true;
     function mark() {
@@ -351,7 +358,7 @@
         el('ul', { class: 'list stm-list' }, result.rows.map(rowNode))
       ].filter(Boolean));
       if (!result.ok) setBalance = false;
-      foot.replaceChildren(saveButton);
+      setFoot(saveButton);
       count();
     }
 

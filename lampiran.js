@@ -233,11 +233,15 @@
     const txId = options.txId;
     const kind = options.kind || 'tx';
     const staged = options.staged;
-    const input = el('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
+    const sources = A.ui.sources((files) => add(files), true);
+    const choose = () => {
+      let sheet = null;
+      sheet = A.ui.sheet({ title: A.t('att.add'), className: 'sheet-pick', body: [sources.row(() => sheet.close())] });
+    };
     const text = options.text;
     const caption = options.caption;
     const label = A.t('att.add') + (caption ? ' (' + caption + ')' : '');
-    const button = el('button', { type: 'button', class: 'att-add' + (text ? ' wide' : caption ? ' captioned' : ''), 'aria-label': text ? null : label, title: A.t('att.add'), onclick: () => input.click() },
+    const button = el('button', { type: 'button', class: 'att-add' + (text ? ' wide' : caption ? ' captioned' : ''), 'aria-label': text ? null : label, title: A.t('att.add'), onclick: choose },
       A.icon('clip'), text ? el('span', null, text) : null, caption ? el('small', { 'aria-hidden': 'true' }, caption) : null);
     const list = el('div', { class: 'att-list' });
     const entries = () => (txId ? L.saved(txId, kind).concat(L.pending(txId, kind)) : staged);
@@ -257,9 +261,7 @@
       txId && !entry.id ? el('span', { class: 'badge' }, A.t(entry.error ? 'att.retry' : 'att.waiting')) : null)));
     }
 
-    input.addEventListener('change', async () => {
-      const files = Array.from(input.files || []);
-      input.value = '';
+    async function add(files) {
       for (const file of files) {
         if (entries().length >= L.MAX) {
           A.ui.toast(A.errorText('too_many_attachments'), 'error');
@@ -278,12 +280,12 @@
         }
         render();
       }
-    });
+    }
 
     document.addEventListener('arus-att', render);
     render();
     return {
-      button: el('span', { class: 'att-button' }, button, input),
+      button: el('span', { class: 'att-button' }, button, sources.inputs),
       list: list,
       dispose: () => document.removeEventListener('arus-att', render)
     };

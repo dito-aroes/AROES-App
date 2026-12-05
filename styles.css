@@ -1599,3 +1599,8 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .insight-toggle, .avg-toggle { justify-self: center; align-self: center; min-height: 44px; }
 .insight-more { margin-top: 0; }
 .avg-more .avg-basis { padding: 0 16px 8px; margin: 0; }
+
+/* Tiga pilihan sumber file. */
+.sources { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.source { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 84px; padding: 12px 6px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 650; text-align: center; cursor: pointer; }
+.source svg { width: 24px; height: 24px; color: var(--accent-text); }

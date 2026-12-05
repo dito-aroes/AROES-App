@@ -526,15 +526,10 @@
     let sheet = null;
     let ticket = 0;
 
-    const input = el('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', class: 'sr-only', tabindex: '-1', 'aria-hidden': 'true' });
-    input.addEventListener('change', () => {
-      const file = input.files && input.files[0];
-      input.value = '';
-      if (file) readFile(file);
-    });
+    const sources = A.ui.sources((files) => readFile(files[0]));
 
     function paint(body, actions) {
-      sheet.body.replaceChildren(input, ...body.filter(Boolean));
+      sheet.body.replaceChildren(...sources.inputs, ...body.filter(Boolean));
       foot.replaceChildren(...(actions || []));
       foot.parentElement.hidden = !foot.childNodes.length;
     }
@@ -544,7 +539,7 @@
       paint([
         message ? el('p', { class: 'notice warn', role: 'alert' }, message) : null,
         el('p', { class: 'scan-lead' }, t(opts.kind === 'balance' ? 'scan.introBalance' : 'scan.intro')),
-        el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => input.click() }, A.icon('camera'), t('scan.choose')),
+        sources.row(),
         el('p', { class: 'field-hint' }, t('scan.privacy')),
         el('details', { class: 'filters' }, el('summary', null, t('scan.paste')),
           el('div', { class: 'paste-box' }, pasted,

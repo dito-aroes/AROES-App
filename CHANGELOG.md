@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.16.3 (5 Des 2026), website saja
+- Pilihan file jadi tiga: Kamera (langsung memotret), Foto (galeri), dan Dokumen PDF. Berlaku di pindai
+  struk, lampiran bukti, dan impor mutasi. Di komputer hanya Foto dan Dokumen.
+- Diperbaiki: tulisan "null" di lembar Impor Mutasi Bank (juga di lembar panduan pemasangan), dan garis
+  kosong di bawah lembar impor.
+- File berubah dibanding 1.16.2: web app.js, foto.js, i18n.js, kategori.js, lampiran.js, mutasi.js, panduan.js,
+  styles.css, sw.js, ui.js, util.js, PDF panduan. Apps Script tetap 1.16.1.
+
 ## 1.16.2 (5 Des 2026), website saja
 - Beranda diringkas: Kategori Teratas dihapus (sudah ada di donat Grafik); Insight hanya menampilkan
   perbandingan dengan periode lalu, sisanya lewat Lihat Insight; pengingat dan transaksi terbaru 3 baris.

@@ -191,8 +191,8 @@
           'Catat pengeluaran, pemasukan, atau pindah dana: nominal, kategori, sumber dana, tanggal, dan catatan. Biaya admin bisa diisi dengan tombol cepat.',
           'Record spending, income or a transfer: amount, category, source, date and note. Admin fees have quick buttons.']),
         item(['Catat dari foto', 'Record from a photo'], [
-          'Foto struk atau screenshot dibaca lewat Google Drive milikmu. Hasilnya kamu periksa dulu sebelum disimpan. Teks berisi OTP ditolak.',
-          'A receipt or screenshot is read through your own Google Drive. You check the result before it is saved. Text containing an OTP is refused.']),
+          'Pilih Kamera (langsung memotret), Foto (galeri), atau Dokumen PDF; lampiran dan impor mutasi memakai tiga pilihan yang sama, di komputer tanpa Kamera. Foto struk atau screenshot dibaca lewat Google Drive milikmu. Hasilnya kamu periksa dulu sebelum disimpan. Teks berisi OTP ditolak.',
+          'Choose Camera (take a picture right away), Photo (gallery) or PDF Document; attachments and statement import offer the same three, without Camera on a computer. A receipt or screenshot is read through your own Google Drive. You check the result before it is saved. Text containing an OTP is refused.']),
         item(['Catat otomatis dari notifikasi bank', 'Auto-record from bank notifications'], [
           'Transaksi dari notifikasi tercatat sendiri dan bisa dikoreksi kemudian. OTP disaring di HP sebelum ada data yang dikirim. Cek Pengaturan, Log notifikasi, atau Uji baca notifikasi.',
           'Transactions from notifications are saved automatically and can be corrected later. OTPs are filtered on the phone before anything is sent. See Settings, Notification log, or Test notification reading.'], {

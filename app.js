@@ -374,7 +374,7 @@
         ? [g.copyToBrowser[device]].concat(g.steps.slice(1))
         : g.steps;
       const connect = phoneOnly ? [g.phoneConnect[device], g.login] : (g.phone[device] ? [g.phone[device]] : []).concat(g.login);
-      content.replaceChildren(
+      content.replaceChildren(...[
         el('section', { class: 'setup-need' }, el('h3', null, say(g.needTitle)), list(phoneOnly ? g.needPhone : g.need)),
         el('h3', null, say(phoneOnly ? g.partPhone : g.part1)),
         el('div', { class: 'setup-template' }, mobile ? [copy, openLink] : [openLink, copy], address),
@@ -384,7 +384,8 @@
         el('ol', { class: 'setup-steps' }, connect.map(card)),
         el('h3', null, say(g.troubleTitle)),
         el('div', null, g.trouble.map((x) => el('details', { class: 'guide-section' }, el('summary', null, say(x[0])), el('p', { class: 'setup-answer' }, line(x[1]))))),
-        el('p', { class: 'setup-safety' }, say(g.safety)));
+        el('p', { class: 'setup-safety' }, say(g.safety))
+      ].filter(Boolean));
     }
 
     show(mobile ? 'phone' : 'laptop');
