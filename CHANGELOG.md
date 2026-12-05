@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.17.0 (5 Des 2026), website saja
+- Pindah halaman lebih halus, mengikuti pola aplikasi besar: antar menu bawah cukup memudar cepat;
+  Pengaturan, Riwayat, dan Notifikasi bergeser sedikit. Bilah atas dan menu bawah diam.
+- Penanda menu bawah mekar lembut di tab yang dipilih.
+- Lembar bawah bisa ditutup dengan menarik bagian atasnya ke bawah, dan turun dengan halus saat ditutup.
+- Kurangi Gerakan di HP mematikan semua animasi.
+- File berubah dibanding 1.16.4: web app.js, ui.js, styles.css, panduan.js, sw.js, util.js, PDF panduan.
+  Apps Script tetap 1.16.1.
+
 ## 1.16.4 (5 Des 2026), website saja
 - Insight di Beranda: tombol Lihat Semua pindah ke kanan judul, dan rinciannya memanjang di dalam kartu
   yang sama (sebelumnya tombol terpisah dan kartu kedua).

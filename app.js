@@ -512,12 +512,14 @@
       el('span', { class: 'nav-add-disc' }, A.icon('plus')), el('span', null, t('nav.add')));
     const items = links.map((l) => l.link);
     items.splice(2, 0, add);
+    const pill = el('span', { class: 'nav-pill', 'aria-hidden': 'true' });
+    items.unshift(pill);
     host.replaceChildren(
       el('header', { class: 'top' }, A.brand(), sync, bell, history, gear),
       banner, view,
       el('nav', { class: 'nav' }, items));
     host.dataset.shell = '1';
-    shell = { sync: sync, history: history, gear: gear, bell: bell, count: count, banner: banner, view: view, links: links };
+    shell = { sync: sync, history: history, gear: gear, bell: bell, count: count, banner: banner, view: view, links: links, pill: pill };
     signature = '';
   }
 
@@ -555,6 +557,8 @@
       }
     });
 
+    movePill();
+
     let message = '';
     if (S.status === 'verify') message = t('banner.verify');
     else if (S.status === 'auth') message = t('banner.auth');
@@ -566,12 +570,35 @@
     shell.banner.hidden = !message;
   }
 
+  /* Latar menu yang aktif. */
+  function movePill() {
+    if (!shell) return;
+    const pill = shell.pill;
+    const active = shell.links.find((l) => l.name === route);
+    const icon = active && active.link.querySelector('.nav-icon');
+    if (!icon || !icon.offsetParent) return pill.classList.remove('on');
+    const shown = pill.classList.contains('on');
+    pill.style.width = icon.offsetWidth + 'px';
+    pill.style.height = icon.offsetHeight + 'px';
+    pill.style.transform = 'translate(' + icon.offsetLeft + 'px, ' + icon.offsetTop + 'px)';
+    pill.classList.add('on');
+    /* Penanda mekar lembut di menu yang baru dipilih; tidak melintas. */
+    if (shown && pill.dataset.route !== route) {
+      pill.classList.remove('grow');
+      void pill.offsetWidth;
+      pill.classList.add('grow');
+    }
+    pill.dataset.route = route;
+  }
+  window.addEventListener('resize', movePill);
+
   const isLoading = () => S.status === 'syncing' && !S.lastSync && !S.data.transactions.length && !S.data.reminders.length;
   const sign = () => JSON.stringify([S.data, A.privacy.hidden, A.lang, A.today(), A.profile.slot(new Date().getHours()), A.push.isOn(), isLoading(), route]);
 
   function renderView() {
     if (!shell) return;
     S.roll();
+    shell.view.classList.remove('settled');
     if (isLoading() && route !== 'atur') {
       shell.view.replaceChildren(el('div', { class: 'skeletons', 'aria-label': A.t('app.loading') },
         el('div', { class: 'skeleton tall' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' })));
@@ -663,15 +690,36 @@
   };
 
   /* ---------- Pindah menu ---------- */
-  /* Halaman masuk dari arah menu yang dituju: kanan bila lebih ke kanan di
-     navigasi (atau dibuka dari bilah atas), kiri bila sebaliknya. */
-  function slideIn(from, to) {
-    if (!shell || from === to) return;
+  /* Seperti aplikasi besar: antar menu bawah cukup memudar tanpa geser. Halaman
+     lain (Pengaturan, Riwayat, Notifikasi) masuk dengan geseran kecil, dan
+     bergeser balik saat kembali. Bilah atas serta menu bawah tetap diam. */
+  const isTab = (name) => NAV.some((n) => n[0] === name);
+  const direction = (from, to) => (isTab(from) && isTab(to) ? 'tab' : isTab(to) ? 'prev' : 'next');
+  let moving = 0;
+  function turnPage(from, to, after) {
+    const paint = () => { A.refresh(); window.scrollTo(0, 0); };
+    if (!shell || from === to || A.ui.calm()) { paint(); return after(); }
+    const way = direction(from, to);
     const view = shell.view;
-    view.classList.remove('enter-next', 'enter-prev');
-    /* Dibaca sekali supaya animasinya bisa diulang. */
-    void view.offsetWidth;
-    view.classList.add(ROUTES.indexOf(to) > ROUTES.indexOf(from) ? 'enter-next' : 'enter-prev');
+    view.classList.remove('enter-tab', 'enter-next', 'enter-prev');
+    if (!document.startViewTransition || document.visibilityState !== 'visible') {
+      paint();
+      /* Dibaca sekali supaya animasinya bisa diulang. */
+      void view.offsetWidth;
+      view.classList.add('enter-' + way);
+      return after();
+    }
+    const root = document.documentElement;
+    const turn = ++moving;
+    root.dataset.turn = way;
+    const transition = document.startViewTransition(() => {
+      paint();
+      view.classList.add('settled');
+    });
+    const clear = () => { if (turn === moving) delete root.dataset.turn; };
+    transition.updateCallbackDone.then(after, after);
+    transition.ready.catch(() => {});
+    transition.finished.then(clear, clear);
   }
 
   /* ---------- Peristiwa ---------- */
@@ -684,10 +732,7 @@
     const from = route;
     parseHash();
     if (!shell) return;
-    A.refresh();
-    window.scrollTo(0, 0);
-    slideIn(from, route);
-    openPending();
+    turnPage(from, route, openPending);
   });
   window.addEventListener('online', () => S.sync());
 

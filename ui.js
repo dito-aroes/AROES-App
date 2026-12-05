@@ -81,22 +81,79 @@
     if (e.key === 'Escape' && stack.length && !(A.lock && A.lock.sealed())) stack[stack.length - 1].escape();
   });
 
+  UI.calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* Tarik bagian atas lembar ke bawah untuk menutup; lembar mengikuti jari.
+     Hanya bagian atas, supaya menggulir isi tidak menutup lembar tanpa sengaja. */
+  function draggable(head, panel, leave) {
+    let drag = null;
+    head.addEventListener('touchstart', (e) => {
+      drag = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, last: e.touches[0].clientY, speed: 0, dy: 0, on: false } : null;
+    }, { passive: true });
+    head.addEventListener('touchmove', (e) => {
+      if (!drag) return;
+      const y = e.touches[0].clientY;
+      drag.dy = y - drag.y;
+      if (!drag.on) {
+        const dx = Math.abs(e.touches[0].clientX - drag.x);
+        if (dx > 10 && dx > drag.dy) { drag = null; return; }
+        if (drag.dy < 8) return;
+        drag.on = true;
+        panel.classList.add('dragging');
+      }
+      if (e.cancelable) e.preventDefault();
+      drag.speed = (y - drag.last) / Math.max(1, e.timeStamp - drag.at);
+      drag.last = y;
+      drag.at = e.timeStamp;
+      panel.style.transform = 'translateY(' + Math.max(0, drag.dy - 8) + 'px)';
+    }, { passive: false });
+    const end = (e) => {
+      const d = drag;
+      drag = null;
+      if (!d || !d.on) return;
+      const far = d.dy > Math.min(140, panel.offsetHeight * 0.3);
+      const flick = d.speed > 0.6 && d.dy > 40 && e.timeStamp - d.at < 90;
+      if (e.type === 'touchend' && (far || flick)) return leave();
+      panel.classList.remove('dragging');
+      panel.style.transform = '';
+    };
+    head.addEventListener('touchend', end);
+    head.addEventListener('touchcancel', end);
+  }
+
   UI.sheet = function (options) {
     let close = null;
+    let closed = false;
+    let leaving = false;
     const done = () => {
+      if (closed) return;
+      closed = true;
       close();
       if (options.onClose) options.onClose();
     };
+    /* Ditutup oleh pengguna (silang, latar, tarik turun): lembar turun dulu.
+       Penutupan dari program tetap seketika. */
+    const leave = () => {
+      if (closed || leaving) return;
+      if (UI.calm()) return done();
+      leaving = true;
+      wrap.classList.add('leaving');
+      panel.classList.remove('dragging');
+      panel.style.transform = 'translateY(100%)';
+      setTimeout(done, 200);
+    };
     const body = el('div', { class: 'sheet-body' }, options.body);
+    const head = el('header', { class: 'sheet-head' },
+      el('h2', null, options.title),
+      options.headExtra || null,
+      el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.close'), onclick: () => leave() }, A.icon('close')));
     const panel = el('div', { class: 'sheet ' + (options.className || ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': options.title, tabindex: '-1' },
-      el('header', { class: 'sheet-head' },
-        el('h2', null, options.title),
-        options.headExtra || null,
-        el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.close'), onclick: done }, A.icon('close'))),
+      head,
       body,
       options.footer ? el('footer', { class: 'sheet-foot' }, options.footer) : null);
-    const wrap = el('div', { class: 'backdrop', onclick: (e) => { if (e.target === wrap) done(); } }, panel);
+    const wrap = el('div', { class: 'backdrop', onclick: (e) => { if (e.target === wrap) leave(); } }, panel);
     close = openLayer(wrap, done);
+    draggable(head, panel, leave);
     panel.focus({ preventScroll: true });
     return { close: done, panel: panel, body: body, wrap: wrap };
   };

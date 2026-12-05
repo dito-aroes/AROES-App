@@ -261,6 +261,11 @@ Perlu website dan server 1.16.1. File server yang berubah: `Code.gs`, `Aset.gs`,
   hanya Foto dan Dokumen.
 - Hanya website yang berubah; Apps Script tetap 1.16.1.
 
+## Gerakan (1.17.0)
+
+Transisi memudar singkat antar menu, geseran kecil untuk Pengaturan dan Riwayat, dan lembar bawah yang bisa ditarik turun dari
+bagian atasnya. Mengikuti pengaturan Kurangi Gerakan di HP.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |
