@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.8.4 (5 Des 2026), hanya website
+- Dana: bagian "Tambah sumber dana" pindah dari bawah halaman ke panel sendiri, dibuka lewat tombol
+  "Tambah sumber" di kanan atas.
+- Tarik dari atas ke bawah sekarang hanya menyinkronkan data. Muat ulang halaman bawaan Android
+  dimatikan, jadi aplikasi tidak terkunci lagi karenanya.
+- Tombol "Pindah dana" pindah dari kanan atas ke dalam kartu Total dana.
+- Setelah jenis dipilih, isiannya langsung muncul: saldo saat ini (bisa dari screenshot) dan nomor
+  rekening, HP, atau 4 angka kartu sesuai jenis; kartu kredit/paylater: limit, limit terpakai, 4 angka.
+  Semuanya opsional.
+- File berubah dibanding 1.8.3: web halaman-dana.js, foto.js, kategori.js, i18n.js, panduan.js,
+  styles.css, app.js, sw.js, util.js, panduan-aroes-id.pdf, aroes-guide-en.pdf. Server tidak berubah.
+
 ## 1.8.3 (5 Des 2026), hanya website
 - Mode developer meminta passcode 6 digit setiap kali dibuka (jeda 1 menit setelah 5 kali salah) dan
   passcodenya bisa diganti per perangkat.

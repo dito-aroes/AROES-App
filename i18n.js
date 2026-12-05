@@ -115,6 +115,8 @@
     'err.login_expired': ['Permintaan ini sudah tidak berlaku. Ketuk Batal lalu mulai lagi (buat kode sambung baru bila memakainya).', 'This request is no longer valid. Tap Cancel and start again (create a new pairing code if you used one).'],
     'connect.iosNote': ['Di iPhone atau iPad, isi dari aplikasi yang sudah dipasang di layar utama. Penyimpanannya terpisah dari Safari.', 'On iPhone or iPad, enter this inside the app installed on your Home Screen. Its storage is separate from Safari.'],
 
+    'sync.pull': ['Tarik untuk sinkron', 'Pull to sync'],
+    'sync.release': ['Lepas untuk sinkron', 'Release to sync'],
     'sync.ok': ['Tersinkron', 'Synced'],
     'sync.syncing': ['Menyinkronkan', 'Syncing'],
     'sync.offline': ['Offline', 'Offline'],
@@ -253,6 +255,7 @@
     'acc.use': ['Pakai sumber dana ini', 'Use this source'],
     'acc.useHint': ['Kalau dimatikan, hilang dari pilihan dan tidak dihitung di total.', 'When off, it is hidden from the choices and left out of the total.'],
     'acc.add': ['Tambah sumber dana', 'Add a source'],
+    'acc.addShort': ['Tambah sumber', 'Add source'],
     'acc.addPh': ['Misalnya: BSI, SeaBank, celengan', 'For example: another bank, savings jar'],
     'acc.errName': ['Isi nama sumber dana.', 'Enter a name.'],
     'acc.errDup': ['Nama itu sudah dipakai.', 'That name is already used.'],

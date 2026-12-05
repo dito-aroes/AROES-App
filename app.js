@@ -621,6 +621,57 @@
     openPending();
   });
   window.addEventListener('online', () => S.sync());
+
+  /* ---------- Tarik dari atas: hanya menyinkronkan ----------
+     Muat ulang bawaan Android dimatikan lewat CSS (overscroll-behavior),
+     karena memuat ulang seluruh halaman membuat aplikasi terkunci lagi. */
+  const PULL = 90;
+  let pull = null;
+  let pullNote = null;
+  let pullTimer = 0;
+  function showPull(key, busy) {
+    clearTimeout(pullTimer);
+    if (!pullNote) {
+      pullNote = el('div', { class: 'pull-sync', role: 'status' });
+      document.body.append(pullNote);
+    }
+    pullNote.classList.toggle('busy', !!busy);
+    pullNote.replaceChildren(A.icon('swap'), el('span', null, A.t(key)));
+    pullNote.hidden = false;
+  }
+  const hidePull = () => { if (pullNote) pullNote.hidden = true; };
+  /* Gerakan di dalam bagian yang masih bisa digulir ke atas bukan tarikan. */
+  function scrolledInside(node) {
+    for (; node && node !== document.body; node = node.parentElement) if (node.scrollTop > 0) return true;
+    return false;
+  }
+  document.addEventListener('touchstart', (e) => {
+    pull = null;
+    if (!shell || !S.config || e.touches.length !== 1 || window.scrollY > 0) return;
+    if (A.ui.hasLayer() || A.lock.sealed() || scrolledInside(e.target)) return;
+    pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, armed: false, shown: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!pull) return;
+    const dx = Math.abs(e.touches[0].clientX - pull.x);
+    const dy = e.touches[0].clientY - pull.y;
+    if (e.touches.length !== 1 || window.scrollY > 0 || (!pull.shown && dx > Math.max(12, dy))) { pull = null; return hidePull(); }
+    pull.armed = dy >= PULL;
+    if (dy < 30) { pull.shown = false; return hidePull(); }
+    pull.shown = true;
+    showPull(pull.armed ? 'sync.release' : 'sync.pull');
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { pull = null; hidePull(); });
+  document.addEventListener('touchend', () => {
+    const armed = pull && pull.armed;
+    pull = null;
+    if (!armed) return hidePull();
+    showPull('sync.syncing', true);
+    S.sync().then(() => {
+      showPull('sync.' + (['ok', 'offline', 'error', 'auth', 'verify'].includes(S.status) ? S.status : 'syncing'));
+      pullTimer = setTimeout(hidePull, 1600);
+    });
+  });
   let hiddenAt = 0;
   A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOverdue(); promptStore(); };
   document.addEventListener('visibilitychange', () => {

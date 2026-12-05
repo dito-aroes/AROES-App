@@ -1443,3 +1443,18 @@ p.diff { margin: 0; padding: 0 4px; }
 .setup-content { display: flex; flex-direction: column; gap: 14px; }
 .setup-answer ul { list-style: disc; margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
 .dev-change { align-self: center; }
+/* Tambah sumber dana di panel sendiri */
+.sheet-addsource .add-fields { display: flex; flex-direction: column; gap: 10px; }
+.sheet-addsource .add-fields[hidden] { display: none; }
+
+/* Halaman Dana: tombol Tambah sumber di kanan judul, Pindah dana di kartu total. */
+.add-source-open { margin-left: auto; }
+.hero .fund-transfer { align-self: flex-start; margin-top: 12px; }
+/* Android: tarik dari atas ke bawah tidak memuat ulang aplikasi. */
+html, body { overscroll-behavior-y: contain; }
+.pull-sync { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 74px); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
+.pull-sync[hidden] { display: none; }
+.pull-sync .icon { width: 16px; height: 16px; transform: rotate(90deg); }
+.pull-sync.busy .icon { animation: pull-spin 0.9s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(450deg); } }
+@media (prefers-reduced-motion: reduce) { .pull-sync.busy .icon { animation: none; } }

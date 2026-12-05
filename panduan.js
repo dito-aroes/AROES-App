@@ -176,8 +176,8 @@
           desktop: ['Komputer: di Chrome atau Edge klik ikon instal di kolom alamat.', 'Computer: in Chrome or Edge click the install icon in the address bar.']
         }),
         item(['Sambung dan verifikasi', 'Connect and verify'], [
-          'Pakai kode sambung (berlaku 30 menit, sekali pakai) atau alamat server dan kode rahasia. Setiap perangkat baru juga harus memasukkan kode 6 digit dari email pemilik server.',
-          'Use a pairing code (valid 30 minutes, single use) or the server address and secret code. Every new device must also enter a 6-digit code emailed to the server owner.']),
+          'Pakai kode sambung (berlaku 30 menit, sekali pakai) atau alamat server dan kode rahasia. Setiap perangkat baru juga harus memasukkan kode 6 digit dari email pemilik server. Satu database bisa dipakai di beberapa perangkat, paling banyak 10.',
+          'Use a pairing code (valid 30 minutes, single use) or the server address and secret code. Every new device must also enter a 6-digit code emailed to the server owner. One database works on several devices, up to 10.']),
         item(['Isi saldo awal', 'Set opening balances'], [
           'Di Dana, isi saldo tiap sumber sekali saja dan matikan yang tidak dipakai. AROES tidak bisa membaca saldo bank.',
           'In Funds, enter each source balance once and switch off the ones you do not use. AROES cannot read bank balances.'])
@@ -212,8 +212,8 @@
       title: ['Dana, kartu, dan aset', 'Funds, cards and assets'],
       items: [
         item(['Sumber dana', 'Sources of funds'], [
-          'Rekening, e-wallet, deposito, tunai, tabungan, kartu kredit, paylater, dan e-money. Detailnya menampilkan aktivitas bulan ini. Nomor rekening bisa disalin dengan satu ketukan.',
-          'Bank accounts, e-wallets, deposits, cash, savings, credit cards, PayLater and e-money. Each shows this month’s activity. Account numbers copy with one tap.']),
+          'Rekening, e-wallet, deposito, tunai, tabungan, kartu kredit, paylater, dan e-money. Detailnya menampilkan aktivitas bulan ini. Nomor rekening bisa disalin dengan satu ketukan. Tambah sumber lewat tombol Tambah sumber di kanan atas Dana; isiannya mengikuti jenis dan saldo bisa diambil dari screenshot.',
+          'Bank accounts, e-wallets, deposits, cash, savings, credit cards, PayLater and e-money. Each shows this month’s activity. Account numbers copy with one tap. Add one with the Add source button at the top right of Funds; the fields follow the type, and the balance can come from a screenshot.']),
         item(['Kartu kredit dan paylater', 'Credit cards and PayLater'], [
           'Isi limit untuk melihat sisa limit dan tagihan. Kartu kredit hanya menyimpan 4 angka terakhir; jangan isi PIN atau CVV.',
           'Set a limit to see what is left and what you owe. Credit cards keep only the last 4 digits; never enter a PIN or CVV.']),
@@ -300,8 +300,8 @@
       title: ['Data dan pemeliharaan', 'Data and upkeep'],
       items: [
         item(['Offline dan sinkron', 'Offline and sync'], [
-          'Catatan tetap bisa dibuat tanpa internet dan dikirim saat tersambung. Status sinkron ada di bagian atas.',
-          'You can record without internet; entries are sent when you are back online. Sync status is shown at the top.']),
+          'Catatan tetap bisa dibuat tanpa internet dan dikirim saat tersambung. Status sinkron ada di bagian atas. Tarik layar dari atas ke bawah untuk menyinkronkan; halamannya tidak dimuat ulang.',
+          'You can record without internet; entries are sent when you are back online. Sync status is shown at the top. Pull the screen down from the top to sync; the page is not reloaded.']),
         item(['Ekspor dan impor Excel', 'Excel export and import'], [
           'Ekspor semua ke file .xlsx sebagai cadangan. Impor data hanya menambah yang belum ada. Simpan file itu di tempat pribadi.',
           'Export everything to an .xlsx file as a backup. Import only adds what is missing. Keep that file somewhere private.']),

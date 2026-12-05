@@ -499,7 +499,7 @@
      yang disimpan di sini. */
   function amountView(ctx, close, pick) {
     const t = A.t;
-    const code = currencyFor(ctx.account);
+    const code = ctx.currency || currencyFor(ctx.account);
     const found = ctx.result.balances.map((b) => b.amount);
     if (!found.length && ctx.result.transaction.amount) found.push(ctx.result.transaction.amount);
     const amounts = Array.from(new Set(found)).slice(0, 6);
@@ -521,7 +521,7 @@
   A.openScan = function (options) {
     const t = A.t;
     const opts = options || {};
-    const ctx = { result: null, image: null, kind: '', account: opts.account || '', state: {} };
+    const ctx = { result: null, image: null, kind: '', account: opts.account || '', currency: opts.currency || '', state: {} };
     const foot = el('div', { class: 'scan-foot' });
     let sheet = null;
     let ticket = 0;

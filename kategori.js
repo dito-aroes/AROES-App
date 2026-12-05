@@ -167,8 +167,10 @@
   A.isWallet = (id) => A.kindOf(id) === 'ewallet';
   const NUMBER_LABELS = { bank: 'acc.numberBank', ewallet: 'acc.numberWallet', emoney: 'acc.numberEmoney', kartu: 'acc.numberCard' };
   const NUMBER_HINTS = { emoney: 'acc.numberHintEmoney', kartu: 'acc.numberHintCard' };
-  A.numberLabel = (id) => A.t(NUMBER_LABELS[A.kindOf(id)] || 'acc.numberAny');
-  A.numberHint = (id) => A.t(NUMBER_HINTS[A.kindOf(id)] || 'acc.numberHint');
+  A.numberLabelFor = (kind) => A.t(NUMBER_LABELS[kind] || 'acc.numberAny');
+  A.numberHintFor = (kind) => A.t(NUMBER_HINTS[kind] || 'acc.numberHint');
+  A.numberLabel = (id) => A.numberLabelFor(A.kindOf(id));
+  A.numberHint = (id) => A.numberHintFor(A.kindOf(id));
   /* Nomor kartu kredit lengkap tidak perlu disimpan di mana pun. */
   A.fullCardNumber = (kind, number) => kind === 'kartu' && !/^\+/.test(number) && String(number).replace(/\D/g, '').length >= 13;
   /* "Talangan" adalah uang yang masih di tangan teman, bukan sumber dana milikmu. */

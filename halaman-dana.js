@@ -12,8 +12,6 @@
   const A = window.Arus;
   const el = A.el;
   A.pages = A.pages || {};
-  /* Nama yang sedang diketik tidak boleh hilang saat layar digambar ulang. */
-  const draft = { name: '', currency: '' };
 
   function save(patch, message) {
     return A.ui.saveFeedback(A.store.enqueue({ type: 'settings', patch: patch }), message || A.t('set.saved'));
@@ -379,7 +377,8 @@
         A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         A.creditSummary(data, accounts),
         el('p', { class: 'fee-note' }, t('acc.monthFlow', { in: A.money(all.income, main), out: A.money(all.expense, main) })),
-        pending.length ? el('p', { class: 'fee-note' }, t('owed.total', { amount: owedText(pending) })) : null));
+        pending.length ? el('p', { class: 'fee-note' }, t('owed.total', { amount: owedText(pending) })) : null,
+        el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-transfer', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer'))));
   }
 
   /* Panjang batang dibandingkan lewat kurs; tanpa kurs, per mata uang. */
@@ -483,37 +482,120 @@
     return node;
   }
 
-  function addForm() {
+  /* ---------- Tambah sumber dana ---------- */
+  /* Isian di bawah pilihan jenis mengikuti jenisnya. Semuanya boleh dikosongkan
+     dan diisi belakangan dari panel sumbernya. */
+  function addFields(state) {
     const t = A.t;
-    const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add'), value: draft.name });
+    const box = el('div', { class: 'add-fields' });
+    let parts = {};
+    function draw() {
+      const kind = state.kind;
+      const code = state.currency;
+      parts = {};
+      const nodes = [];
+      const keep = (key, input) => {
+        input.addEventListener('input', () => { state[key] = input.value; });
+        parts[key] = input;
+        return input;
+      };
+      const money = (key, className) => {
+        const input = A.ui.moneyInput(null, { class: className });
+        if (state[key]) input.value = state[key];
+        return keep(key, input);
+      };
+      if (kind === 'kartu') {
+        nodes.push(A.ui.field(t('credit.limitField', { code: code }), money('limit', 'add-limit'), t('credit.limitHint'), true),
+          A.ui.field(t('credit.usedField', { code: code }), money('used', 'add-used'), t('credit.usedHint'), true));
+      } else if (kind) {
+        const balance = money('balance', 'add-balance');
+        nodes.push(A.ui.field(t('acc.currentBalance') + ' (' + code + ')', balance, t('acc.currentHint'), true),
+          el('button', {
+            type: 'button', class: 'btn btn-quiet btn-block add-photo', onclick: () => A.openScan({
+              kind: 'balance', currency: code, pick: (value) => { balance.setAmount(value); if (!value) balance.value = '0'; state.balance = balance.value; }
+            })
+          }, A.icon('camera'), t('scan.fromBalance')));
+      }
+      if (kind && kind !== 'tunai') {
+        const number = el('input', {
+          type: 'text', maxlength: '40', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', class: 'acct-input add-number',
+          inputmode: kind === 'ewallet' ? 'tel' : kind === 'bank' || kind === 'kartu' ? 'numeric' : 'text', value: state.number || ''
+        });
+        nodes.push(A.ui.field(A.numberLabelFor(kind), keep('number', number), A.numberHintFor(kind), true));
+      }
+      box.hidden = !nodes.length;
+      box.replaceChildren(...nodes);
+    }
+    draw();
+    return { node: box, draw: draw, parts: () => parts };
+  }
+
+  function addForm(done) {
+    const t = A.t;
+    const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', number: '' };
+    const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add') });
+    const fields = addFields(state);
+    const choose = (kind) => { if (kind !== state.kind) { state.kind = kind; fields.draw(); } };
     /* Kartu e-money punya tombol sendiri di atas, jadi tidak diulang di sini. */
-    const kinds = kindPicker(draft.kind, (kind) => { draft.kind = kind; draft.picked = true; }, A.ACCOUNT_KINDS.filter((k) => k !== 'emoney'));
+    const shown = A.ACCOUNT_KINDS.filter((k) => k !== 'emoney');
+    const kinds = kindPicker('', (kind) => { state.picked = true; choose(kind); }, shown);
     input.addEventListener('input', () => {
-      draft.name = input.value;
       /* Selama belum dipilih sendiri, jenisnya mengikuti nama. */
-      if (!draft.picked) { draft.kind = A.guessKind(input.value); kinds.set(draft.kind); }
+      if (state.picked) return;
+      const guess = A.guessKind(input.value);
+      kinds.set(guess);
+      choose(guess);
     });
-    const currency = A.currencyButton(draft.currency || A.mainCurrency(), (code) => { draft.currency = code; }, t('acc.currency'));
-    const form = el('form', { class: 'add-source', novalidate: true }, input, kinds,
+    const currency = A.currencyButton(state.currency, (code) => { state.currency = code; fields.draw(); }, t('acc.currency'));
+    const form = el('form', { class: 'add-source', novalidate: true }, input, kinds, fields.node,
       el('div', { class: 'add-row' }, currency, el('button', { type: 'submit', class: 'btn btn-secondary' }, t('common.add'))));
+    const refuse = (message, node) => { A.ui.toast(message, 'error'); A.ui.shake(node); };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const value = input.value.trim();
-      if (!value) { A.ui.toast(t('acc.errName'), 'error'); return A.ui.shake(input); }
-      if (nameTaken(value)) { A.ui.toast(t('acc.errDup'), 'error'); return A.ui.shake(input); }
+      if (!value) return refuse(t('acc.errName'), input);
+      if (nameTaken(value)) return refuse(t('acc.errDup'), input);
       const kind = kinds.chosen();
-      if (!kind) { A.ui.toast(t('acc.errKind'), 'error'); return A.ui.shake(kinds); }
+      /* Nama yang dikenali sebagai e-money tetap boleh disimpan langsung. */
+      if (!kind) return refuse(t('acc.errKind'), kinds);
       if (serverRefuses(kind)) return A.ui.shake(kinds);
-      const id = 'a_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
-      Object.assign(draft, { name: '', currency: '', kind: '', picked: false });
+      const parts = fields.parts();
+      const account = { id: 'a_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12), name: value, active: true, kind: kind, currency: currency.chosen() };
+      const number = parts.number ? parts.number.value.trim() : '';
+      if (number) {
+        if (!A.validAccountNumber(number)) return refuse(A.errorText('invalid_account_number'), parts.number);
+        if (A.fullCardNumber(kind, number)) return refuse(A.errorText('invalid_card_number'), parts.number);
+        account.number = number;
+      }
+      let opening = null;
+      if (parts.limit && parts.limit.value) {
+        if (!(parts.limit.amount() > 0)) return refuse(t('credit.errLimit'), parts.limit);
+        account.limit = parts.limit.amount();
+      }
+      /* Limit terpakai disimpan sebagai saldo minus. */
+      if (parts.used && parts.used.value) opening = parts.used.amount() ? -parts.used.amount() : 0;
+      if (parts.balance && parts.balance.value) opening = parts.balance.amount();
+      if (opening !== null) Object.assign(account, { opening: opening, openingDate: A.today(), openingAt: new Date().toISOString() });
       input.blur();
-      save({ account: { id: id, name: value, active: true, kind: kind, currency: currency.chosen() } }, t('acc.added'));
+      done();
+      save({ account: account }, t('acc.added'));
       A.refresh();
-      /* Kartu kredit dan paylater langsung ditanya limitnya. */
-      if (kind === 'kartu') A.openAccountSheet(id);
     });
     return form;
   }
+
+  A.openAddSource = function () {
+    const t = A.t;
+    let sheet = null;
+    sheet = A.ui.sheet({
+      title: t('acc.add'),
+      className: 'sheet-form sheet-addsource',
+      body: [
+        el('button', { type: 'button', class: 'btn btn-secondary btn-block add-card', onclick: () => { sheet.close(); A.cards.add(); } }, A.icon('emoney'), t('card.addLong')),
+        addForm(() => sheet.close())
+      ]
+    });
+  };
 
   A.pages.dana = {
     render: function (root) {
@@ -541,7 +623,7 @@
 
       const top = [
         el('div', { class: 'page-head' }, el('h1', null, t('acc.title')),
-          el('button', { type: 'button', class: 'btn btn-small btn-secondary', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer'))),
+          el('button', { type: 'button', class: 'btn btn-small btn-secondary add-source-open', onclick: A.openAddSource }, A.icon('plus'), t('acc.addShort'))),
         tabs
       ];
       const main = [
@@ -561,9 +643,6 @@
       ];
       const side = [
         owedSection(data),
-        A.section(t('acc.add'), null,
-          el('button', { type: 'button', class: 'btn btn-secondary btn-block add-card', onclick: A.cards.add }, A.icon('emoney'), t('card.addLong')),
-          addForm()),
         inactive.length ? el('details', { class: 'filters' },
           el('summary', null, t('acc.inactive', { n: inactive.length })),
           el('ul', { class: 'list' }, inactive.map((a) => el('li', null,
