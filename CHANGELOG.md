@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.22.3 (6 Des 2026), website dan Apps Script 1.22.3
+- Diperbaiki: notifikasi myBCA "You spent ... at Admin Fee / Shopping" dan "You earned/received ..." sebelumnya
+  diabaikan sebagai tidak dikenali. Biaya admin dicatat berkategori Biaya; kategori myBCA ikut dipakai.
+- Koreksi pada satu "Account Transfer" tidak lagi diterapkan ke semua transfer berikutnya.
+- README iPhone mengikuti nama menu iOS 27: variabel Notification dan Confirm Before Run.
+- File berubah dibanding 1.22.2: web app.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script: Code.gs, Parser.gs.
+
 ## 1.22.2 (6 Des 2026), website saja
 - Diperbaiki: screenshot e-Statement Mandiri yang tulisan "ini adalah batas akhir transaksi" menempel
   di bawah tabel gagal dibaca, karena OCR menaruh kolom angkanya sesudah tulisan itu dan ikut terpotong.

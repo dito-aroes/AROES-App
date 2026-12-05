@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.21.0';
+const ARUS_VERSION = '1.22.3';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1165,6 +1165,8 @@ function handleNotif_(body, created) {
 }
 
 function applyRule_(parsed, settings) {
+  /* "Account Transfer" dari myBCA bukan nama penerima: satu koreksi tidak berlaku untuk semua transfer. */
+  if (/^account transfer$/i.test(parsed.merchant || '')) return;
   const rule = findRule_(parsed.merchant, parsed.type);
   if (!rule) return;
   if (rule.type === 'pindah') {

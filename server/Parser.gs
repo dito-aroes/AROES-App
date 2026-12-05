@@ -157,8 +157,27 @@ function ignoreReason_(lower) {
   return null;
 }
 
+/* Notifikasi "Financial Diary" myBCA: "You spent IDR 2,500.00 at Admin Fee."
+   Arahnya pasti dan nama sesudah "at" adalah kategori buatan bank. */
+const PARSER_DIARY_RE = /\b(?:you|anda|kamu)\s+(spent|membelanjakan|mengeluarkan|received|earned|got)\s+(?:idr|rp\.?)\s*\d+(?:[.,]\d+)?\s*(?:(?:at|from|on|for|di|dari|untuk)\s+)?([^.|]*)/;
+const PARSER_DIARY_CATEGORIES = {
+  pengeluaran: [[/shopping|belanja/, 'belanja'], [/food|dining|makan/, 'makan'], [/transportation|transportasi/, 'transportasi'], [/bills?\b|utilit|tagihan/, 'tagihan'],
+    [/entertainment|hiburan/, 'hiburan'], [/health|kesehatan/, 'kesehatan'], [/education|pendidikan/, 'pendidikan']],
+  pemasukan: [[/salary|payroll|gaji/, 'gaji'], [/transfer/, 'transfer_masuk']]
+};
+function diaryOf_(flat) {
+  const m = PARSER_DIARY_RE.exec(flat);
+  if (!m) return null;
+  const type = /spent|membelanjakan|mengeluarkan/.test(m[1]) ? 'pengeluaran' : 'pemasukan';
+  const place = m[2].trim();
+  const hit = PARSER_DIARY_CATEGORIES[type].filter(function (c) { return c[0].test(place); })[0];
+  return { type: type, place: place, category: hit ? hit[1] : '', adminFee: type === 'pengeluaran' && /admin\s*fee|biaya\s+adm/.test(place) };
+}
+
 /** Menentukan arah uang: pemasukan atau pengeluaran. */
 function detectDirection_(text, lower) {
+  const diary = diaryOf_(lower);
+  if (diary) return { type: diary.type, strong: true };
   if (/(pengembalian\s+dana|dana\s+(telah\s+|sudah\s+)?dikembalikan|dikembalikan\s+ke|\brefund(ed)?\b|\breversal\b)/.test(lower)) {
     return { type: 'pemasukan', strong: true, refund: true };
   }
@@ -270,14 +289,16 @@ function parseNotification(input) {
   if (!picked) return ignored(amounts.some(function (a) { return a.role === 'promo'; }) ? 'promo' : 'info');
 
   let direction = detectDirection_(text, flat);
+  const diary = diaryOf_(flat);
+  if (diary && diary.adminFee) picked.onlyFee = true;
   if (picked.onlyFee) direction = { type: 'pengeluaran', strong: true };
   if (!direction) return ignored('tidak_dikenali');
 
   let type = direction.type;
   let fee = picked.fee || 0;
   const amount = picked.amount;
-  const merchant = extractMerchant(text, type);
-  let category = guessCategory_(type, merchant, lower);
+  const merchant = extractMerchant(text, type).replace(/\s+category$/i, '');
+  let category = (diary && diary.category) || guessCategory_(type, merchant, lower);
   let review = !direction.strong || !!picked.weak;
 
   const sourceWallet = walletOfSource(source);

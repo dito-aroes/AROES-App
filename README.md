@@ -157,14 +157,14 @@ Uji dulu sebelum mengandalkannya: ada
 iOS 27.0.1 melewatkan sebagian notifikasi. Nyalakan notifikasi transaksi di aplikasi bank, lalu buat
 satu otomasi per aplikasi. Nama menu di iPhone-mu bisa sedikit berbeda.
 
-1. Buka **Pintasan**, tab **Otomasi**, **+**, pilih pemicu **Notifikasi**, pilih aplikasinya, lalu
-   **Jalankan Segera** ([panduan Apple](https://support.apple.com/guide/shortcuts/add-automations-apdfbdbd7123/ios)).
-2. Tambah aksi **Teks**. Isi tiga baris dari variabel **Masukan Pintasan**: judul, subjudul, dan isi
-   notifikasi.
-3. Tambah aksi **Cocokkan Teks** (Match Text) pada Teks itu, dengan pola penyaring OTP di atas.
-4. Tambah aksi **Jika**: bila hasil Cocokkan Teks **memiliki nilai apa pun**, jalankan **Hentikan
-   Pintasan Ini**.
-5. Sesudah blok Jika, tambah aksi **Dapatkan Isi URL**: URL diisi alamat `/exec`, Metode **POST**, Isi
+1. Buka **Pintasan**, **Library**, **Automation**, **+**, pilih pemicu **Notification**, pilih aplikasinya.
+   Ketuk panah **›** di blok pemicu dan **matikan Confirm Before Run**.
+2. Tambah aksi **Text**. Isi tiga baris lewat **Select Variable**, ketuk **Notification** di blok pemicu,
+   lalu pilih **Title**, **Subtitle**, dan **Body**. Jangan pakai Shortcut Input (isinya kosong).
+3. Tambah aksi **Match Text** pada Text itu, dengan pola penyaring OTP di atas.
+4. Tambah aksi **If**: bila **Matches** **has any value**, taruh **Stop This Shortcut** di dalamnya
+   (di antara If dan Otherwise atau End If).
+5. Sesudah End If, tambah aksi **Get Contents of URL**: URL diisi alamat `/exec`, Metode **POST**, Isi
    Permintaan **JSON**, dengan kolom berikut (semua jenis Teks).
 
    | Kunci | Nilai |
@@ -172,9 +172,9 @@ satu otomasi per aplikasi. Nama menu di iPhone-mu bisa sedikit berbeda.
    | `token` | kode rahasiamu |
    | `action` | `notif` |
    | `app` | `myBCA` (ganti sesuai aplikasi) |
-   | `title` | judul dari Masukan Pintasan |
-   | `subtitle` | subjudul dari Masukan Pintasan |
-   | `body` | isi dari Masukan Pintasan |
+   | `title` | Notification, **Title** |
+   | `subtitle` | Notification, **Subtitle** |
+   | `body` | Notification, **Body** |
 
 6. Di detail pintasan bagian **Privasi**, izinkan berjalan saat terkunci, lalu simpan.
 
