@@ -568,6 +568,7 @@ function prosesPengingat_(now) {
   });
 
   inboxReminders_(due, now);
+  if (clock >= usual) remindQuiet_(settings, now, today);
   const result = { checked: true, items: pending.length, push: null, email: null };
   if (!pending.length) return result;
   const stamp = now.toISOString();
@@ -596,6 +597,49 @@ function prosesPengingat_(now) {
     writeRow_(SHEETS.reminders, p.r._row, p.r);
   });
   return result;
+}
+
+/* Sumber dana yang diam: tidak ada pemasukan, pengeluaran, pindah dana, atau
+ * isi saldo selama jarak hari pilihan pemilik, untuk sumber yang dipakai dan
+ * nilainya bukan 0. Diulang tiap siklus selama masih diam. */
+function quietAccounts_(settings, today, rows) {
+  const watched = settings.accounts.filter(function (a) { return a.remind && a.active && a.id !== 'talangan'; });
+  if (!watched.length) return [];
+  const last = {};
+  const note = function (id, day) { if (id && isDate_(day) && day <= today && day > (last[id] || '')) last[id] = day; };
+  rows.forEach(function (t) {
+    [t.date, deviceDay_(t.createdAt)].forEach(function (day) {
+      note(t.account, day);
+      note(t.toAccount, day);
+    });
+  });
+  return watched.map(function (a) {
+    [a.openingDate, deviceDay_(a.checkedAt), a.remindSince].forEach(function (day) { note(a.id, day); });
+    const since = last[a.id];
+    /* Hanya sumber yang ada nilainya: saldo 0 tidak perlu diingatkan. */
+    if (!since || !accountBalance_(rows, a)) return null;
+    const every = a.remindDays || 7;
+    const idle = daysBetween_(since, today);
+    if (idle < every) return null;
+    if (isDate_(a.remindSent) && a.remindSent >= since && daysBetween_(a.remindSent, today) < every) return null;
+    return { id: a.id, days: idle };
+  }).filter(function (x) { return x; });
+}
+
+function remindQuiet_(settings, now, today) {
+  if (!settings.accounts.some(function (a) { return a.remind; })) return [];
+  const list = quietAccounts_(settings, today, readAll_(SHEETS.tx));
+  if (!list.length) return list;
+  /* Ditandai dulu: gagal kirim tidak boleh membuatnya berulang tiap 5 menit. */
+  const saved = getSettings_();
+  saved.accounts.forEach(function (a) {
+    if (list.some(function (x) { return x.id === a.id; })) a.remindSent = today;
+  });
+  delete saved.wallets;
+  setProp_('SETTINGS', JSON.stringify(saved));
+  inboxQuiet_(list, today, now);
+  pushQuiet_(list, settings);
+  return list;
 }
 
 function parseSent_(value) {

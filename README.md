@@ -211,6 +211,8 @@ contoh buatan, jadi periksa catatan pertamamu.
   menandai pengingatnya selesai.
 - **Berulang:** setiap jadwal yang selesai atau dibatalkan tersimpan sebagai riwayat, lengkap dengan
   total belanjanya di detail pengingat.
+- **Sumber dana yang diam** (server 1.9.0): buka satu sumber, nyalakan **Ingatkan Kalau Tidak Ada
+  Transaksi**, isi jarak hari (bawaan 7). Berlaku untuk sumber yang dipakai dan nilainya bukan 0.
 - **Kurs sesuai lokasi:** ikon gerigi, **Lokasi dan kurs setempat**. Lokasi dibaca paling sering sekali
   per 6 jam, koordinatnya dibulatkan dan dikirim ke server Google-mu sendiri; yang disimpan hanya kode
   negara.

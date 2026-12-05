@@ -7,19 +7,21 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.8.8';
+  A.VERSION = '1.9.0';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
   A.SERVER_NEEDS = '1.4.0';
   /* Naikkan setiap kali file .gs berubah: pengguna yang tertinggal diberi langkahnya. */
-  A.SERVER_LATEST = '1.8.5';
+  A.SERVER_LATEST = '1.9.0';
   /* Cadangan di file Excel dan "Impor data" butuh server versi ini. */
   A.SERVER_IMPORT = '1.6.0';
   /* Kategori terkait, batal per jadwal, dan penghubungan aset. */
   A.SERVER_LINK = '1.7.0';
   A.SERVER_DEPOSIT = '1.8.2';
   A.SERVER_ARCHIVE = '1.8.5';
+  /* Pengingat sumber dana yang diam. */
+  A.SERVER_QUIET = '1.9.0';
   const versionNumber = (v) => String(v || '').split('.').reduce((n, part) => n * 1000 + (Number(part) || 0), 0);
   A.serverTooOld = (v, needs) => !!v && versionNumber(v) < versionNumber(needs || A.SERVER_NEEDS);
   A.lang = 'id';

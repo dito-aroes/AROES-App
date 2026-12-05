@@ -200,6 +200,32 @@ function inboxReminders_(items, now) {
   if (added) inboxTrim_();
 }
 
+/** Sumber dana yang lama tidak ada transaksi. */
+function inboxQuiet_(list, today, now) {
+  list.forEach(function (x) {
+    inboxAppend_({ id: ('n_' + x.id + '_diam_' + today).slice(0, 80), at: now.toISOString(), kind: 'acc', ref: x.id, detail: String(x.days), due: today, read: false });
+  });
+  inboxTrim_();
+}
+
+/* Tanpa nominal: aman di layar kunci. */
+function pushQuiet_(list, settings) {
+  try {
+    if (!getSubscriptions_().length) return;
+    const en = settings.lang === 'en';
+    sendMessages_(list.map(function (x) {
+      return {
+        t: 'tx', title: accountName_(x.id, settings),
+        body: en ? 'No transactions for ' + x.days + ' days. Time to update the balance?' : 'Belum ada transaksi ' + x.days + ' hari. Perbarui saldonya?',
+        tag: 'arus-acc-' + x.id, url: './#dana/' + x.id
+      };
+    }));
+  } catch (err) {
+    console.error(err);
+    devNote_('push', err.message || err);
+  }
+}
+
 function deviceDay_(iso) {
   const at = new Date(iso);
   return isNaN(at.getTime()) ? '' : Utilities.formatDate(at, deviceZone_(), 'yyyy-MM-dd');

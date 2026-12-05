@@ -35,7 +35,7 @@
   A.lang = A.prefs.lang || 'id';
   /* Safari di iPhone mengabaikan user-scalable=no untuk cubitan; yang ini menahannya. */
   ['gesturestart', 'gesturechange'].forEach((name) => document.addEventListener(name, (e) => e.preventDefault(), { passive: false }));
-  A.privacy.hidden = A.prefs.hideOnOpen ? true : !!A.prefs.hidden;
+  A.privacy.hidden = A.prefs.noCensor ? false : A.prefs.hideOnOpen ? true : !!A.prefs.hidden;
   document.documentElement.lang = A.lang;
 
   /* ---------- Sensor nominal ---------- */
@@ -47,6 +47,11 @@
     document.dispatchEvent(new Event('arus-privacy'));
   }
   A.togglePrivacy = () => setHidden(!A.privacy.hidden);
+  /* Sensor dimatikan permanen di perangkat ini, atau dipakai lagi. */
+  A.setCensor = (on) => {
+    A.prefs.noCensor = !on;
+    setHidden(!!on);
+  };
 
   /* ---------- Tautan sambung (#sambung=KODE) ---------- */
   /* Kodenya langsung dibuang dari alamat supaya tidak tertinggal di riwayat browser.
@@ -75,7 +80,7 @@
     route = ROUTES.includes(parts[0]) ? parts[0] : 'beranda';
     A.settingsPage = route === 'atur' ? parts[1] || '' : '';
     if (!FOCUS.includes(route)) lastMain = route;
-    if ((route === 'pengingat' || route === 'riwayat') && parts[1]) setPending(route, parts[1]);
+    if ((route === 'pengingat' || route === 'riwayat' || route === 'dana') && parts[1]) setPending(route, parts[1]);
   }
   A.go = function (name) {
     if (location.hash === '#' + name) {
@@ -101,20 +106,21 @@
       if (pending === want && shell && S.status === 'ok') {
         pending = null;
         history.replaceState(null, '', '#' + kind);
-        A.ui.toast(A.t(kind === 'riwayat' ? 'open.txGone' : 'open.remGone'), 'info');
+        A.ui.toast(A.t(kind === 'riwayat' ? 'open.txGone' : kind === 'dana' ? 'open.accGone' : 'open.remGone'), 'info');
       }
     });
   }
   function openPending() {
     if (!pending || !shell) return;
     const want = pending;
-    const found = (want.kind === 'riwayat' ? S.data.transactions : S.data.reminders).find((x) => x.id === want.id);
+    const found = (want.kind === 'riwayat' ? S.data.transactions : want.kind === 'dana' ? A.accountList(S.data.settings) : S.data.reminders).find((x) => x.id === want.id);
     if (!found) return;
     pending = null;
     history.replaceState(null, '', '#' + want.kind);
     /* Panel lain ditutup dulu supaya yang diketuk tampil paling depan. */
     A.ui.closeAll();
     if (want.kind === 'riwayat') A.openTxForm({ tx: found });
+    else if (want.kind === 'dana') A.openAccountSheet(want.id);
     else A.openReminderForm({ reminder: found });
   }
 
@@ -157,7 +163,7 @@
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
   function openServerUpdate() {
     const t = A.t;
-    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat'];
+    const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES : ['Code', 'Pengingat', 'Push'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),
@@ -719,7 +725,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();
-      if (A.prefs.hideOnOpen && !A.privacy.hidden) setHidden(true);
+      if (A.prefs.hideOnOpen && !A.prefs.noCensor && !A.privacy.hidden) setHidden(true);
     } else if (shell) {
       if (hiddenAt && Date.now() - hiddenAt > 30 * 60000) asked.clear();
       S.roll();

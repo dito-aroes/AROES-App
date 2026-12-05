@@ -170,7 +170,7 @@
   S.roll = () => { S.data.reminders = window.ArusReminder.rolled(S.data.reminders, A.today()); };
   S.roll();
 
-  A.prefs = Object.assign({ lang: '', hideOnOpen: true, hidden: true, period: 'month', from: '', to: '', account: '', pushEndpoint: '', lockCards: true }, A.load(KEY.prefs, {}));
+  A.prefs = Object.assign({ lang: '', hideOnOpen: true, hidden: true, period: 'month', from: '', to: '', account: '', pushEndpoint: '', lockCards: true, noCensor: false }, A.load(KEY.prefs, {}));
   A.savePrefs = () => A.save(KEY.prefs, A.prefs);
 
   const listeners = [];

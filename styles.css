@@ -1474,3 +1474,6 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .set-cat .set-sub { white-space: normal; }
 .set-cat .set-arrow { flex: none; width: 16px; height: 16px; transform: rotate(180deg); color: var(--muted); }
 @media (min-width: 900px) { .set-menu, .set-page { max-width: 720px; } }
+
+/* Pengingat sumber dana yang diam. */
+.quiet-box { display: grid; gap: 10px; }

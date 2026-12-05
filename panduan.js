@@ -214,6 +214,12 @@
         item(['Sumber dana', 'Sources of funds'], [
           'Rekening, e-wallet, deposito, tunai, tabungan, kartu kredit, paylater, dan e-money. Detailnya menampilkan aktivitas bulan ini. Nomor rekening bisa disalin dengan satu ketukan. Pemasangan baru mulai dari daftar kosong: tambah sumber lewat tombol Tambah sumber di kanan atas Dana; isiannya mengikuti jenis dan saldo bisa diambil dari screenshot.',
           'Bank accounts, e-wallets, deposits, cash, savings, credit cards, PayLater and e-money. Each shows this month’s activity. Account numbers copy with one tap. A new install starts with an empty list: add one with the Add source button at the top right of Funds; the fields follow the type, and the balance can come from a screenshot.']),
+        item(['Pengingat sumber yang diam', 'Quiet source reminder'], [
+          'Buka satu sumber dana, nyalakan Ingatkan Kalau Tidak Ada Transaksi, lalu isi jarak hari (bawaan 7). Notifikasi tanpa nominal dikirim bila sumber yang dipakai dan nilainya bukan 0 tidak punya uang masuk, keluar, pindah, atau isi saldo selama itu, dan diulang tiap siklus. Perlu server 1.9.0 dan notifikasi aktif.',
+          'Open a source, turn on Remind Me When There Is No Activity and set the interval in days (7 by default). A notification without amounts is sent when a source that is in use and not at 0 has no money in, out, moved or balance update for that long, and repeats every cycle. Needs server 1.9.0 and notifications on.']),
+        item(['Sensor nominal', 'Hidden amounts'], [
+          'Nominal disensor saat aplikasi dibuka; ketuk tombol mata untuk melihat. Kalau tidak mau disensor sama sekali, nyalakan Matikan Sensor Nominal Permanen di Pengaturan, Keamanan & Privasi (berlaku per perangkat).',
+          'Amounts are hidden when the app opens; tap the eye to reveal. To never hide them, turn on Turn Off Amount Hiding Permanently in Settings, Security & Privacy (per device).']),
         item(['Kartu kredit dan paylater', 'Credit cards and PayLater'], [
           'Isi limit untuk melihat sisa limit dan tagihan. Kartu kredit hanya menyimpan 4 angka terakhir; jangan isi PIN atau CVV.',
           'Set a limit to see what is left and what you owe. Credit cards keep only the last 4 digits; never enter a PIN or CVV.']),

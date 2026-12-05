@@ -1,5 +1,15 @@
 # Changelog AROES
 
+## 1.9.0 (5 Des 2026), website dan server
+- Pengingat sumber dana yang diam: diaktifkan per sumber, jarak hari bebas (bawaan 7), push tanpa nominal
+  dan masuk daftar notifikasi, diulang tiap siklus. Hanya untuk sumber yang dipakai dan nilainya bukan 0.
+- Pengaturan, Keamanan & Privasi: Matikan Sensor Nominal Permanen (per perangkat).
+- Tombol Tambah pengingat kini sewarna dengan tombol tambah di halaman Dana dan Aset.
+- Judul, menu, dan tombol di aplikasi memakai huruf kapital sesuai kaidah (misalnya Mata Uang & Lokasi).
+- File berubah dibanding 1.8.8: web app.js, halaman-atur.js, halaman-dana.js, halaman-notif.js,
+  halaman-pengingat.js, i18n.js, panduan.js, store.js, styles.css, sw.js, ui.js, util.js,
+  panduan-aroes-id.pdf, aroes-guide-en.pdf; server Code.gs, Pengingat.gs, Push.gs.
+
 ## 1.8.8 (5 Des 2026), hanya website
 - Pengaturan dibagi 8 kategori (Profil, Tampilan & bahasa, Mata uang & lokasi, Keamanan & privasi,
   Pencatatan, Notifikasi & kalender, Data & cadangan, Bantuan & tentang); tiap kategori punya halaman sendiri.

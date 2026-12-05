@@ -326,7 +326,7 @@
       const preset = () => (tab === 'calendar' && view.day >= today ? { date: view.day } : tab === 'routine' ? { repeat: 'm1' } : {});
       const parts = [el('div', { class: 'page-head' },
         el('h1', null, t('nav.reminders')),
-        el('button', { type: 'button', class: 'btn btn-small btn-primary', onclick: () => A.openReminderForm(preset()) }, A.icon('plus'), t('rem.add'))),
+        el('button', { type: 'button', class: 'btn btn-small btn-secondary add-reminder', onclick: () => A.openReminderForm(preset()) }, A.icon('plus'), t('rem.add'))),
         el('div', { class: 'page-tabs' }, A.ui.segmented(TABS.map((v) => ({ value: v, label: t('recur.tab.' + v) })), tab,
           (v) => { A.prefs.remTab = v; A.savePrefs(); A.refresh(); }, t('recur.tabs')))];
 

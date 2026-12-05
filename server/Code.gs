@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.8.5';
+const ARUS_VERSION = '1.9.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -805,6 +805,7 @@ function restoreAccount_(a) {
     patch.opening = a.opening;
     patch.openingDate = a.openingDate;
   }
+  if (a.remind) Object.assign(patch, { remind: true, remindDays: a.remindDays || 7 });
   upsertAccount_(temp, patch);
   const item = temp.accounts[0];
   /* Waktu isi saldo harus sama persis: transaksi sesudahnya ikut dihitung. */
@@ -816,7 +817,7 @@ function restoreAccount_(a) {
 /* Sama seperti saat baru dipasang: belum diisi apa pun. */
 function accountBlank_(item) {
   const blank = blankAccount_(item.id);
-  return item.active === blank.active && (item.opening === null || item.opening === undefined) &&
+  return item.active === blank.active && !item.remind && (item.opening === null || item.opening === undefined) &&
     ['number', 'currency', 'limit', 'checkedAt'].every(function (k) { return (item[k] || blank[k]) === blank[k]; });
 }
 
@@ -1294,6 +1295,20 @@ function upsertAccount_(s, patch) {
     const at = str_(patch.checkedAt, 40);
     if (at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(at)) fail_('invalid_date');
     item.checkedAt = at;
+  }
+  /* Pengingat sumber dana yang diam. remindSent hanya diisi server. */
+  if (patch.remindDays !== undefined) {
+    const days = Number(patch.remindDays);
+    if (!(days >= 1 && days <= 365 && Math.floor(days) === days)) fail_('invalid_remind_days');
+    item.remindDays = days;
+  }
+  if (patch.remind !== undefined) {
+    if (patch.id === 'talangan') fail_('invalid_account');
+    if (!!patch.remind && !item.remind) {
+      item.remindSince = deviceToday_();
+      item.remindSent = '';
+    }
+    item.remind = !!patch.remind;
   }
   /* Paling akhir: baris transaksi baru diubah setelah seluruh isian lolos. */
   if (relabel) relabelAccount_(patch.id, relabel);

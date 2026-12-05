@@ -225,6 +225,7 @@
   /* ---------- Tombol mata: membuka dan menutup sensor semua nominal ---------- */
   A.eyeLabel = (text) => el('span', { class: 'label-eye' }, el('span', null, text), A.eyeButton());
   A.eyeButton = function () {
+    if (A.prefs.noCensor) return el('span', { class: 'eye-off', hidden: true });
     const hidden = A.privacy.hidden;
     return el('button', {
       type: 'button', class: 'eye' + (hidden ? '' : ' open'), 'aria-pressed': hidden ? 'false' : 'true',

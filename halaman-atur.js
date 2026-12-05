@@ -570,7 +570,8 @@
         ['aman', 'lock', () => [
           lockSettings(),
           group(t('set.privacy'),
-            A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
+            A.ui.toggle(t('set.noCensor'), t('set.noCensorHint'), A.prefs.noCensor, (v) => { A.setCensor(!v); A.refresh(); }),
+            A.prefs.noCensor ? null : A.ui.toggle(t('set.hideOnOpen'), t('set.hideOnOpenHint'), A.prefs.hideOnOpen, (v) => { A.prefs.hideOnOpen = v; A.savePrefs(); }),
             el('p', { class: 'row-block row-hint' }, t('set.privacyNote')))]],
         ['catat', 'navList', () => [
           group(t('set.recording'),

@@ -8,7 +8,7 @@
 'use strict';
 importScripts('pengingat-core.js');
 
-const VERSI = '1.8.8';
+const VERSI = '1.9.0';
 const SHELL = 'arus-shell-' + VERSI;
 const DATA = 'arus-data';
 const FILES = [
@@ -104,7 +104,7 @@ async function showReminders() {
 /* Push transaksi membawa teks yang sudah dibuka sandinya oleh iPhone. */
 async function showTransaction(data) {
   const valid = !!data && (data.t === 'tx' || data.t === 'rem') && typeof data.title === 'string' && !!data.title;
-  const url = valid && /^\.\/#(riwayat|pengingat)(\/[A-Za-z0-9_-]+)?$/.test(data.url || '') ? data.url : './#riwayat';
+  const url = valid && /^\.\/#(riwayat|pengingat|dana)(\/[A-Za-z0-9_-]+)?$/.test(data.url || '') ? data.url : './#riwayat';
   await self.registration.showNotification(valid ? data.title : 'AROES', {
     body: valid ? String(data.body || '') : 'Ada transaksi baru. Ketuk untuk meninjau.',
     tag: valid && data.tag ? String(data.tag) : 'arus-tx', icon: 'icon-192.png', data: { url: url }

@@ -200,10 +200,43 @@
       el('p', { class: 'field-hint month-sides' }, t('acc.monthSides', { in: A.money(came, code), out: A.money(went, code) })));
   }
 
+  /* Pengingat kalau sumber ini lama tidak ada transaksi. */
+  function quietBox(id, account) {
+    const t = A.t;
+    const input = el('input', { type: 'number', min: '1', max: '365', step: '1', inputmode: 'numeric', class: 'quiet-days', value: String(account.remindDays || 7) });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const days = () => {
+      const n = Number(input.value);
+      return Number.isInteger(n) && n >= 1 && n <= 365 ? n : 0;
+    };
+    const row = el('div', { class: 'quiet-row', hidden: !account.remind },
+      el('div', { class: 'field-with-button' }, A.ui.field(t('quiet.days'), input),
+        el('button', {
+          type: 'button', class: 'btn btn-secondary quiet-save', onclick: () => {
+            if (!days()) { error.textContent = t('quiet.errDays'); return A.ui.shake(input); }
+            input.blur();
+            save({ account: { id: id, remindDays: days() } }, t('quiet.saved', { n: days() }));
+          }
+        }, t('common.save'))),
+      error);
+    input.addEventListener('input', () => { error.textContent = ''; });
+    const toggle = A.ui.toggle(t('quiet.toggle'), t('quiet.hint'), !!account.remind, (v) => {
+      if (A.serverTooOld(A.store.data.version, A.SERVER_QUIET)) {
+        toggle.querySelector('.switch').setAttribute('aria-checked', 'false');
+        return A.ui.toast(t('quiet.oldServer'), 'error', 6000);
+      }
+      row.hidden = !v;
+      save({ account: { id: id, remind: v, remindDays: days() || 7 } });
+      if (v && A.push && !A.push.isOn()) A.ui.toast(t('quiet.needPush'), 'info', 6000);
+    });
+    return el('div', { class: 'quiet-box' }, toggle, row);
+  }
+
   A.openAccountSheet = function (id) {
     if (id === 'talangan') return openOwed();
     const t = A.t;
     const S = A.store;
+    A.inbox.readRef('acc', id);
     const account = A.accountInfo(id, S.data.settings);
     const today = A.today();
     let sheet = null;
@@ -350,6 +383,7 @@
             ? el('button', { type: 'button', class: 'btn btn-secondary pay-bill', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', toAccount: id, currency: account.currency } }); } }, A.icon('swap'), t('credit.payBill'))
             : el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
         numberBox,
+        account.active ? quietBox(id, account) : null,
         A.ui.toggle(t('acc.use'), t('acc.useHint'), account.active, (v) => save({ account: { id: id, active: v } })),
         own
       ]
