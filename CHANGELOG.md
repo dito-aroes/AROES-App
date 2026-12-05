@@ -1,5 +1,14 @@
 # Changelog AROES
 
+## 1.16.1 (5 Des 2026), website dan server
+- Rencana anggaran dari gaji: isi gaji bulanan, bagi per kategori, tampil total dianggarkan, sisa yang belum
+  dibagi, persen dari gaji, dan yang terpakai bulan ini.
+- Jatah "Lain-lain" untuk semua kategori yang tidak punya anggaran sendiri.
+- Indikator anggaran berlabel: Mendekati batas (kuning, 80%), Habis atau Terlampaui (merah).
+- Kategori baru (mis. Mobil) bisa dibuat langsung dari layar Atur Anggaran (batas 4 kategori sendiri).
+- File berubah dibanding 1.16.0: web anggaran.js, halaman-notif.js, i18n.js, panduan.js, store.js, styles.css,
+  sw.js, util.js, PDF panduan; server Code.gs, Push.gs.
+
 ## 1.16.0 (5 Des 2026), website dan server
 - Sisa Aman Dibelanjakan di Beranda: saldo siap pakai (bank, e-wallet, tunai) dikurangi tagihan pengingat
   sampai gajian berikutnya, dibagi per hari. Tanggal gajian (awal 25) dan sumber yang dihitung bisa diubah.

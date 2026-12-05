@@ -25,6 +25,7 @@
     profile: { name: '', birthdate: '' },
     watchlist: [],
     calendarSync: false,
+    income: { amount: 0, currency: 'IDR' },
     budgets: {},
     safe: { payday: 25, picks: {} },
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true }

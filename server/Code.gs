@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.16.0';
+const ARUS_VERSION = '1.16.1';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -119,6 +119,8 @@ const DEFAULT_SETTINGS = {
   calendarSync: false,
   /* Jenis aset buatan sendiri: { id: "k_...", name }. */
   assetKinds: [],
+  /* Gaji atau pemasukan bulanan untuk rencana anggaran. */
+  income: { amount: 0, currency: 'IDR' },
   /* Anggaran bulanan per kategori: { idKategori: { amount, currency } }. */
   budgets: {},
   /* Sisa aman dibelanjakan: tanggal gajian, dan pilihan sumber dana {id: dihitung}. */
@@ -812,6 +814,14 @@ function restoreSettings_(saved, report) {
       report.invalid++;
     }
   });
+  if (saved.income && saved.income.amount && !(s.income && s.income.amount)) {
+    try {
+      updateIncome_(s, saved.income);
+    } catch (err) {
+      if (!err.code) throw err;
+      report.invalid++;
+    }
+  }
   if (saved.safe && s.safe.payday === 25 && !Object.keys(s.safe.picks || {}).length) {
     try {
       updateSafe_(s, { payday: saved.safe.payday });
@@ -1294,6 +1304,7 @@ function updateSettings_(patch) {
   }
   if (patch.budget) updateBudget_(s, patch.budget);
   if (patch.safe) updateSafe_(s, patch.safe);
+  if (patch.income) updateIncome_(s, patch.income);
   if (patch.profile) updateProfile_(s, patch.profile);
   if (patch.watchlist !== undefined) s.watchlist = cleanWatchlist_(patch.watchlist);
   if (patch.calendarSync !== undefined) s.calendarSync = !!patch.calendarSync;
@@ -1376,6 +1387,12 @@ function updateBudget_(s, patch) {
 function updateKinds_(s, list) {
   s.assetKinds = list.filter(function (k) { return /^k_[a-z0-9]{4,20}$/.test(k.id || '') && str_(k.name, 18); })
     .map(function (k) { return { id: k.id, name: str_(k.name, 18), type: 'aset' }; }).slice(0, CUSTOM_LIMIT.aset);
+}
+
+function updateIncome_(s, patch) {
+  const amount = Number(patch.amount) || 0;
+  if (amount < 0 || amount > 1e12) fail_('invalid_budget');
+  s.income = { amount: Math.round(amount * 100) / 100, currency: currencyCode_(patch.currency || s.currency) };
 }
 
 function updateSafe_(s, patch) {

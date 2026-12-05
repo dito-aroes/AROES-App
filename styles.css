@@ -1571,3 +1571,21 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 /* Pilihan buatan sendiri. */
 .choices > .row-hint, .choice-count, .choice-full { margin: 0; }
 .choice-count { font-size: 12.5px; color: var(--muted); }
+
+.budget-share { font-size: 12px; color: var(--muted); }
+.budget-share:empty { display: none; }
+.budget-summary { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.budget-summary strong { color: var(--income-text); }
+.budget-summary.short strong { color: var(--warn); }
+.budget-summary small { color: var(--muted); }
+.budget-add { display: flex; gap: 8px; margin-top: 10px; }
+.budget-add input { flex: 1; min-width: 0; min-height: 46px; }
+.budget-plan dd.bad { color: var(--warn); }
+.budget-plan dd.good { color: var(--income-text); }
+.budget-plan { margin-bottom: 10px; }
+.budget-state { display: flex; align-items: center; gap: 8px; }
+.budget-flag { padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.budget-row.level-80 .budget-flag { color: var(--warn); }
+.budget-row.level-100 .budget-flag { color: var(--danger); }
+.budget-row.level-80 { border-color: rgba(240, 192, 90, 0.45); }
+.budget-row.level-100 { border-color: var(--danger); }

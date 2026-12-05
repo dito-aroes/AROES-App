@@ -12,6 +12,8 @@
   const el = A.el;
   const I = A.insights;
   const READY = ['bank', 'ewallet', 'tunai'];
+  /* Anggaran "lain-lain": semua kategori yang tidak punya anggaran sendiri. */
+  const REST = '_sisa';
 
   const payDate = (monthStart, day) => {
     const last = Number(A.endOfMonth(monthStart).slice(8));
@@ -70,14 +72,26 @@
     const budgets = data.settings.budgets || {};
     const range = { start: A.startOfMonth(today), end: A.endOfMonth(today) };
     const spent = new Map(I.summarize(I.inCurrency(data.transactions, code), range).categories.map((c) => [c.id, c.amount]));
-    return Object.keys(budgets).filter((id) => budgets[id].currency === code && budgets[id].amount > 0).map((id) => {
+    const mine = Object.keys(budgets).filter((id) => budgets[id].currency === code && budgets[id].amount > 0);
+    return mine.map((id) => {
       const amount = budgets[id].amount;
-      const used = spent.get(id) || 0;
+      const used = id === REST ? A.cents(A.sum(Array.from(spent).filter((x) => !mine.includes(x[0])), (x) => x[1])) : spent.get(id) || 0;
       const ratio = used / amount;
       return { id: id, amount: amount, spent: used, ratio: ratio, level: Math.round(used * 100) >= Math.round(amount * 100) ? 100 : ratio >= 0.8 ? 80 : 0 };
     }).sort((a, b) => b.ratio - a.ratio);
   };
   I.percent = (ratio) => Math.floor(ratio * 100 + 1e-9);
+
+  /* Rencana bulanan: gaji, yang sudah dibagi, dan yang belum. */
+  I.budgetPlan = function (data, today, code) {
+    const saved = data.settings.income;
+    const income = saved && saved.currency === code ? saved.amount : 0;
+    const list = I.budgetStatus(data, today, code);
+    const total = A.cents(A.sum(list, (b) => b.amount));
+    return { income: income, total: total, free: A.cents(income - total), spent: A.cents(A.sum(list, (b) => b.spent)), list: list };
+  };
+
+  A.budgetInfo = (id) => (id === REST ? { icon: 'dots', name: A.t('budget.rest.name') } : A.categoryInfo(id, 'pengeluaran', A.store.data.settings));
 
   function save(patch) {
     if (A.serverTooOld(A.store.data.version, A.SERVER_BUDGET)) {
@@ -145,26 +159,37 @@
 
   /* ---------- Anggaran per kategori ---------- */
   function budgetRow(b, code, onSelect) {
-    const info = A.categoryInfo(b.id, 'pengeluaran', A.store.data.settings);
+    const info = A.budgetInfo(b.id);
     const fill = el('span', { class: 'budget-fill' });
     fill.style.width = Math.min(100, b.ratio * 100) + '%';
     const rest = A.cents(b.amount - b.spent);
     return el('li', null, el('button', { type: 'button', class: 'budget-row level-' + b.level, dataset: { category: b.id }, onclick: () => onSelect(b.id) },
-      el('span', { class: 'budget-line' }, el('span', { class: 'budget-name' }, A.icon(info.icon), info.name), el('strong', null, I.percent(b.ratio) + '%')),
+      el('span', { class: 'budget-line' }, el('span', { class: 'budget-name' }, A.icon(info.icon), info.name),
+        el('span', { class: 'budget-state' }, b.level ? el('span', { class: 'budget-flag' }, A.t(rest < 0 ? 'budget.flagOver' : b.level === 100 ? 'budget.flagFull' : 'budget.flagNear')) : null, el('strong', null, I.percent(b.ratio) + '%'))),
       el('span', { class: 'budget-track' }, fill),
       el('span', { class: 'budget-line budget-sub' }, el('span', null, A.t('budget.of', { spent: A.money(b.spent, code), amount: A.money(b.amount, code) })),
         el('span', null, A.t(rest < 0 ? 'budget.over' : 'budget.rest', { amount: A.money(Math.abs(rest), code) })))));
   }
 
+  function planBox(plan, code) {
+    const row = (label, value, cls) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', { class: cls || null }, value));
+    return el('dl', { class: 'insights flat budget-plan' },
+      row(A.t('budget.income'), A.money(plan.income, code)),
+      row(A.t('budget.total'), A.money(plan.total, code) + ' (' + I.percent(plan.total / plan.income) + '%)'),
+      row(A.t(plan.free < 0 ? 'budget.tooMuch' : 'budget.free'), A.money(Math.abs(plan.free), code), plan.free < 0 ? 'bad' : 'good'),
+      row(A.t('budget.used'), A.money(plan.spent, code)));
+  }
+
   A.budgetSection = function (code) {
     const t = A.t;
     const today = A.today();
-    const list = I.budgetStatus(A.store.data, today, code);
+    const plan = I.budgetPlan(A.store.data, today, code);
+    const list = plan.list;
     const range = { start: A.startOfMonth(today), end: A.endOfMonth(today) };
-    const open = (id) => A.showHistory({ category: id, currency: A.isMultiCurrency() ? code : '', from: range.start, to: range.end });
+    const open = (id) => A.showHistory(Object.assign({ currency: A.isMultiCurrency() ? code : '', from: range.start, to: range.end }, id === REST ? { type: 'pengeluaran' } : { category: id }));
     return A.section(t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }),
       list.length ? A.linkButton(t('budget.edit'), A.openBudgetSheet) : null,
-      list.length ? el('ul', { class: 'budgets' }, list.map((b) => budgetRow(b, code, open)))
+      list.length ? [plan.income ? planBox(plan, code) : null, el('ul', { class: 'budgets' }, list.map((b) => budgetRow(b, code, open)))]
         : [el('p', { class: 'muted' }, t('budget.empty')), el('button', { type: 'button', class: 'btn btn-secondary btn-block budget-set', onclick: A.openBudgetSheet }, t('budget.set'))]);
   };
 
@@ -173,7 +198,7 @@
     const t = A.t;
     const hot = I.budgetStatus(A.store.data, A.today(), A.mainCurrency()).filter((b) => b.level);
     if (!hot.length) return null;
-    const info = A.categoryInfo(hot[0].id, 'pengeluaran', A.store.data.settings);
+    const info = A.budgetInfo(hot[0].id);
     return el('button', { type: 'button', class: 'notice warn budget-notice', onclick: A.showBudgets },
       el('span', null, hot.length > 1 ? t('budget.noticeMany', { n: hot.length }) : t(hot[0].level === 100 ? 'budget.noticeFull' : 'budget.notice', { name: info.name, pct: I.percent(hot[0].ratio) })),
       el('strong', null, t('budget.see')));
@@ -199,28 +224,77 @@
       const b = (data.settings.budgets || {})[id];
       return b && b.currency === code ? b.amount : null;
     };
-    const fields = A.categoryList('pengeluaran', data.settings).map((c) => {
+    const savedIncome = data.settings.income && data.settings.income.currency === code ? data.settings.income.amount : 0;
+    const income = A.ui.moneyInput(savedIncome || null, { class: 'budget-income', 'aria-label': t('budget.income') });
+    const fieldOf = (c) => {
       const input = A.ui.moneyInput(current(c.id), { class: 'budget-input', 'aria-label': t('budget.for', { name: c.name }), dataset: { category: c.id } });
-      return { id: c.id, name: c.name, icon: c.icon, input: input };
-    });
+      input.addEventListener('input', () => sum());
+      return { id: c.id, name: c.name, icon: c.icon, input: input, share: el('small', { class: 'budget-share' }) };
+    };
+    const rest = Object.assign({ id: REST }, A.budgetInfo(REST));
+    const fields = A.categoryList('pengeluaran', data.settings).concat(rest).map(fieldOf);
     const body = el('div', { class: 'budget-edit' });
+    const summary = el('div', { class: 'budget-summary', 'aria-live': 'polite' });
+    /* Dihitung dari isian, jadi berubah selagi diketik. */
+    function sum() {
+      const pay = income.amount() || 0;
+      const total = A.cents(A.sum(fields, (f) => f.input.amount() || 0));
+      const free = A.cents(pay - total);
+      summary.className = 'budget-summary' + (pay && free < 0 ? ' short' : '');
+      summary.replaceChildren(el('span', null, t('budget.total') + ' ' + A.money(total, code)),
+        pay ? el('strong', null, t(free < 0 ? 'budget.tooMuch' : 'budget.free') + ' ' + A.money(Math.abs(free), code)) : el('small', null, t('budget.noIncome')));
+      fields.forEach((f) => {
+        const value = f.input.amount() || 0;
+        f.share.textContent = pay && value ? t('budget.share', { pct: Math.round(value / pay * 100) }) : '';
+      });
+    }
+    income.addEventListener('input', () => sum());
+
+    /* Kategori baru (mis. "Mobil") bisa dibuat tanpa meninggalkan lembar ini. */
+    const adder = el('div', { class: 'budget-add' });
+    const drawAdder = () => {
+      const own = A.store.data.settings.customCategories;
+      if (own.filter((c) => c.type === 'pengeluaran').length >= A.CUSTOM_LIMIT.pengeluaran) return adder.replaceChildren();
+      const name = el('input', { type: 'text', maxlength: '18', class: 'budget-new', placeholder: t('budget.newPh'), 'aria-label': t('budget.newPh') });
+      const add = () => {
+        const value = name.value.trim();
+        if (!value || A.categoryList('pengeluaran', A.store.data.settings).some((c) => c.name.toLowerCase() === value.toLowerCase())) {
+          A.ui.toast(t(value ? 'choice.dupe' : 'choice.err'), 'error');
+          return A.ui.shake(name);
+        }
+        const id = 'c_' + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
+        if (!save({ customCategories: A.store.data.settings.customCategories.concat({ id: id, name: value, type: 'pengeluaran' }) })) return;
+        fields.splice(fields.length - 1, 0, fieldOf({ id: id, name: value, icon: 'tag' }));
+        draw();
+        fields[fields.length - 2].input.focus();
+      };
+      name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      adder.replaceChildren(name, el('button', { type: 'button', class: 'btn btn-secondary budget-new-add', onclick: add }, t('common.add')));
+    };
     const draw = () => {
       body.replaceChildren(...fields.map((f) => el('label', { class: 'budget-field' },
-        el('span', { class: 'budget-name' }, A.icon(f.icon), el('span', null, f.name, el('small', null, t('budget.spent', { amount: A.money(spent.get(f.id) || 0, code) })))),
-        el('span', { class: 'money-input' }, el('span', { class: 'budget-code' }, code), f.input))));
+        el('span', { class: 'budget-name' }, A.icon(f.icon), el('span', null, f.name,
+          el('small', null, f.id === REST ? t('budget.rest.hint') : t('budget.spent', { amount: A.money(spent.get(f.id) || 0, code) })))),
+        el('span', { class: 'money-input' }, el('span', { class: 'budget-code' }, code), f.input), f.share)));
+      drawAdder();
+      sum();
     };
     let sheet = null;
     sheet = liveSheet({
       title: t('budget.set'), className: 'sheet-form sheet-budget',
-      footer: [el('button', {
+      footer: [summary, el('button', {
         type: 'button', class: 'btn btn-primary btn-block budget-save', onclick: () => {
           const changed = fields.map((f) => ({ id: f.id, amount: f.input.amount() || 0 })).filter((x) => x.amount !== (current(x.id) || 0));
+          const pay = income.amount() || 0;
+          if (pay !== savedIncome && !save({ income: { amount: pay, currency: code } })) return;
           for (const x of changed) if (!save({ budget: { id: x.id, amount: x.amount, currency: code } })) return;
           sheet.close();
-          if (changed.length) A.ui.toast(t('budget.saved'), 'success');
+          if (changed.length || pay !== savedIncome) A.ui.toast(t('budget.saved'), 'success');
           A.refresh();
         }
       }, t('common.save'))]
-    }, [el('p', { class: 'field-hint' }, t('budget.hint')), body], draw);
+    }, [el('div', { class: 'budget-field' }, el('span', { class: 'budget-name' }, A.icon('wallet'), el('span', null, t('budget.income'), el('small', null, t('budget.incomeHint')))),
+      el('span', { class: 'money-input' }, el('span', { class: 'budget-code' }, code), income)),
+    el('p', { class: 'field-hint' }, t('budget.hint')), body, adder], draw);
   };
 })();

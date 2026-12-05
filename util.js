@@ -7,13 +7,13 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.16.0';
+  A.VERSION = '1.16.1';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
   A.SERVER_NEEDS = '1.4.0';
   /* Naikkan setiap kali file .gs berubah: pengguna yang tertinggal diberi langkahnya. */
-  A.SERVER_LATEST = '1.16.0';
+  A.SERVER_LATEST = '1.16.1';
   /* Cadangan di file Excel dan "Impor data" butuh server versi ini. */
   A.SERVER_IMPORT = '1.6.0';
   /* Kategori terkait, batal per jadwal, dan penghubungan aset. */
@@ -23,7 +23,7 @@
   /* Daftar perangkat terhubung. */
   A.SERVER_DEVICES = '1.13.0';
   /* Anggaran per kategori dan pengaturan sisa aman. */
-  A.SERVER_BUDGET = '1.16.0';
+  A.SERVER_BUDGET = '1.16.1';
   /* Transaksi dengan mata uang asing. */
   A.SERVER_FX = '1.12.0';
   /* Riwayat penyesuaian dan pencocokan awal bulan. */

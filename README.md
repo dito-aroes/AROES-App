@@ -245,12 +245,13 @@ contoh buatan, jadi periksa catatan pertamamu.
 
 - **Sisa Aman Dibelanjakan** (Beranda): saldo siap pakai dikurangi tagihan pengingat sampai gajian
   berikutnya, dibagi per hari. Tanggal gajian dan sumber yang dihitung diubah lewat **Rincian**.
-- **Anggaran per kategori** (Grafik, **Atur Anggaran**): per bulan kalender, diingatkan di 80% dan 100%.
+- **Anggaran per kategori** (Grafik, **Atur Anggaran**): isi gaji, bagi per kategori (ada jatah
+  **Lain-lain** untuk sisanya). Per bulan kalender, diingatkan di 80% dan 100%.
   Notifikasinya tidak memuat nominal.
 - **Pilihan Tambahan** (Pengaturan, Pencatatan): kategori pengeluaran 4, pemasukan 3, pindah dana 2,
   jenis aset 3.
 
-Perlu website dan server 1.16.0. File server yang berubah: `Code.gs`, `Aset.gs`, `Pengingat.gs`, `Push.gs`.
+Perlu website dan server 1.16.1. File server yang berubah: `Code.gs`, `Aset.gs`, `Pengingat.gs`, `Push.gs`.
 
 ## Kalau ada masalah
 

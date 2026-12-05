@@ -47,7 +47,7 @@
       };
     }
     if (entry.kind === 'budget') {
-      return { icon: 'navChart', title: t('budget.inboxTitle', { name: A.categoryInfo(entry.ref, 'pengeluaran', data.settings).name }), lines: [t(entry.detail === '100' ? 'budget.inbox100' : 'budget.inbox80')], record: entry };
+      return { icon: 'navChart', title: t('budget.inboxTitle', { name: A.budgetInfo(entry.ref).name }), lines: [t(entry.detail === '100' ? 'budget.inbox100' : 'budget.inbox80')], record: entry };
     }
     if (entry.kind === 'sync') return { icon: 'wallet', title: t('adj.syncTitle'), lines: [t('adj.inbox', { n: entry.detail })], record: entry };
     if (entry.kind === 'acc') {

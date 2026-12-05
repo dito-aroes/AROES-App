@@ -272,6 +272,19 @@ function monthSpend_(month) {
   return out;
 }
 
+/* "Lain-lain": semua pengeluaran di kategori yang tidak punya anggaran sendiri. */
+const BUDGET_REST = '_sisa';
+
+function budgetSpent_(spend, budgets, id) {
+  const code = budgets[id].currency;
+  if (id !== BUDGET_REST) return spend[id + '|' + code] || 0;
+  return Object.keys(spend).reduce(function (sum, key) {
+    const part = key.split('|');
+    const own = budgets[part[0]];
+    return part[1] === code && !(own && own.currency === code) ? sum + spend[key] : sum;
+  }, 0);
+}
+
 function budgetLevel_(spent, amount) {
   const cents = Math.round(spent * 100);
   const limit = Math.round(amount * 100);
@@ -288,9 +301,13 @@ function budgetSent_(month) {
 function settleBudget_(s, id) {
   const month = deviceToday_().slice(0, 7);
   const state = budgetSent_(month);
-  const b = s.budgets[id];
-  if (b) state.sent[id] = budgetLevel_(monthSpend_(month)[id + '|' + b.currency] || 0, b.amount);
-  else delete state.sent[id];
+  const spend = monthSpend_(month);
+  /* Isi "lain-lain" ikut berubah saat anggaran kategori ditambah atau dihapus. */
+  [id, BUDGET_REST].forEach(function (key) {
+    const b = s.budgets[key];
+    if (b) state.sent[key] = budgetLevel_(budgetSpent_(spend, s.budgets, key), b.amount);
+    else delete state.sent[key];
+  });
   setProp_('BUDGET_SENT', JSON.stringify(state));
 }
 
@@ -307,7 +324,7 @@ function checkBudgets_(now) {
     const alerts = [];
     ids.forEach(function (id) {
       const b = settings.budgets[id];
-      const level = budgetLevel_(spend[id + '|' + b.currency] || 0, b.amount);
+      const level = budgetLevel_(budgetSpent_(spend, settings.budgets, id), b.amount);
       if (level <= (state.sent[id] || 0)) return;
       state.sent[id] = level;
       alerts.push({ id: id, level: level });
@@ -333,7 +350,8 @@ function pushBudgets_(alerts) {
     const settings = getSettings_();
     const en = settings.lang === 'en';
     sendMessages_(alerts.slice(0, MAX_TX_PUSH).map(function (a) {
-      const name = categoryName_({ type: 'pengeluaran', category: a.id }, settings) || (en ? 'Category' : 'Kategori');
+      const name = a.id === BUDGET_REST ? (en ? 'Everything else' : 'Lain-lain')
+        : categoryName_({ type: 'pengeluaran', category: a.id }, settings) || (en ? 'Category' : 'Kategori');
       return {
         t: 'tx', title: ((en ? 'Budget: ' : 'Anggaran: ') + name).slice(0, 120),
         body: a.level >= 100 ? (en ? 'This month\'s budget is used up.' : 'Anggaran bulan ini sudah habis.')
