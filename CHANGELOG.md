@@ -1,5 +1,15 @@
 # Changelog AROES
 
+## 1.21.0 (5 Des 2026), website dan Apps Script 1.21.0
+- Baru: Atur Urutan di Dana (sumber dana, kartu e-money, kartu kredit) dan Aset (kelompok, aset,
+  pantauan harga), dengan seret atau tombol naik dan turun, serta Kembalikan Urutan Awal.
+- Urutan sumber dana ikut dipakai di semua daftar pilihan sumber; Beranda mengikuti urutan aset.
+- Urutan tersimpan di server dan ikut cadangan Excel. Sebelum Code.gs diperbarui, urutan sumber dana
+  dan aset tersimpan di perangkat itu saja.
+- File berubah dibanding 1.20.0: web urutan.js (baru), app.js, halaman-aset.js, halaman-dana.js,
+  i18n.js, index.html, kategori.js, panduan.js, store.js, styles.css, sw.js, util.js, PDF panduan.
+  Apps Script: Code.gs.
+
 ## 1.20.0 (5 Des 2026), website dan Apps Script 1.20.0
 - Baru: isian awal 4 langkah. Wajib: nama panggilan, tanggal lahir, negara, mata uang utama. Boleh
   dilewati: gaji tetap atau tidak tetap, tanggal gajian (atau Tidak tentu), sumber dana yang dipakai,

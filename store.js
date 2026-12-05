@@ -28,6 +28,7 @@
     income: { amount: 0, currency: 'IDR', variable: false },
     country: '',
     goals: [],
+    order: {},
     onboarded: false,
     budgets: {},
     safe: { payday: 25, picks: {} },
@@ -60,6 +61,7 @@
     out.notify = Object.assign({}, base.notify, p.notify || {});
     out.profile = Object.assign({}, base.profile, p.profile || {});
     out.income = Object.assign({}, base.income, p.income || {});
+    out.order = Object.assign({}, base.order, p.order || {});
     out.budgets = Object.assign({}, base.budgets, p.budgets || {});
     if (p.budget) {
       if (p.budget.amount > 0) out.budgets[p.budget.id] = { amount: p.budget.amount, currency: p.budget.currency };

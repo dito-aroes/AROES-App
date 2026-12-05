@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.20.0';
+const ARUS_VERSION = '1.21.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -126,6 +126,9 @@ const DEFAULT_SETTINGS = {
      awal sudah selesai. */
   country: '',
   goals: [],
+  /* Urutan pilihan sendiri: sumber dana, aset, dan kelompok aset. Disimpan
+     di properti terpisah supaya pengaturan tidak melewati batas ukurannya. */
+  order: {},
   onboarded: false,
   /* Anggaran bulanan per kategori: { idKategori: { amount, currency } }. */
   budgets: {},
@@ -506,6 +509,7 @@ function handleWipe_(body) {
   setProp_('SETTINGS', JSON.stringify(saved));
   setProp_('CAL_LINKED', '');
   setProp_('RIWAYAT', '');
+  setProp_('URUTAN', '');
   setProp_('MINGGUAN', '');
   setProp_('MINGGUAN_SENT', '');
   markAssetsChanged_();
@@ -573,7 +577,7 @@ function handleBackup_() {
       tables: tables,
       settings: {
         accounts: s.accounts, watchlist: s.watchlist, customCategories: s.customCategories, ownKeywords: s.ownKeywords,
-        assetKinds: s.assetKinds, budgets: s.budgets, income: s.income, safe: s.safe, goals: s.goals
+        assetKinds: s.assetKinds, budgets: s.budgets, income: s.income, safe: s.safe, goals: s.goals, order: s.order
       },
       attFolder: prop_('ATT_FOLDER_ID') || ''
     }
@@ -864,7 +868,16 @@ function restoreSettings_(saved, report) {
       report.invalid++;
     }
   }
+  if (!Object.keys(readOrder_()).length && saved.order) {
+    try {
+      updateOrder_(saved.order);
+    } catch (err) {
+      if (!err.code) throw err;
+      report.invalid++;
+    }
+  }
   delete s.wallets;
+  delete s.order;
   setProp_('SETTINGS', JSON.stringify(s));
   const patch = { customCategories: categories, ownKeywords: words };
   if (!list(s.watchlist).length && list(saved.watchlist).length) patch.watchlist = saved.watchlist;
@@ -1283,6 +1296,7 @@ function getSettings_() {
   merged.safe = Object.assign({ payday: 25, picks: {} }, saved.safe || {});
   merged.profile = Object.assign({}, DEFAULT_SETTINGS.profile, saved.profile || {});
   merged.income = Object.assign({}, DEFAULT_SETTINGS.income, saved.income || {});
+  merged.order = readOrder_();
   merged.notify = Object.assign({}, DEFAULT_SETTINGS.notify, saved.notify || {});
   if (!merged.notify.email) merged.notify.email = ownerEmail_();
   return merged;
@@ -1330,6 +1344,7 @@ function updateSettings_(patch) {
   if (patch.income) updateIncome_(s, patch.income);
   if (patch.country !== undefined) s.country = country_(patch.country);
   if (patch.goals !== undefined) updateGoals_(s, patch.goals);
+  if (patch.order !== undefined) s.order = updateOrder_(patch.order);
   if (patch.onboarded !== undefined) s.onboarded = !!patch.onboarded;
   if (patch.profile) updateProfile_(s, patch.profile);
   if (patch.watchlist !== undefined) s.watchlist = cleanWatchlist_(patch.watchlist);
@@ -1355,7 +1370,36 @@ function updateSettings_(patch) {
     if (n.weekly !== undefined) s.notify.weekly = !!n.weekly;
   }
   delete s.wallets;
+  delete s.order;
   setProp_('SETTINGS', JSON.stringify(s));
+}
+
+const ORDER_MAX = { funds: 40, assets: 120, kinds: 12 };
+
+function readOrder_() {
+  try { return JSON.parse(prop_('URUTAN') || '{}') || {}; } catch (e) { return {}; }
+}
+
+/* Hanya daftar yang dikirim yang diganti. Daftar kosong = urutan awal. */
+function updateOrder_(patch) {
+  if (!patch || typeof patch !== 'object') fail_('invalid_order');
+  const order = readOrder_();
+  Object.keys(ORDER_MAX).forEach(function (key) {
+    if (patch[key] === undefined) return;
+    if (!Array.isArray(patch[key])) fail_('invalid_order');
+    const seen = {};
+    const ids = patch[key].filter(function (id) {
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id) || seen[id]) return false;
+      seen[id] = true;
+      return true;
+    }).slice(0, ORDER_MAX[key]);
+    if (ids.length) order[key] = ids;
+    else delete order[key];
+  });
+  const text = JSON.stringify(order);
+  if (text.length > 8500) fail_('invalid_order');
+  setProp_('URUTAN', text);
+  return order;
 }
 
 /* Saldo yang diisi ulang: selisihnya dengan catatan disimpan sebagai riwayat

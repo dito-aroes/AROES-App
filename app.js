@@ -193,7 +193,8 @@
   function openServerUpdate() {
     const t = A.t;
     const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES
-      : A.serverTooOld(S.data.version, '1.16.1') ? ['Code', 'Aset', 'Pengingat', 'Push', 'Mingguan', 'Pasang'] : ['Code', 'Pengingat', 'Mingguan'];
+      : A.serverTooOld(S.data.version, '1.16.1') ? ['Code', 'Aset', 'Pengingat', 'Push', 'Mingguan', 'Pasang']
+        : A.serverTooOld(S.data.version, '1.20.0') ? ['Code', 'Pengingat', 'Mingguan'] : ['Code'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),

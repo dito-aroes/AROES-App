@@ -440,12 +440,39 @@
         el('p', { class: 'fee-note' }, t('asset.separate'))));
   }
 
-  const orderOf = (assets) => A.assetKinds(assets.map((a) => a.kind));
+  const orderOf = (assets) => A.order.sort(A.assetKinds(assets.map((a) => a.kind)), A.order.get('kinds'), (k) => k);
+  /* Per jenis; di dalam jenisnya menurut urutan pilihan sendiri, lalu abjad. */
   const ordered = () => {
     const list = (A.store.data.assets || []).slice();
     const order = orderOf(list);
-    return list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || (a.symbol || a.name).localeCompare(b.symbol || b.name));
+    const own = A.order.sort(list.sort((a, b) => (a.symbol || a.name).localeCompare(b.symbol || b.name)), A.order.get('assets'));
+    return own.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   };
+  const titleOf = (a) => (a.symbol && isMarket(a.kind) ? label(a.kind, a.symbol) : a.name);
+
+  function sortButton() {
+    const t = A.t;
+    const groups = () => {
+      const assets = ordered();
+      const kinds = kindsOf(assets);
+      return [{ key: 'kinds', title: t('sort.kinds'), items: kinds.map((k) => ({ id: k, name: A.assetKindName(k), icon: icon(k) })) }]
+        .concat(kinds.map((k) => ({ key: 'kind:' + k, title: A.assetKindName(k), items: assets.filter((a) => a.kind === k).map((a) => ({ id: a.id, name: titleOf(a), icon: icon(k) })) })),
+          { key: 'watch', title: t('watch.title'), items: M.watchlist().map((w) => ({ id: w.id, name: label(w.kind, w.symbol), icon: icon(w.kind) })) });
+    };
+    if (!groups().some((g) => g.items.length > 1)) return null;
+    const custom = A.order.get('assets').length || A.order.get('kinds').length;
+    return A.order.button(() => {
+      const current = groups();
+      A.order.open(current, (result) => {
+        const changes = { assets: [].concat(...current.filter((g) => g.key.indexOf('kind:') === 0).map((g) => result[g.key] || g.items.map((i) => i.id))) };
+        if (result.kinds) changes.kinds = result.kinds;
+        /* Urutan pantauan adalah urutan daftarnya sendiri. */
+        const watch = A.order.sort(M.watchlist(), result.watch);
+        if (watch.some((w, i) => w.id !== M.watchlist()[i].id)) A.store.enqueue({ type: 'settings', patch: { watchlist: watch } });
+        A.order.save(changes);
+      }, custom ? () => A.order.save({ assets: [], kinds: [] }) : null);
+    });
+  }
   const kindsOf = (assets) => orderOf(assets).filter((k) => assets.some((a) => a.kind === k));
   const signed = (x) => (x.gain > 0 && !A.privacy.hidden ? '+' : '') + A.money(x.gain, x.currency) + (x.cost ? ' (' + pct((x.gain / x.cost) * 100) + ')' : '');
   const showAssets = () => { A.prefs.fundTab = 'aset'; A.savePrefs(); A.go('dana'); };
@@ -527,8 +554,11 @@
     const t = A.t;
     const assets = ordered();
     const chosen = kindsOf(assets).includes(A.prefs.homeKind) ? A.prefs.homeKind : '';
-    const shown = (chosen ? assets.filter((a) => a.kind === chosen) : assets).map((a) => ({ asset: a, value: A.convert(M.value(a).value, M.value(a).currency, A.mainCurrency()) || 0 }))
-      .sort((a, b) => b.value - a.value).map((x) => x.asset);
+    /* Beranda: urutan pilihan sendiri bila ada, selain itu dari yang terbesar. */
+    const picked = chosen ? assets.filter((a) => a.kind === chosen) : assets;
+    const shown = A.order.get('assets').length || A.order.get('kinds').length ? picked
+      : picked.map((a) => ({ asset: a, value: A.convert(M.value(a).value, M.value(a).currency, A.mainCurrency()) || 0 }))
+        .sort((a, b) => b.value - a.value).map((x) => x.asset);
     return [
       shown.length ? A.section(t('home.assetYours'), A.linkButton(t('common.seeAll'), showAssets),
         el('ul', { class: 'list' }, shown.slice(0, 5).map(assetRow))) : null,
@@ -568,6 +598,7 @@
       main: [
         assets.length ? totalCard(assets) : null,
         priceBar(),
+        sortButton(),
         assets.length
           ? groups.map((kind) => A.section(A.assetKindName(kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow))))
           : A.ui.empty('growth', t('asset.noneTitle'), t('asset.noneText'),

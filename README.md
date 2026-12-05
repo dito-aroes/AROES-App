@@ -282,6 +282,13 @@ dan dibuang saat dimatikan. Riwayat menampilkan jam tiap transaksi di bawah nomi
 Tab Alat di Mode Developer: simulasi tanggal (Mode Demo), simulasi lokasi, kesehatan server, antrean belum terkirim,
 pemakaian penyimpanan, dan paksa perbarui aplikasi.
 
+## Atur urutan (1.21.0)
+
+- Di **Dana** dan **Aset** ketuk **Atur Urutan**, seret pegangannya atau pakai tombol naik dan turun,
+  lalu **Simpan**. Berlaku untuk sumber dana, kartu e-money, kartu kredit, kelompok aset, aset, dan
+  pantauan harga.
+- Supaya urutan ikut ke semua perangkat, perbarui `Code.gs` ke 1.21.0.
+
 ## Kalau ada masalah
 
 | Gejala | Yang dicek |

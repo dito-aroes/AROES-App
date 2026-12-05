@@ -736,6 +736,24 @@
     });
   };
 
+  /* Sumber dana, kartu e-money, dan kartu kredit diurutkan per bagiannya. */
+  function sortButton(held, credits) {
+    const t = A.t;
+    const item = (a) => ({ id: a.id, name: a.name, icon: a.icon });
+    const groups = () => [
+      { key: 'funds', title: t('sort.funds'), items: held.filter((a) => !A.cards.is(a)).map(item) },
+      { key: 'cards', title: t('sort.cards'), items: held.filter((a) => A.cards.is(a)).map(item) },
+      { key: 'credits', title: t('credit.section'), items: credits.map(item) }
+    ];
+    if (!groups().some((g) => g.items.length > 1)) return null;
+    return A.order.button(() => {
+      const current = groups();
+      A.order.open(current,
+        (result) => A.order.save({ funds: [].concat(...current.map((g) => result[g.key] || g.items.map((i) => i.id))) }),
+        A.order.get('funds').length ? () => A.order.save({ funds: [] }) : null);
+    });
+  }
+
   A.pages.dana = {
     render: function (root) {
       const t = A.t;
@@ -774,6 +792,7 @@
         unassigned ? el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ account: 'none' }) },
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,
         missing ? el('p', { class: 'notice info' }, t('acc.openingAll')) : null,
+        sortButton(rows.map((r) => r.account), credits),
         rows.length
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           ? el('ul', { class: 'list' }, rows.map((r, i) => (A.cards.is(r.account) ? null : accountRow(data, r.account, r.balance, widths[i], today))).filter(Boolean))

@@ -17,6 +17,10 @@
     health: 'M12 20s-7.5-4.4-7.5-10.2A4 4 0 0 1 12 7.4a4 4 0 0 1 7.5 2.4C19.5 15.6 12 20 12 20z',
     book: 'M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5v-15z M5 20.5h14',
     home: 'M3.5 11.5L12 4l8.5 7.5 M6 10v10h12V10 M10 20v-5h4v5',
+    up: 'M6 14.5l6-6 6 6',
+    down: 'M6 9.5l6 6 6-6',
+    grip: 'M5 8h14 M5 12h14 M5 16h14',
+    sort: 'M7.5 4.5v15 M4 8l3.5-3.5L11 8 M16.5 19.5v-15 M13 16l3.5 3.5L20 16',
     sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2.5v2.5 M12 19v2.5 M2.5 12H5 M19 12h2.5 M5.3 5.3l1.8 1.8 M16.9 16.9l1.8 1.8 M5.3 18.7l1.8-1.8 M16.9 7.1l1.8-1.8',
     moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
     globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
@@ -214,10 +218,12 @@
   }
   const touched = (a) => (a.opening !== null && a.opening !== undefined) || (a.limit !== null && a.limit !== undefined) || Boolean(a.number || a.checkedAt || a.currency || a.pinned);
   const allAccounts = (settings) => A.fullAccounts(settings && settings.accounts);
+  /* Urutan pilihan sendiri berlaku di semua daftar sumber dana. */
+  const arranged = (list, settings) => (A.order ? A.order.sort(list, A.order.get('funds', settings)) : list);
   A.accountList = (settings) => {
-    if (A.showAllSources) return allAccounts(settings).map(describe);
+    if (A.showAllSources) return arranged(allAccounts(settings).map(describe), settings);
     const ids = referenced();
-    return allAccounts(settings).filter((a) => !A.isBuiltInAccount(a.id) || a.id === 'talangan' || touched(a) || ids.has(a.id)).map(describe);
+    return arranged(allAccounts(settings).filter((a) => !A.isBuiltInAccount(a.id) || a.id === 'talangan' || touched(a) || ids.has(a.id)).map(describe), settings);
   };
   /* Sumber bawaan yang masih tersembunyi dan namanya diketik di "Tambah sumber". */
   A.hiddenBuiltIn = (name, settings) => {
