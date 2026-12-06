@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.34.2 (6 Des 2026), website saja
+- Anggaran: seluruh isinya (ringkasan dan tiap kategori) bisa dilipat dengan panah di header; awalnya tertutup,
+  jadi hanya judulnya yang tampil. Pilihan terbuka atau tertutup diingat per perangkat.
+- File berubah dibanding 1.34.1: anggaran.js, halaman-beranda.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.32.0.
+
 ## 1.34.1 (6 Des 2026), website saja
 - Dana: keterangan top up kembali di luar bagian Dompet Digital, dan kini menyebut kartu elektronik juga
   ("dompet digital atau kartu elektronik yang dipakai").

@@ -188,7 +188,7 @@
     const list = plan.list;
     const range = { start: A.startOfMonth(today), end: A.endOfMonth(today) };
     const open = (id) => A.showHistory(Object.assign({ currency: A.isMultiCurrency() ? code : '', from: range.start, to: range.end }, id === REST ? { type: 'pengeluaran' } : { category: id }));
-    return A.section(t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }),
+    return A.foldSection('budget', t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }), list.length || null,
       list.length ? A.linkButton(t('budget.edit'), A.openBudgetSheet) : null,
       list.length ? [plan.income ? planBox(plan, code) : null, el('ul', { class: 'budgets' }, list.map((b) => budgetRow(b, code, open)))]
         : [el('p', { class: 'muted' }, t('budget.empty')), el('button', { type: 'button', class: 'btn btn-secondary btn-block budget-set', onclick: A.openBudgetSheet }, t('budget.set'))]);

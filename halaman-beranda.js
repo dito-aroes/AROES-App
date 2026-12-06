@@ -105,14 +105,16 @@
   /* Bagian yang bisa dilipat. Terbuka atau tertutupnya diingat per perangkat. */
   A.foldSection = function (key, title, count, action, ...content) {
     const folds = () => (A.prefs.folds = A.prefs.folds || {});
-    const section = el('section', { class: 'section fold' + (folds()[key] ? ' closed' : '') });
-    const head = el('button', { type: 'button', class: 'fold-head', 'aria-expanded': folds()[key] ? 'false' : 'true' },
+    /* Anggaran tertutup dari awal; sisanya terbuka. Pilihan pemilik selalu diingat. */
+    const startClosed = folds()[key] === undefined ? key === 'budget' : !!folds()[key];
+    const section = el('section', { class: 'section fold' + (startClosed ? ' closed' : '') });
+    const head = el('button', { type: 'button', class: 'fold-head', 'aria-expanded': startClosed ? 'false' : 'true' },
       el('span', { class: 'fold-title' }, title), el('span', { class: 'fold-meta' }, count === null || count === undefined ? '' : String(count), A.icon('down')));
     head.addEventListener('click', () => {
       const closed = !section.classList.contains('closed');
       section.classList.toggle('closed', closed);
       head.setAttribute('aria-expanded', closed ? 'false' : 'true');
-      if (closed) folds()[key] = 1; else delete folds()[key];
+      folds()[key] = closed ? 1 : 0;
       A.savePrefs();
     });
     section.append(el('div', { class: 'section-head' }, el('h2', null, head)),
