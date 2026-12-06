@@ -262,6 +262,15 @@
     if (same && !await A.ui.confirm({ title: t('log.addAgain'), text: t('log.addAgainText'), confirmLabel: t('log.addTx'), danger: false })) return;
     A.openTxForm({ preset: preset });
   }
+  /* Dari Log Notifikasi. Judul pengingat tampil di layar kunci, jadi nominalnya dibuang dari judul. */
+  function titleFromLog(text) {
+    return String(text || '').replace(/(?:\s+(?:of|sebesar|senilai))?\s*\b(?:rp\.?|idr)\s*\d[\d.,]*\d(?:,-)?/gi, '')
+      .replace(/\s{2,}/g, ' ').trim().slice(0, 80);
+  }
+  function addReminderFromLog(row) {
+    const found = A.help.fromLog(row, A.store.data.settings);
+    A.openReminderForm({ preset: { title: titleFromLog(found.note), estCost: found.amount, currency: A.BASE, note: found.note } });
+  }
   function logActions(row) {
     if (row.reason === 'otp' || row.reason === 'kosong') return null;
     const find = () => (row.txId ? A.store.data.transactions.find((x) => x.id === row.txId) : null);
@@ -269,7 +278,8 @@
     const saved = find();
     return el('div', { class: 'log-actions' },
       saved ? action('log-fix', 'check', 'log.fix', () => { const tx = find(); if (tx) A.openTxForm({ tx: tx }); else A.ui.toast(A.t('inbox.gone'), 'info'); }) : null,
-      saved && row.status === 'tercatat' ? null : action('log-add', 'plus', 'log.addTx', () => addFromLog(row)));
+      saved && row.status === 'tercatat' ? null : action('log-add', 'plus', 'log.addTx', () => addFromLog(row)),
+      action('log-remind', 'bell', 'log.addRem', () => addReminderFromLog(row)));
   }
 
   async function openLog() {

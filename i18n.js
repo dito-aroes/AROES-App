@@ -1850,9 +1850,10 @@
     'banner.auth': ['Server tidak lagi mengizinkan perangkat ini. Buka Pengaturan (tombol gerigi), putuskan sambungan, lalu sambungkan lagi.', 'The server no longer allows this device. In Settings (gear button), disconnect and connect again.'],
 
     'log.recorded': ['Tercatat', 'Recorded'],
-    'log.hint': ['Salah atau terlewat? Koreksi transaksinya, atau buat dari teks notifikasinya.', 'Wrong or missed? Fix the transaction, or create one from the notification text.'],
+    'log.hint': ['Salah atau terlewat? Koreksi transaksinya, atau buat transaksi atau pengingat dari teks notifikasinya.', 'Wrong or missed? Fix the transaction, or create a transaction or reminder from the notification text.'],
     'log.fix': ['Koreksi transaksi', 'Fix transaction'],
     'log.addTx': ['Tambah sebagai transaksi', 'Add as a transaction'],
+    'log.addRem': ['Tambah sebagai pengingat', 'Add as a reminder'],
     'log.addAgain': ['Sudah ada catatan serupa', 'A similar record exists'],
     'log.addAgainText': ['Ada transaksi bernominal sama pada waktu itu. Tetap tambahkan lagi?', 'There is a transaction with the same amount at that time. Add another one?'],
     'log.ignored': ['Diabaikan', 'Ignored'],

@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.27.0 (6 Des 2026), website saja
+- Baru: di Pengaturan, Log Notifikasi, tiap notifikasi punya tombol "Tambah sebagai pengingat"; judul,
+  perkiraan biaya, dan catatannya terisi dari teks.
+- File berubah dibanding 1.26.1: halaman-atur.js, form-pengingat.js, i18n.js, sw.js, util.js, panduan.js,
+  PDF panduan. README. Apps Script tetap 1.25.0.
+
 ## 1.26.1 (6 Des 2026), website saja
 - Koreksi notifikasi dipindah dari Developer Mode ke Pengaturan, Log Notifikasi: yang tercatat bisa
   langsung dikoreksi, yang diabaikan bisa ditambahkan sebagai transaksi.

@@ -448,10 +448,12 @@
     const today = A.today();
     /* Dari kalender tanggalnya sudah terisi; dari tab Rutin langsung berulang. */
     const wanted = (options && R.PRESETS.find((p) => p[0] === options.repeat)) || R.PRESETS[0];
-    const base = existing || {
+    /* Isian awal, misalnya dari Log Notifikasi. */
+    const preset = (!existing && options && options.preset) || null;
+    const base = existing || Object.assign({
       title: '', dueDate: (options && options.date) || A.addDays(today, 7), category: 'tagihan', estCost: 0, repeatEvery: wanted[1], repeatUnit: wanted[2], autoNext: true,
       offsets: S.data.settings.notify.defaultOffsets.slice(), location: '', link: '', phone: '', note: '', status: 'aktif'
-    };
+    }, preset);
     const offsets = new Set((base.offsets || []).map(Number));
     const defaultTime = R.hourTime(S.data.settings.notify.hour);
     const time = A.ui.timeField(R.timeOf(base, defaultTime), t('rem.fieldTime'));
@@ -461,7 +463,7 @@
     const title = el('input', { type: 'text', maxlength: '120', placeholder: t('rem.titlePh'), value: base.title, enterkeyhint: 'next' });
     const due = el('input', { type: 'date', value: base.dueDate });
     const cost = A.ui.moneyInput(base.estCost);
-    let currency = editing ? A.currencyOf(existing) : A.mainCurrency();
+    let currency = editing ? A.currencyOf(existing) : (preset && preset.currency) || A.mainCurrency();
     const currencyButton = A.currencyButton(currency, (code) => { currency = code; syncAuto(); }, t('rem.fieldCost'));
     const category = categorySelect(base.category);
     /* Terkait apa: menentukan di mana pengingat ini bisa dikaitkan. */
