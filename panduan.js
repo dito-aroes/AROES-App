@@ -269,7 +269,10 @@
           'Stocks, crypto, mutual funds, gold, bonds and others, plus a price watchlist. Values are recorded once a day for the charts.']),
         item(['Utang teman', 'Friends who owe you'], [
           'Bagian tagihan yang kamu talangi dicatat per teman di Teman yang Berutang di Beranda dan dipantau sampai dibayar. Talangan Teman versi lama tidak ada lagi di Dana: sisa lamanya menjadi satu utang bernama Talangan lama (1.39.0).',
-          'The part of a bill you paid for others is recorded per friend in Friends Who Owe You on Home and tracked until it is repaid. The old Friends Owe Me section is gone from Funds: any old balance became one debt named Earlier owed (1.39.0).'])
+          'The part of a bill you paid for others is recorded per friend in Friends Who Owe You on Home and tracked until it is repaid. The old Friends Owe Me section is gone from Funds: any old balance became one debt named Earlier owed (1.39.0).']),
+        item(['Membaca foto struk', 'Reading receipt photos'], [
+          'Saat foto atau dokumen dibaca, fotonya tampil dengan garis pindai dan teks tahap, lalu Selesai. Jumlah, harga satuan, dan total tiap item bisa diedit; Total di Nota ikut berubah, kecuali kamu mengetik totalnya sendiri (1.39.9). Sub-menu berharga 0 tampil bersarang di bawah induknya.',
+          'While a photo or document is read it shows a scan line and stage text, then Done. Quantity, unit price and amount of each item can be edited; the Receipt Total follows, unless you typed the total yourself (1.39.9). Zero-price sub-items are nested under their parent.'])
       ]
     },
     {

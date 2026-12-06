@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.39.9 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
+- Catat dari Foto: Total di Nota kini mengikuti item dan biaya yang kamu edit (hapus item, ubah jumlah atau harga). Bila kamu mengetik totalnya sendiri, total itu dipertahankan dan tidak berubah lagi.
+- Panduan Claude Docs (Indonesia dan Inggris) diperbarui sampai versi ini.
+- File berubah dibanding 1.39.8: website foto.js, panduan.js, util.js, sw.js, PDF panduan.
+
 ## 1.39.8 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
 - Animasi membaca foto/dokumen kini berada di tengah layar (sebelumnya agak ke atas).
 - File berubah dibanding 1.39.7: website styles.css, util.js, sw.js, PDF panduan.

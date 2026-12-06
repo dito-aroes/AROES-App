@@ -216,7 +216,8 @@
     const recorded = () => (A.receiptShare(s) > 0 ? A.findRecorded(paid(), s.date, ['pengeluaran'], '', null, s.currency) : null);
 
     const totalInput = A.ui.moneyInput(s.total, { 'aria-label': t('scan.total') });
-    totalInput.addEventListener('input', () => { s.total = totalInput.amount(); update(); });
+    let totalTouched = false, lastCounted = null;
+    totalInput.addEventListener('input', () => { totalTouched = true; s.total = totalInput.amount(); update(); });
     const numberRow = (labelKey, key) => {
       const input = A.ui.moneyInput(s[key], { 'aria-label': t(labelKey) });
       input.addEventListener('input', () => { s[key] = input.amount(); update(); });
@@ -427,10 +428,16 @@
     }
 
     function update() {
+      const counted = Math.max(0, A.cents(itemSum(s) + extraSum(s)));
+      /* Total mengikuti item dan biaya yang diedit, kecuali pemilik mengetik totalnya sendiri. */
+      if (!totalTouched && lastCounted !== null && counted !== lastCounted && s.items.length) {
+        s.total = counted;
+        totalInput.setAmount(counted);
+      }
+      lastCounted = counted;
       const mine = sp.on ? A.splitShares(s).me : A.receiptShare(s);
       if (sp.on) paintSplitTotals();
       const all = A.receiptTotal(s);
-      const counted = Math.max(0, A.cents(itemSum(s) + extraSum(s)));
       A.setText(shareValue, fmt(mine));
       A.setText(subtotal, fmt(itemSum(s)));
       subtotalRow.hidden = !s.items.length;
