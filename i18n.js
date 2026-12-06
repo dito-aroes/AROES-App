@@ -341,7 +341,7 @@
     'acc.noneText': ['Buka daftar "Tidak dipakai" di bawah untuk menyalakannya lagi.', 'Open "Not in use" below to turn one back on.'],
     'acc.unassigned': ['{n} transaksi belum punya sumber dana', '{n} transactions have no source'],
     'acc.unassignedAction': ['Lengkapi', 'Fill in'],
-    'acc.walletNote': ['Top up dari bank ke dompet yang dipakai dicatat sebagai pindah dana, bukan pengeluaran.', 'Bank top-ups into a wallet you use are recorded as transfers, not spending.'],
+    'acc.walletNote': ['Top up dari bank ke dompet digital atau kartu elektronik yang dipakai dicatat sebagai pindah dana, bukan pengeluaran.', 'Bank top-ups into a wallet or electronic card you use are recorded as transfers, not spending.'],
     'acc.numberBank': ['Nomor Rekening', 'Account Number'],
     'acc.numberEmoney': ['Nomor Kartu', 'Card Number'],
     'acc.numberCard': ['4 Angka Terakhir Kartu / Akun', 'Last 4 Card Digits or Account'],
