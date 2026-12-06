@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.33.1';
+const ARUS_VERSION = '1.33.2';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -987,12 +987,10 @@ function validateTx_(t, old) {
     toAccount: toAccount,
     reminderId: ''
   };
-  /* Pengeluaran boleh mengacu pada satu pengingat. Aplikasi versi lama tidak
-     mengirim isiannya, jadi kaitan yang sudah ada dipertahankan. */
-  if (type === 'pengeluaran') {
-    if (t.reminderId === undefined) tx.reminderId = old ? String(old.reminderId || '') : '';
-    else if (t.reminderId) tx.reminderId = id_(t.reminderId);
-  }
+  /* Transaksi apa pun (pengeluaran, pemasukan, pindah dana) boleh mengacu pada satu pengingat.
+     Aplikasi versi lama tidak mengirim isiannya, jadi kaitan yang sudah ada dipertahankan. */
+  if (t.reminderId === undefined) tx.reminderId = old ? String(old.reminderId || '') : '';
+  else if (t.reminderId) tx.reminderId = id_(t.reminderId);
   fitCurrency_(t, old, tx);
   fitFx_(t, old, tx);
   return tx;

@@ -2010,3 +2010,15 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .debt-link.suggest { border-color: rgba(98, 180, 241, 0.65); box-shadow: 0 0 0 2px rgba(58, 150, 228, 0.18); }
 .split-payer-mark { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: #8fb8dd; }
 .split-payer-mark .icon { width: 15px; height: 15px; }
+
+/* 1.38.2 Satu baris: Hari Ini, tanggal, Bagi, dan pengingat (ikon saja). */
+.sheet-tx .date-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.sheet-tx .date-row .chip { flex: none; min-height: 40px; }
+.sheet-tx .date-chip:not(.icon-only) { padding: 0 12px; }
+.sheet-tx .date-row .shared-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; }
+.sheet-tx .date-row .rem-chip { width: 44px; padding: 0; justify-content: center; position: relative; display: flex; align-items: center; cursor: pointer; }
+.sheet-tx .date-row .rem-chip[hidden] { display: none; }
+.sheet-tx .date-row .rem-chip.on { background: rgba(58, 150, 228, 0.24); border-color: rgba(98, 180, 241, 0.65); }
+.sheet-tx .date-row .icon { width: 17px; height: 17px; flex: none; }
+.sheet-tx .date-row .rem-chip { margin-left: auto; }
+.sheet-tx .date-row .shared-chip ~ .rem-chip { margin-left: 0; }

@@ -271,7 +271,7 @@ function remComplete_(op) {
   const next = op.nextDue ? String(op.nextDue) : '';
   if (next && !isDate_(next)) fail_('invalid_date');
   const tx = op.tx && !cancelled ? validateTx_(op.tx) : null;
-  if (tx && tx.type === 'pengeluaran') tx.reminderId = rem.id;
+  if (tx) tx.reminderId = rem.id;
   const assetId = entry.assetId && !cancelled ? id_(entry.assetId) : '';
 
   const added = tx ? txAdd_(tx) : null;
@@ -279,7 +279,6 @@ function remComplete_(op) {
   let linked = null;
   if (!tx && !cancelled && entry.txId) {
     linked = findRowById_(SHEETS.tx, id_(entry.txId));
-    if (linked && linked.type !== 'pengeluaran') linked = null;
     if (linked && linked.reminderId !== rem.id) {
       linked.reminderId = rem.id;
       writeRow_(SHEETS.tx, linked._row, linked);

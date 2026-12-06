@@ -263,9 +263,7 @@
 
     /* Pengeluaran bisa dikaitkan ke satu pengingat; bawaannya tidak terkait. */
     const reminderSelect = el('select', { class: 'tx-reminder' });
-    const remName = el('strong', null);
-    const remSub = el('small', null);
-    const reminderRow = el('label', { class: 'chip rem-chip reminder-link' }, A.icon('bell'), el('span', { class: 'rem-text' }, remName, remSub), reminderSelect);
+    const reminderRow = el('label', { class: 'chip rem-chip reminder-link icon-only' }, A.icon('navReminder'), reminderSelect);
     const reminderHint = el('p', { class: 'field-hint rem-hint' });
     /* Mengaitkan pengingat yang masih berjalan sekaligus menyelesaikannya. */
     let completes = true;
@@ -277,7 +275,7 @@
     const linkedNow = () => S.data.reminders.find((r) => r.id === state.reminderId);
     /* Dipanggil juga setiap nominal berubah. */
     function paintDiff() {
-      const linked = state.type === 'pengeluaran' && state.reminderId ? linkedNow() : null;
+      const linked = state.reminderId ? linkedNow() : null;
       if (!linked) return reminderDiff.show(0, 0, '');
       const logged = newLink() ? null : S.data.reminderLog.find((x) => x.txId === tx.id);
       const estimate = logged ? (logged.currency === state.currency ? logged.estCost : 0)
@@ -287,8 +285,9 @@
     reminderSelect.setAttribute('aria-label', t('tx.reminder'));
     function paintReminder() {
       const linked = S.data.reminders.find((r) => r.id === state.reminderId);
-      A.setText(remName, linked ? linked.title : state.reminderId ? t('tx.reminderGone') : t('tx.reminderShort'));
-      A.setText(remSub, state.reminderId ? t('tx.reminderLinked') : t('common.optional'));
+      const remLabel = linked ? linked.title : state.reminderId ? t('tx.reminderGone') : t('tx.reminderShort');
+      reminderRow.title = remLabel;
+      reminderSelect.setAttribute('aria-label', t('tx.reminder') + ': ' + remLabel);
       reminderRow.classList.toggle('on', !!state.reminderId);
       reminderBox.hidden = reminderRow.hidden || !state.reminderId;
       const open = !!linked && window.ArusReminder.isOpen(linked) && newLink();
@@ -302,7 +301,8 @@
         const linked = S.data.reminders.find((r) => r.id === state.reminderId);
         active.unshift(linked || { id: state.reminderId, title: t('tx.reminderGone'), dueDate: '' });
       }
-      reminderRow.hidden = state.type !== 'pengeluaran' || !active.length;
+      reminderRow.hidden = !active.length;
+      paintTools();
       reminderSelect.replaceChildren(el('option', { value: '' }, t('tx.reminderNone')),
         ...active.map((r) => el('option', { value: r.id }, r.title + (r.dueDate ? ', ' + A.fmtDate(r.dueDate, { day: 'numeric', month: 'short' }) : ''))));
       reminderSelect.value = state.reminderId;
@@ -313,7 +313,7 @@
       paintReminder();
       const linked = S.data.reminders.find((r) => r.id === state.reminderId);
       /* Kategori yang masih kosong mengikuti pengingatnya. */
-      if (linked && !state.category && orderedCategories('pengeluaran', S.data.settings).some((c) => c.id === linked.category)) {
+      if (linked && state.type === 'pengeluaran' && !state.category && orderedCategories('pengeluaran', S.data.settings).some((c) => c.id === linked.category)) {
         state.category = linked.category;
         error.textContent = '';
         showCategories();
@@ -338,19 +338,24 @@
 
     function showDates() {
       paintReminder();
-      const yesterday = A.addDays(today, -1);
-      const other = state.date !== today && state.date !== yesterday;
+      const other = state.date !== today;
       const picker = el('input', { type: 'date', value: state.date, max: '2100-12-31', 'aria-label': t('tx.date') });
       picker.addEventListener('change', () => { if (A.isDate(picker.value)) { state.date = picker.value; showDates(); } });
       dateRow.replaceChildren(
         el('button', { type: 'button', class: 'chip' + (state.date === today ? ' on' : ''), onclick: () => { state.date = today; showDates(); } }, t('common.today')),
-        el('button', { type: 'button', class: 'chip' + (state.date === yesterday ? ' on' : ''), onclick: () => { state.date = yesterday; showDates(); } }, t('common.yesterday')),
-        el('label', { class: 'chip date-chip' + (other ? ' on' : ' icon-only') }, A.icon('calendar'), other ? el('span', null, A.fmtDate(state.date, { day: 'numeric', month: 'short' })) : null, picker),
-        !canShare() ? '' : el('button', {
-          type: 'button', class: 'chip shared-chip' + (state.shared ? ' on' : ''), 'aria-pressed': state.shared ? 'true' : 'false',
-          onclick: () => { state.shared = !state.shared; showDates(); paintSave(); }
-        }, A.icon('users'), t('shared.chip')),
-        reminderRow);
+        el('label', { class: 'chip date-chip' + (other ? ' on' : ' icon-only') }, A.icon('calendar'), other ? el('span', null, A.fmtDate(state.date, { day: 'numeric', month: 'short' })) : null, picker));
+      paintTools();
+    }
+
+    /* Satu baris: Hari Ini, tanggal, Bagi, dan tombol pengingat (ikon saja). */
+    function paintTools() {
+      const share = !canShare() ? null : el('button', {
+        type: 'button', class: 'chip shared-chip' + (state.shared ? ' on' : ''), 'aria-pressed': state.shared ? 'true' : 'false',
+        onclick: () => { state.shared = !state.shared; paintTools(); paintSave(); }
+      }, A.icon('users'), el('span', null, t('shared.chip')));
+      Array.from(dateRow.querySelectorAll('.shared-chip, .rem-chip')).forEach((node) => { if (node !== reminderRow) node.remove(); });
+      if (share) dateRow.append(share);
+      dateRow.append(reminderRow);
     }
 
     /* Tagihan bersama hanya untuk pengeluaran baru, bukan untuk pelunasan utang. */
@@ -499,7 +504,7 @@
         createdAt: editing ? tx.createdAt : now,
         updatedAt: now,
         raw: editing ? tx.raw || '' : '',
-        reminderId: state.type === 'pengeluaran' ? state.reminderId : ''
+        reminderId: state.reminderId
       };
       const linked = record.reminderId ? linkedNow() : null;
       const finishing = !!(linked && completes && newLink() && window.ArusReminder.isOpen(linked));

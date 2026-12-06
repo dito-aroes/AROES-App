@@ -7,13 +7,13 @@
 (function () {
   'use strict';
   const A = (window.Arus = window.Arus || {});
-  A.VERSION = '1.38.1';
+  A.VERSION = '1.38.2';
   /* Sudah dibuka sebagai aplikasi dari layar utama atau yang terpasang. */
   A.installed = () => window.navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   /* Server Apps Script di bawah versi ini belum bisa menghapus semua data dan autodebit. */
   A.SERVER_NEEDS = '1.4.0';
   /* Naikkan setiap kali file .gs berubah: pengguna yang tertinggal diberi langkahnya. */
-  A.SERVER_LATEST = '1.33.1';
+  A.SERVER_LATEST = '1.33.2';
   A.SERVER_ICONS = '1.30.0';
   A.SERVER_CATICON = '1.32.0';
   /* Urutan pilihan sendiri ikut tersimpan di server. */

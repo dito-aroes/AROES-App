@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.38.2 (6 Des 2026), website dan Apps Script 1.33.2
+- Tambah Transaksi: Hari Ini, tanggal, Bagi, dan tombol pengingat kini satu baris yang rapi. Pengingat berupa ikon saja (sama dengan ikon Pengingat di navigasi); namanya tampil sebagai keterangan saat disentuh.
+- Tombol Kemarin dihapus (pakai ikon kalender untuk tanggal lain).
+- Pengingat bisa ditautkan juga di Pemasukan dan Pindah Dana (sebelumnya hanya Pengeluaran). Menandai pengingat selesai ikut bekerja. Butuh Apps Script 1.33.2.
+- File berubah dibanding 1.38.1: form-transaksi.js, styles.css, app.js, i18n.js, sw.js, util.js, PDF panduan; server: Code.gs, Pengingat.gs. Tempel Code.gs dan Pengingat.gs, lalu Deploy, New version.
+
 ## 1.38.1 (6 Des 2026), website saja
 - Split Bill: yang membayar ditandai ikon uang kecil di sebelah namanya (bukan tulisan membayar), sehingga nominal tetap rata kanan dan rapi.
 - File berubah dibanding 1.38.0: foto.js, i18n.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.1.
