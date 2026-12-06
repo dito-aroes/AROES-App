@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.38.1 (6 Des 2026), website saja
+- Split Bill: yang membayar ditandai ikon uang kecil di sebelah namanya (bukan tulisan membayar), sehingga nominal tetap rata kanan dan rapi.
+- File berubah dibanding 1.38.0: foto.js, i18n.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.1.
+
 ## 1.38.0 (6 Des 2026), website dan Apps Script 1.33.1
 - Split Bill per item di Catat dari Foto atau PDF (Nota): aktifkan Split Bill, ketuk + untuk menambah anggota dan ketuk avatar untuk mengubah namanya
   (avatar acak dan seragam). Tiap item: Tidak Dibagi, Semua, atau ketuk avatar anggota yang ikut (misalnya pizza berdua belas, tiap orang seperduabelas).

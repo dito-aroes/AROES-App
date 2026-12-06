@@ -403,7 +403,7 @@
       const shares = A.splitShares(s);
       const payerId = sp.payer;
       splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
-        ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id)), el('strong', null, fmt(shares[id] || 0)), id === payerId ? el('small', { class: 'field-hint' }, t('split.paidTag')) : null].filter(Boolean))));
+        ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id), id === payerId ? el('span', { class: 'split-payer-mark', title: t('split.paidTag'), role: 'img', 'aria-label': t('split.paidTag') }, A.icon('coins')) : null), el('strong', null, fmt(shares[id] || 0))].filter(Boolean))));
       A.setText(splitHint, sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
     }
 

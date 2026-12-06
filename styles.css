@@ -2008,3 +2008,5 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .owed-card .friends-title .icon { opacity: 0.9; }
 .owed-row-due { white-space: nowrap; }
 .debt-link.suggest { border-color: rgba(98, 180, 241, 0.65); box-shadow: 0 0 0 2px rgba(58, 150, 228, 0.18); }
+.split-payer-mark { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: #8fb8dd; }
+.split-payer-mark .icon { width: 15px; height: 15px; }

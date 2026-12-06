@@ -156,7 +156,7 @@
     'shared.paidNote': ['Dari {name}: {title}', 'From {name}: {title}'],
     'shared.saved': ['Transaksi tersimpan. Porsi teman masuk ke Teman yang Berutang.', 'Transaction saved. Your friends\' shares are in Friends Who Owe You.'],
     'split.assign': ['Bagi per Item', 'Assign Items'],
-    'split.paidTag': ['membayar', 'paid'],
+    'split.paidTag': ['Yang membayar', 'Paid by this member'],
     'split.title': ['Bagi Tagihan', 'Split Bill'],
     'split.toggle': ['Split Bill', 'Split Bill'],
     'split.members': ['Anggota', 'Members'],
