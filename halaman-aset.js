@@ -455,7 +455,7 @@
     const groups = () => {
       const assets = ordered();
       const kinds = kindsOf(assets);
-      return [{ key: 'kinds', title: t('sort.kinds'), items: kinds.map((k) => ({ id: k, name: A.assetKindName(k), icon: icon(k) })) }]
+      return [{ key: 'kinds', title: t('sort.sections'), items: sectionOrder(kinds).map((k) => (k === 'watch' ? { id: k, name: t('watch.title'), icon: 'growth' } : { id: k, name: A.assetKindName(k), icon: icon(k) })) }]
         .concat(kinds.map((k) => ({ key: 'kind:' + k, title: A.assetKindName(k), items: assets.filter((a) => a.kind === k).map((a) => ({ id: a.id, name: titleOf(a), icon: icon(k), iconKey: A.icons.asset(a) })) })),
           { key: 'watch', title: t('watch.title'), items: M.watchlist().map((w) => ({ id: w.id, name: label(w.kind, w.symbol), icon: icon(w.kind), iconKey: A.icons.asset(w) })) });
     };
@@ -474,6 +474,8 @@
     });
   }
   const kindsOf = (assets) => orderOf(assets).filter((k) => assets.some((a) => a.kind === k));
+  /* Bagian halaman: tiap kelompok aset dan Pantauan (bawaannya paling akhir). */
+  const sectionOrder = (kinds) => A.order.sort(kinds.concat('watch'), A.order.get('kinds'), (k) => k);
   const signed = (x) => (x.gain > 0 && !A.privacy.hidden ? '+' : '') + A.money(x.gain, x.currency) + (x.cost ? ' (' + pct((x.gain / x.cost) * 100) + ')' : '');
   const showAssets = () => { A.prefs.fundTab = 'aset'; A.savePrefs(); A.go('dana'); };
 
@@ -593,19 +595,23 @@
     const assets = ordered();
     const groups = kindsOf(assets);
     refreshIfStale();
-    /* Dua kelompok: milik sendiri, lalu pantauan. Di laptop berdampingan. */
+    /* Pantauan di urutan terakhir: di laptop berdampingan dengan aset. Kalau
+       dipindah ke atas, tampil di antara kelompok aset. */
+    const sections = sectionOrder(groups);
+    const watchLast = !assets.length || sections[sections.length - 1] === 'watch';
+    const kindSection = (kind) => A.section(A.assetKindName(kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow)));
     return {
       main: [
         assets.length ? totalCard(assets) : null,
         priceBar(),
         sortButton(),
         assets.length
-          ? groups.map((kind) => A.section(A.assetKindName(kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow))))
+          ? sections.map((k) => (k !== 'watch' ? kindSection(k) : watchLast ? null : watchSection()))
           : A.ui.empty('growth', t('asset.noneTitle'), t('asset.noneText'),
             el('button', { type: 'button', class: 'btn btn-primary', onclick: () => M.open() }, t('asset.add')))
       ],
       side: [
-        watchSection(),
+        watchLast ? watchSection() : null,
         el('p', { class: 'footnote' }, t('asset.footnote'))
       ]
     };

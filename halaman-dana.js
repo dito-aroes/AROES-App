@@ -775,21 +775,41 @@
     });
   };
 
-  /* Sumber dana, kartu e-money, dan kartu kredit diurutkan per bagiannya. */
-  function sortButton(held, credits) {
+  /* Bagian di tab Dana. Urutan bagiannya disimpan sebagai penanda "sec-..." di
+     depan daftar urutan sumber dana, jadi tidak perlu server baru. */
+  const SECTIONS = [
+    { key: 'bank', title: 'acc.secBank' },
+    { key: 'ewallet', title: 'acc.secWallet' },
+    { key: 'other', title: 'acc.secOther' },
+    { key: 'emoney', title: 'card.title' },
+    { key: 'credit', title: 'credit.section' }
+  ];
+  function sectionOf(a) {
+    if (A.insights.isCredit(a)) return 'credit';
+    if (A.cards.is(a)) return 'emoney';
+    return a.kind === 'bank' || a.kind === 'ewallet' ? a.kind : 'other';
+  }
+  const sectionOrder = () => A.order.sort(SECTIONS, A.order.get('funds'), (x) => 'sec-' + x.key);
+
+  /* Urutan bagian, lalu isi tiap bagian. */
+  function sortButton(shown) {
     const t = A.t;
-    const item = (a) => ({ id: a.id, name: a.name, icon: a.icon });
-    const groups = () => [
-      { key: 'funds', title: t('sort.funds'), items: held.filter((a) => !A.cards.is(a)).map(item) },
-      { key: 'cards', title: t('sort.cards'), items: held.filter((a) => A.cards.is(a)).map(item) },
-      { key: 'credits', title: t('credit.section'), items: credits.map(item) }
-    ];
+    const item = (a) => ({ id: a.id, name: a.name, icon: a.icon, iconKey: A.icons.account(a.id) });
+    const groups = () => {
+      const used = sectionOrder().filter((x) => shown.some((a) => sectionOf(a) === x.key));
+      return [{ key: 'sections', title: t('sort.sections'), items: used.map((x) => ({ id: x.key, name: t(x.title), icon: A.kindIcon(x.key === 'credit' ? 'kartu' : x.key === 'other' ? 'lainnya' : x.key) })) }]
+        .concat(used.map((x) => ({ key: x.key, title: t(x.title), items: shown.filter((a) => sectionOf(a) === x.key).map(item) })));
+    };
     if (!groups().some((g) => g.items.length > 1)) return null;
     return A.order.button(() => {
       const current = groups();
-      A.order.open(current,
-        (result) => A.order.save({ funds: [].concat(...current.map((g) => result[g.key] || g.items.map((i) => i.id))) }),
-        A.order.get('funds').length ? () => A.order.save({ funds: [] }) : null);
+      A.order.open(current, (result) => {
+        const listed = result.sections || current[0].items.map((i) => i.id);
+        /* Bagian yang sedang kosong tetap pada urutan lamanya, di belakang. */
+        const sections = listed.concat(sectionOrder().map((x) => x.key).filter((k) => !listed.includes(k)));
+        const accounts = [].concat(...current.slice(1).map((g) => result[g.key] || g.items.map((i) => i.id)));
+        A.order.save({ funds: sections.map((k) => 'sec-' + k).concat(accounts) });
+      }, A.order.get('funds').length ? () => A.order.save({ funds: [] }) : null);
     });
   }
 
@@ -831,15 +851,19 @@
         unassigned ? el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ account: 'none' }) },
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,
         missing ? el('p', { class: 'notice info' }, t('acc.openingAll')) : null,
-        sortButton(rows.map((r) => r.account), credits),
-        rows.length
+        sortButton(rows.map((r) => r.account).concat(credits)),
+        rows.length || credits.length ? null : A.ui.empty('wallet', t(inactive.length ? 'acc.noneTitle' : 'acc.emptyTitle'), t(inactive.length ? 'acc.noneText' : 'acc.emptyText')),
+        ...sectionOrder().map((x) => {
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
-          ? el('ul', { class: 'list' }, rows.map((r, i) => (A.cards.is(r.account) ? null : accountRow(data, r.account, r.balance, widths[i], today))).filter(Boolean))
-          : credits.length ? null : A.ui.empty('wallet', t(inactive.length ? 'acc.noneTitle' : 'acc.emptyTitle'), t(inactive.length ? 'acc.noneText' : 'acc.emptyText')),
-        A.cards.fundSection(),
-        credits.length ? A.section(t('credit.section'), null,
-          el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
-          el('p', { class: 'field-hint' }, t('credit.excluded'))) : null,
+          if (x.key === 'emoney') return A.cards.fundSection();
+          if (x.key === 'credit') {
+            return credits.length ? A.section(t(x.title), null,
+              el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
+              el('p', { class: 'field-hint' }, t('credit.excluded'))) : null;
+          }
+          const own = rows.map((r, i) => (sectionOf(r.account) === x.key ? accountRow(data, r.account, r.balance, widths[i], today) : null)).filter(Boolean);
+          return own.length ? A.section(t(x.title), null, el('ul', { class: 'list' }, own)) : null;
+        })
       ];
       const side = [
         owedSection(data),

@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.32.0 (6 Des 2026), website saja
+- Dana: bank dan dompet digital jadi bagian terpisah (juga "Tunai, Tabungan & Lainnya").
+- Atur urutan: urutan bagian bisa diubah (Bank, Dompet Digital, Lainnya, Kartu e-money, Kartu Kredit & Paylater),
+  selain urutan isi tiap bagian.
+- Aset: di Atur urutan, Pantauan bisa dipindah di antara kelompok aset.
+- File berubah dibanding 1.31.0: halaman-dana.js, halaman-aset.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan.
+  README. Apps Script tetap 1.31.0.
+
 ## 1.31.0 (6 Des 2026), website dan Apps Script
 - Dompet digital: "transaksi masuk" dicatat sebagai pemasukan, "transaksi keluar" sebagai pengeluaran.
 - Kata "transaksi" saja (dengan nominal) tetap dicatat sebagai pengeluaran dan Perlu Dicek.

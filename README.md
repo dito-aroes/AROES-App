@@ -201,6 +201,9 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
+**Bagian di Dana dan Aset** (website 1.32.0): bank dan dompet digital terpisah. Di **Atur urutan**, ubah
+urutan bagiannya (termasuk Pantauan di Aset) dan urutan isinya.
+
 **Ikon sendiri** (server 1.30.0): buka satu sumber dana (menu Dana) atau satu aset, lalu **Unggah ikon** di paling bawah. PNG transparan tetap transparan, tanpa bingkai.
 Gambar pilihanmu diperkecil dan disimpan di spreadsheet-mu.
 
