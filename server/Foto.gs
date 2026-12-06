@@ -297,6 +297,48 @@ function parseTable_(lines) {
   return { items: items, sum: sum, grand: grand };
 }
 
+/* ---------- Struk kasir: nama, lalu "2x @25.000" ---------- */
+
+const POS_QTY = /^\s*(\d{1,3}|[lI|])\s*[x×*]\s*@\s*(?:rp\.?\s*)?(\d[\d.,]*)/i;
+
+/**
+ * Struk restoran yang menulis nama barang di satu baris dan "qty x @harga" di baris berikutnya,
+ * dengan jumlahnya di kolom kanan (hasil OCR sering menaruhnya di baris lain atau sesudah
+ * baris tambahan). Tiap baris "qty x @harga" milik nama terdekat di atasnya, dan jumlahnya
+ * dihitung sendiri (qty x harga), jadi angka yang bergeser tidak dipakai. Baris tambahan
+ * seperti "NORMAL 4x @0" ikut sebagai item bernilai 0.
+ */
+function parsePos_(rawLines) {
+  /* OCR kadang memecah "2x @25.000" menjadi "2x" dan "@25.000". */
+  const lines = [];
+  for (let k = 0; k < rawLines.length; k++) {
+    if (/^\s*(\d{1,3}|[lI|])\s*[x×*]\s*$/.test(rawLines[k]) && k + 1 < rawLines.length && /^\s*@/.test(rawLines[k + 1])) { lines.push(rawLines[k].trim() + ' ' + rawLines[k + 1].trim()); k++; }
+    else lines.push(rawLines[k]);
+  }
+  const items = [];
+  let name = '';
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const m = POS_QTY.exec(line);
+    if (m) {
+      if (name) {
+        const qty = /\d/.test(m[1]) ? Number(m[1]) : 1;
+        const price = /^\d{1,3}([.,]\d{3})+$/.test(m[2]) || /^\d+$/.test(m[2]) ? Number(m[2].replace(/[.,]/g, '')) : parseRupiahNumber(m[2]);
+        if (isFinite(price)) items.push({ name: name, qty: qty, amount: cents_(qty * price) });
+      }
+      name = '';
+      continue;
+    }
+    const kind = lineKind_(line.toLowerCase());
+    if (items.length && /^(subtotal|total|tax|service|extra|discount|rounding|base)$/.test(kind)) break;
+    if (kind !== 'item' || headerWords_(line).length || PHOTO_MONTH_RE.test(line) || timeInLine_(line)) continue;
+    const tokens = moneyTokens_(line);
+    const clean = cleanName_(stripMoney_(line, tokens));
+    if (hasWords_(clean)) name = clean;
+  }
+  return items.length >= 2 ? items.slice(0, 60) : null;
+}
+
 /**
  * Nota belanja. Menangani dua bentuk: nama dan harga sebaris, atau
  * (sering terjadi pada hasil OCR) semua nama dulu baru semua harga.
@@ -400,6 +442,19 @@ function parseReceipt_(lines) {
       totals.push(table.grand);
       const counted = table.sum + r.tax + r.service + r.other + r.rounding - r.discount;
       if (table.grand - counted > 1) r.other = cents_(r.other + table.grand - counted);
+    }
+  }
+
+  /* Struk kasir "nama / qty x @harga": dipakai bila jumlahnya cocok dengan subtotal yang tertulis. */
+  if (!r.table) {
+    const posItems = parsePos_(lines);
+    if (posItems) {
+      const posSum = cents_(posItems.reduce(function (total, item) { return total + item.amount; }, 0));
+      if (r.subtotal ? Math.abs(posSum - r.subtotal) <= 1 : posItems.length > r.items.length) {
+        r.items = posItems;
+        r.pos = true;
+        if (posItems.some(function (item) { return item.name === r.merchant; })) r.merchant = '';
+      }
     }
   }
 

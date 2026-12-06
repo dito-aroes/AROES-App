@@ -212,7 +212,8 @@
           : A.serverTooOld(S.data.version, '1.23.0') ? ['Code', 'Parser', 'Push']
           : A.serverTooOld(S.data.version, '1.31.0') ? ['Code', 'Parser']
             : A.serverTooOld(S.data.version, '1.33.0') ? ['Code', 'Parser', 'Foto', 'Utang', 'Pengingat']
-              : A.serverTooOld(S.data.version, '1.33.1') ? ['Code', 'Parser', 'Foto', 'Pengingat'] : ['Code', 'Pengingat'];
+              : A.serverTooOld(S.data.version, '1.33.1') ? ['Code', 'Parser', 'Foto', 'Pengingat']
+                : A.serverTooOld(S.data.version, '1.33.2') ? ['Code', 'Foto', 'Pengingat'] : ['Code', 'Foto'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),

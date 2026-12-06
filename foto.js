@@ -399,7 +399,7 @@
       const payerId = sp.payer;
       splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
         ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id), id === payerId ? el('span', { class: 'split-payer-mark', title: t('split.paidTag'), role: 'img', 'aria-label': t('split.paidTag') }, A.icon('coins')) : null), el('strong', null, fmt(shares[id] || 0))].filter(Boolean))));
-      const open = s.items.filter((i) => !whoOf(s, i).length).length;
+      const open = s.items.filter((i) => i.amount > 0 && !whoOf(s, i).length).length;
       A.setText(splitHint, !sp.members.length ? t('split.needOne') : open ? t('split.unassigned', { n: open }) : sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
       splitHint.classList.toggle('warn', !sp.members.length || !!open);
     }
@@ -447,7 +447,7 @@
     function saveSplit() {
       if (!s.items.length) return foot.fail(t('scan.noItems'), list);
       if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
-      if (s.items.some((i) => !whoOf(s, i).length)) return foot.fail(t('split.errUnassigned'), list);
+      if (s.items.some((i) => i.amount > 0 && !whoOf(s, i).length)) return foot.fail(t('split.errUnassigned'), list);
       const other = sp.payer !== 'me';
       if (other && !sp.members.some((m) => m.id === sp.payer)) return foot.fail(t('split.errPayer'), payerBox);
       if (!(A.receiptTotal(s) > 0)) return foot.fail(t('tx.errAmount'), shareBox);

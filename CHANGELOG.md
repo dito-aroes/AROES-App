@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.39.5 (6 Des 2026), website dan Apps Script 1.33.3
+- Pembaca struk kasir (nama barang, lalu baris `4x @85.000`) ditulis ulang untuk teks OCR yang kacau: baris `2x` dan `@25.000` yang terpecah disatukan, dan jumlah tiap barang dihitung dari qty x harga, jadi angka kolom kanan yang bergeser tidak dipakai. NORMAL 4x @0 tidak lagi terbaca 340.000, BEEF ROLL dan SET CONDIMENT RAMEN ikut terbaca.
+- Tambahan harga 0 (NORMAL, TARE, SET CONDIMENT) tampil sebagai item bernilai 0. Di Split Bill, item bernilai 0 tidak wajib dipilih orangnya.
+- Dipakai hanya bila jumlah item cocok dengan subtotal yang tertulis; selain itu pembaca lama tetap berlaku.
+- File berubah dibanding 1.39.4: server Foto.gs dan Code.gs (tempel keduanya, lalu Deploy, New version); website foto.js, app.js, util.js, sw.js, PDF panduan.
+
 ## 1.39.4 (6 Des 2026), website saja
 - Catat dari Foto tanpa Split Bill: baris item kini jumlah × harga satuan = total, dan ketiganya bisa diedit (seperti di Split Bill). Mengubah jumlah atau harga satuan menghitung ulang total item; mengubah total menghitung ulang harga satuan.
 - File berubah dibanding 1.39.3: foto.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
