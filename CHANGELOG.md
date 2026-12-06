@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.39.3 (6 Des 2026), website saja
+- Perbaikan: di Catat dari Foto tanpa Split Bill, kolom nama item menjadi sangat sempit sejak 1.39.0 (kolom kotak centang sudah dihapus tetapi tata letaknya belum). Nama item kini selebar baris lagi.
+- File berubah dibanding 1.39.2: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.39.2 (6 Des 2026), website saja
 - Tambah dan Ubah Anggota di Split Bill: avatar di bagian atas sheet mengikuti nama yang diketik (inisial dan warna berubah langsung); lingkaran + selama nama masih kosong.
 - File berubah dibanding 1.39.1: foto.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
