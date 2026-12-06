@@ -1,9 +1,5 @@
 # Changelog AROES
 
-## 1.34.4 (6 Des 2026), website saja
-- Grafik, Rata-rata Pengeluaran: Lihat Rincian kini membuka dan menutup dengan gerak mulus, tidak lagi muncul tiba-tiba.
-- File berubah dibanding 1.34.3: halaman-grafik.js, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
-
 ## 1.34.3 (6 Des 2026), website saja
 - Anggaran: judul dan tabel ringkasan kini selalu tampil, tanpa panah di judul. Yang dilipat hanya daftar
   kategori (Belanja, Top up, dan seterusnya), lewat tombol biru "Lihat Rincian" / "Sembunyikan Rincian" di
