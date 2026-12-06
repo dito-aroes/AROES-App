@@ -2047,7 +2047,7 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .item.sub .item-qty { padding-left: 2px; padding-right: 2px; }
 
 /* 1.39.7 Animasi membaca foto atau dokumen. */
-.scan-anim { gap: 0; padding: 24px 0 28px; }
+.scan-anim { gap: 0; padding: 24px 0 28px; min-height: calc(100vh - 130px); min-height: calc(100dvh - 130px); justify-content: center; }
 .scan-card { position: relative; width: min(230px, 62vw); aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #c9b48f, #a98d62); box-shadow: 0 0 0 1px var(--line-strong), 0 14px 38px rgba(0, 0, 0, 0.45); }
 .scan-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scan-paper { position: absolute; inset: 7% 14% 0; background: #f4f1ea; border-radius: 6px 6px 0 0; padding: 14px 10px; box-sizing: border-box; }

@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.39.8 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
+- Animasi membaca foto/dokumen kini berada di tengah layar (sebelumnya agak ke atas).
+- File berubah dibanding 1.39.7: website styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.39.7 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
 - Animasi saat membaca foto/dokumen, di semua fitur yang memakainya (Split Bill dari struk, update saldo dari foto, impor dari statement): foto asli ditampilkan, garis pindai biru menyapu dari atas ke bawah dengan sudut bingkai, teks tahap berganti (membaca teks, mengenali isi, mencocokkan, memeriksa total), bar progres, lalu centang hijau dan tulisan "Selesai" sebelum hasil muncul. Untuk PDF atau teks tempel dipakai kartu pengganti tanpa foto.
 - Bila perangkat memilih "kurangi gerakan", garis pindai tidak bergerak; teks tahap dan progres tetap tampil.
