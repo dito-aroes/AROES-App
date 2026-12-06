@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.39.1 (6 Des 2026), website saja
+- Split Bill: tidak ada lagi Anggota 2 otomatis. Menyalakan Split Bill langsung membuka Tambah Anggota dengan nama kosong. Nama wajib diisi dan tidak boleh sama; menutup tanpa nama membatalkan Split Bill.
+- Split Bill wajib punya minimal 1 orang selain kamu: petunjuk tampil di kotak Anggota, dan Simpan Tagihan ditolak bila belum ada.
+- File berubah dibanding 1.39.0: foto.js, i18n.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.39.0 (6 Des 2026), website saja
 - Utang teman disatukan di Teman yang Berutang (Beranda). Bagian Talangan Teman di Dana dan pilihan Talangan teman di Pindah Dana dihapus. Saldo Talangan lama dipindahkan satu kali menjadi satu utang bernama Talangan lama per mata uang; catatan lamanya tetap di Riwayat, jadi saldo dan total dana tidak berubah.
 - Catat dari Foto tanpa Split Bill: seluruh nota adalah pengeluaranmu. Kotak centang milikku, pengatur jumlah dan patungan, serta Aku yang Bayar Seluruh Nota dihapus; untuk berbagi pakai Split Bill.

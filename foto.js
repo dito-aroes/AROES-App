@@ -291,21 +291,20 @@
 
     function toggleSplit() {
       sp.on = !sp.on;
-      if (sp.on && !sp.members.length) addMember(true);
       if (sp.on && !sp.dueTouched) sp.due = defaultDue();
       dueInput.value = sp.due;
       paintSplit();
       draw();
+      if (sp.on && !sp.members.length) addMember();
     }
-    function addMember(quiet) {
+    /* Anggota baru memakai nama yang diisi sendiri; belum masuk daftar sebelum disimpan. */
+    function addMember() {
       sp.serial += 1;
-      const m = { id: 'm' + sp.serial, name: t('split.member', { n: sp.members.length + 2 }) };
-      sp.members.push(m);
-      if (!quiet) { paintSplit(); draw(); editMember(m); }
+      editMember({ id: 'm' + sp.serial, name: '' }, true);
     }
-    function editMember(m) {
+    function editMember(m, isNew) {
       let sheet = null;
-      const input = el('input', { type: 'text', maxlength: '40', value: m.name, 'aria-label': t('split.memberName'), list: 'friend-names' });
+      const input = el('input', { type: 'text', maxlength: '40', value: m.name, placeholder: t('split.memberName'), 'aria-label': t('split.memberName'), list: 'friend-names' });
       const datalist = el('datalist', { id: 'friend-names' }, A.friendNames().map((n) => el('option', { value: n })));
       const error = el('p', { class: 'form-error', role: 'alert' });
       const done = () => {
@@ -314,17 +313,19 @@
         if (!next) { error.textContent = t('shared.errName'); return; }
         if (taken) { error.textContent = t('shared.errSame'); return; }
         m.name = next.slice(0, 40);
+        if (isNew) sp.members.push(m);
         sheet.close();
         paintSplit();
         draw();
       };
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } });
       sheet = A.ui.sheet({
-        title: t('split.editMember'), className: 'sheet-choice',
-        body: el('div', { class: 'choice-body' }, el('div', { class: 'split-edit-face' }, A.friendAvatar(m.name)), A.ui.field(t('split.memberName'), input), datalist, error),
+        title: t(isNew ? 'split.addMember' : 'split.editMember'), className: 'sheet-choice',
+        onClose: () => { if (isNew && sp.on && !sp.members.length) { sp.on = false; paintSplit(); draw(); } },
+        body: el('div', { class: 'choice-body' }, el('div', { class: 'split-edit-face' }, isNew ? el('span', { class: 'friend-avatar add-face' }, '+') : A.friendAvatar(m.name)), A.ui.field(t('split.memberName'), input), datalist, error),
         footer: [
           el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: done }, t('common.save')),
-          el('button', { type: 'button', class: 'btn btn-block', onclick: () => {
+          isNew ? null : el('button', { type: 'button', class: 'btn btn-block', onclick: () => {
             sp.members = sp.members.filter((x) => x !== m);
             s.items.forEach((i) => { if (i.who) i.who = i.who.filter((id) => id !== m.id); });
             if (sp.payer === m.id) sp.payer = 'me';
@@ -390,8 +391,8 @@
       splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
         ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id), id === payerId ? el('span', { class: 'split-payer-mark', title: t('split.paidTag'), role: 'img', 'aria-label': t('split.paidTag') }, A.icon('coins')) : null), el('strong', null, fmt(shares[id] || 0))].filter(Boolean))));
       const open = s.items.filter((i) => !whoOf(s, i).length).length;
-      A.setText(splitHint, open ? t('split.unassigned', { n: open }) : sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
-      splitHint.classList.toggle('warn', !!open);
+      A.setText(splitHint, !sp.members.length ? t('split.needOne') : open ? t('split.unassigned', { n: open }) : sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
+      splitHint.classList.toggle('warn', !sp.members.length || !!open);
     }
 
     function draw() {
