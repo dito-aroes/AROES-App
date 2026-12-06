@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.39.7 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
+- Animasi saat membaca foto/dokumen, di semua fitur yang memakainya (Split Bill dari struk, update saldo dari foto, impor dari statement): foto asli ditampilkan, garis pindai biru menyapu dari atas ke bawah dengan sudut bingkai, teks tahap berganti (membaca teks, mengenali isi, mencocokkan, memeriksa total), bar progres, lalu centang hijau dan tulisan "Selesai" sebelum hasil muncul. Untuk PDF atau teks tempel dipakai kartu pengganti tanpa foto.
+- Bila perangkat memilih "kurangi gerakan", garis pindai tidak bergerak; teks tahap dan progres tetap tampil.
+- File berubah dibanding 1.39.6: website foto.js, styles.css, i18n.js, util.js, sw.js, PDF panduan.
+
 ## 1.39.6 (6 Des 2026), website dan Apps Script 1.33.4
 - Struk dengan sub-menu (mis. NORMAL, TARE di bawah item induknya) kini tampil bersarang di bawah induknya, seperti di GoPay. Sub-menu dikenali dari harga 0, tidak ada jumlah yang tercetak di kolom kanan, dan qty sama dengan induknya; bila ragu dianggap item biasa. SET CONDIMENT RAMEN tetap item sendiri.
 - Di Split Bill, sub-menu ikut orang yang dipilih di item induknya. Menghapus item induk ikut menghapus sub-menunya, dan catatan transaksi menulis "Ramen x4 (NORMAL)".

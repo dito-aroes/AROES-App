@@ -746,6 +746,7 @@
     const sources = A.ui.sources((files) => readFile(files[0]));
 
     function paint(body, actions) {
+      if (!body.loading) stopLoading();
       sheet.body.replaceChildren(...sources.inputs, ...body.filter(Boolean));
       foot.replaceChildren(...(actions || []));
       foot.parentElement.hidden = !foot.childNodes.length;
@@ -770,16 +771,67 @@
       ]);
     }
 
-    function loadingView() {
-      paint([el('div', { class: 'scan-wait', role: 'status' }, el('span', { class: 'spinner', 'aria-hidden': 'true' }),
-        el('p', null, t('scan.reading')), el('p', { class: 'field-hint' }, t('scan.readingHint')))]);
+    /* Animasi membaca: foto asli dengan garis pindai, tahap yang berganti, dan bilah progres. */
+    let loading = null;
+    function stopLoading() {
+      if (!loading) return;
+      clearInterval(loading.timer);
+      if (loading.url) URL.revokeObjectURL(loading.url);
+      loading = null;
+    }
+    function loadingView(file) {
+      if (loading && !file) return;
+      stopLoading();
+      const isImage = file && /^image\//.test(file.type || '');
+      const url = isImage ? URL.createObjectURL(file) : '';
+      const stages = opts.kind === 'balance' ? ['scan.stage.read', 'scan.stage.balance'] : ['scan.stage.read', 'scan.stage.kind', 'scan.stage.match'];
+      const paper = el('div', { class: 'scan-paper', 'aria-hidden': 'true' }, ['m', 'l', 's', 'l', 'm', 'l', 's', 'm', 'l', 'm'].map((w) => el('i', { class: w })));
+      const preview = url ? el('img', { class: 'scan-photo', src: url, alt: '' }) : paper;
+      const check = el('div', { class: 'scan-check', 'aria-hidden': 'true' }, A.icon('check'));
+      const card = el('div', { class: 'scan-card' }, preview, el('div', { class: 'scan-dim' }),
+        ...[0, 1, 2, 3, 4].map((n) => el('i', { class: 'scan-hl', style: '--n:' + n })),
+        el('i', { class: 'scan-corner tl' }), el('i', { class: 'scan-corner tr' }), el('i', { class: 'scan-corner bl' }), el('i', { class: 'scan-corner br' }),
+        el('div', { class: 'scan-line' }), check);
+      const stage = el('p', { class: 'scan-stage' }, t(stages[0]));
+      const fill = el('b');
+      const bar = el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, fill);
+      const dots = stages.map(() => el('span'));
+      const wrap = el('div', { class: 'scan-wait scan-anim', role: 'status', 'aria-live': 'polite' }, card, stage, el('p', { class: 'field-hint scan-hint' }, t('scan.readingHint')), bar, el('div', { class: 'scan-dots', 'aria-hidden': 'true' }, dots));
+      const state = { url: url, wrap: wrap, progress: 6, tick: 0, timer: 0 };
+      const draw = () => {
+        const at = Math.min(stages.length - 1, Math.floor(state.tick / 7));
+        A.setText(stage, t(stages[at]));
+        dots.forEach((d, i) => d.classList.toggle('on', i <= at));
+        fill.style.width = state.progress + '%';
+      };
+      state.timer = setInterval(() => { state.tick += 1; state.progress += (90 - state.progress) * 0.06; draw(); }, 220);
+      state.draw = draw;
+      state.stage = stage;
+      state.fill = fill;
+      state.dots = dots;
+      draw();
+      loading = state;
+      const body = [wrap];
+      body.loading = true;
+      paint(body);
+    }
+    /* Tahap Selesai sebentar sebelum hasil ditampilkan. */
+    function finishLoading() {
+      const now = loading;
+      if (!now) return Promise.resolve();
+      clearInterval(now.timer);
+      now.wrap.classList.add('done');
+      A.setText(now.stage, t('scan.done'));
+      now.fill.style.width = '100%';
+      now.dots.forEach((d) => d.classList.add('on'));
+      return new Promise((resolve) => setTimeout(resolve, 650));
     }
 
     const alive = (mine) => mine === ticket && sheet.wrap.isConnected;
 
     async function readFile(file) {
       const mine = ++ticket;
-      loadingView();
+      loadingView(file);
       let data;
       let keep = null;
       try {
@@ -805,6 +857,8 @@
       try {
         const result = await A.api('scan', payload, null, 90000);
         if (!alive(mine)) return;
+        await finishLoading();
+        if (!alive(mine)) return;
         ctx.result = result;
         ctx.image = image;
         ctx.state = {};
@@ -827,7 +881,7 @@
       sheet.body.scrollTop = 0;
     }
 
-    sheet = A.ui.sheet({ title: t('scan.title'), className: 'sheet-scan', body: [], footer: foot, onClose: () => { ticket++; } });
+    sheet = A.ui.sheet({ title: t('scan.title'), className: 'sheet-scan', body: [], footer: foot, onClose: () => { ticket++; stopLoading(); } });
     pickView();
   };
 })();

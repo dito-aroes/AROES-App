@@ -2045,3 +2045,43 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .item.sub .item-name { font-size: 14px; min-height: 36px; }
 .item.sub .item-line input { height: 34px; min-height: 34px; font-size: 13px; }
 .item.sub .item-qty { padding-left: 2px; padding-right: 2px; }
+
+/* 1.39.7 Animasi membaca foto atau dokumen. */
+.scan-anim { gap: 0; padding: 24px 0 28px; }
+.scan-card { position: relative; width: min(230px, 62vw); aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #c9b48f, #a98d62); box-shadow: 0 0 0 1px var(--line-strong), 0 14px 38px rgba(0, 0, 0, 0.45); }
+.scan-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-paper { position: absolute; inset: 7% 14% 0; background: #f4f1ea; border-radius: 6px 6px 0 0; padding: 14px 10px; box-sizing: border-box; }
+.scan-paper i { display: block; height: 5px; border-radius: 3px; background: #3b3b3b; margin-bottom: 9px; opacity: 0.75; }
+.scan-paper i.s { width: 55%; } .scan-paper i.m { width: 75%; } .scan-paper i.l { width: 92%; }
+.scan-dim { position: absolute; inset: 0; background: rgba(5, 10, 22, 0.32); transition: background 0.3s; }
+.scan-line { position: absolute; left: 0; right: 0; top: 0; height: 52px; background: linear-gradient(180deg, rgba(85, 170, 238, 0) 0%, rgba(85, 170, 238, 0.32) 78%, rgba(150, 215, 255, 0.85) 100%); border-bottom: 2px solid #9ad8ff; box-shadow: 0 6px 22px rgba(85, 170, 238, 0.65); animation: scan-sweep 2.4s ease-in-out infinite alternate; }
+@keyframes scan-sweep { from { transform: translateY(-52px); } to { transform: translateY(calc(min(230px, 62vw) * 4 / 3)); } }
+.scan-corner { position: absolute; width: 22px; height: 22px; border: 3px solid #62b4f1; border-radius: 6px; animation: scan-pulse 1.6s ease-in-out infinite; }
+.scan-corner.tl { left: 8px; top: 8px; border-right: 0; border-bottom: 0; }
+.scan-corner.tr { right: 8px; top: 8px; border-left: 0; border-bottom: 0; }
+.scan-corner.bl { left: 8px; bottom: 8px; border-right: 0; border-top: 0; }
+.scan-corner.br { right: 8px; bottom: 8px; border-left: 0; border-top: 0; }
+@keyframes scan-pulse { 50% { opacity: 0.45; } }
+.scan-hl { position: absolute; left: 18%; height: 9px; width: calc(38% + var(--n) * 7%); top: calc(22% + var(--n) * 11%); border: 1.5px solid #62b4f1; border-radius: 3px; background: rgba(98, 180, 241, 0.22); opacity: 0; animation: scan-hl 3.6s ease-in-out infinite; animation-delay: calc(var(--n) * 0.45s); }
+@keyframes scan-hl { 0%, 12% { opacity: 0; } 30%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.scan-check { position: absolute; inset: 0; display: none; place-items: center; background: rgba(5, 10, 22, 0.55); }
+.scan-check .icon { width: 56px; height: 56px; padding: 14px; box-sizing: border-box; border-radius: 50%; background: #2fbf8f; color: #fff; box-shadow: 0 0 0 8px rgba(47, 191, 143, 0.25); animation: scan-pop 0.35s ease-out; }
+@keyframes scan-pop { from { transform: scale(0.4); opacity: 0; } }
+.scan-anim.done .scan-check { display: grid; }
+.scan-anim.done .scan-line, .scan-anim.done .scan-hl, .scan-anim.done .scan-corner { display: none; }
+.scan-stage { margin: 20px 0 2px; font-size: 16.5px; font-weight: 600; }
+.scan-anim .field-hint { margin: 0 0 14px; }
+.scan-bar { width: min(230px, 62vw); height: 10px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.scan-bar b { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #2a7fe0, #62b4f1); transition: width 0.25s ease-out; }
+.scan-anim.done .scan-bar b { background: #2fbf8f; }
+.scan-dots { display: flex; gap: 6px; margin-top: 12px; }
+.scan-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--surface-3); transition: background 0.25s; }
+.scan-dots span.on { background: #62b4f1; }
+.scan-anim.done .scan-dots span.on { background: #2fbf8f; }
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; top: 40%; }
+  .scan-corner { animation: none; }
+  .scan-hl { animation: none; opacity: 1; }
+  .scan-check .icon { animation: none; }
+}
+.scan-anim.done .scan-hint{visibility:hidden}
