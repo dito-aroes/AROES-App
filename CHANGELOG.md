@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.40.3 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Kartu e-money: tombol Cek Saldo, Update Saldo, dan Top Up kini memakai kombinasi warna yang sama dengan sumber dana bank: Cek Saldo biru penuh (utama), Update Saldo bergaris, Top Up berisi. Tata letak tidak berubah.
+- File berubah dibanding 1.40.2: website kartu.js, styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.40.2 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Split Bill: Porsi per Orang kini kartu sendiri di bawah kartu Anggota, dan menempel di atas lembar saat daftar item digulir, jadi pembagian ke semua orang tetap terlihat sampai paling bawah. Judul kartu menampilkan total yang dibagi.
 - Tulisan, avatar, dan jarak di kartu itu dikecilkan; tingginya dibatasi sekitar seperempat layar dan bisa digulir sendiri bila anggotanya banyak.

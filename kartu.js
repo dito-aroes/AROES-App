@@ -742,7 +742,7 @@
     const go = (open) => () => { if (before) before(); open(account.id, undefined, back); };
     return el('div', { class: 'three-cols card-actions' },
       el('button', { type: 'button', class: 'btn btn-primary', dataset: { card: 'check' }, onclick: go(C.check) }, A.icon('sync'), t('card.check')),
-      el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'update' }, onclick: go(C.update) }, A.icon('emoney'), t('card.update')),
+      el('button', { type: 'button', class: 'btn btn-quiet', dataset: { card: 'update' }, onclick: go(C.update) }, A.icon('emoney'), t('card.update')),
       el('button', { type: 'button', class: 'btn btn-secondary', dataset: { card: 'topup' }, onclick: go(C.topUp) }, A.icon('plus'), t('card.topup')));
   };
 
