@@ -201,6 +201,8 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
+**Warna nominal di Riwayat** (website 1.33.1): pemasukan hijau, pengeluaran merah lembut, pindah dana kuning.
+
 **Biaya cepat tambahan** (website 1.33.0): Pengaturan, Pencatatan, isi biaya admin lain (paling banyak 4, di perangkat ini).
 
 **Pop-up pembaruan website** (1.33.0): setiap ada versi website baru, aplikasi menampilkan "Aplikasimu Sudah Diperbarui" dengan yang baru per halaman, sekali per versi di tiap perangkat.

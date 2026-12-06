@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.33.1 (6 Des 2026), website saja
+- Riwayat: nominal berwarna sesuai jenisnya (pemasukan hijau, pengeluaran merah lembut, pindah dana kuning) dan hurufnya
+  lebih tipis.
+- File berubah dibanding 1.33.0: styles.css, app.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.31.0.
+
 ## 1.33.0 (6 Des 2026), website saja
 - Desain Berlapis: kolom isian cekung, tombol dan pilihan lebih menonjol, pilihan aktif tetap berbingkai biru.
 - Form transaksi dan Tambah Aset: biaya, tanggal, dan saran simbol tersusun rata dan sama lebar.

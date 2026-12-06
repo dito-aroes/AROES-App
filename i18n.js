@@ -50,6 +50,8 @@
     'web.fundsFold': ['Tiap bagian bisa dilipat dengan panah. Nomor rekening jadi satu baris kecil.', 'Each section folds with an arrow. Account numbers are now one small line.'],
     'web.assetsFold': ['Tiap kelompok aset dan Pantauan bisa dilipat dengan panah.', 'Each asset group and the Watchlist fold with an arrow.'],
     'web.fee': ['Biaya cepat tambahan bisa diatur di Pengaturan, Pencatatan.', 'Extra quick fees can be set in Settings, Recording.'],
+    'web.area.history': ['Riwayat', 'History'],
+    'web.amounts': ['Nominal berwarna: pemasukan hijau, pengeluaran merah lembut, pindah dana kuning, dengan huruf lebih tipis.', 'Colored amounts: income green, expenses soft red, transfers yellow, in a lighter font.'],
     'web.chartsOrder': ['Urutan bagian bisa diatur lewat Atur urutan.', 'Section order can be changed with Arrange.'],
     'new.default': ['Perbaikan bug dan peningkatan.', 'Bug fixes and improvements.'],
     'new.walletTx': ['Dompet digital: "transaksi masuk" dan "transaksi keluar" dikenali.', 'E-wallets: "transaksi masuk" and "transaksi keluar" are recognised.'],

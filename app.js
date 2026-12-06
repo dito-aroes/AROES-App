@@ -248,7 +248,7 @@
   /* Pembaruan website: sekali per versi baru, berisi yang baru per halaman. Rilis
      yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
   const WEB_NEW = [
-    ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee']
+    ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts']
   ];
   function promptWeb() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;

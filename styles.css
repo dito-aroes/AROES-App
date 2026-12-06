@@ -35,6 +35,9 @@
   --expense-text: #ff9478;
   --category: #3f93e0;
   --warn: #f0c05a;
+  --amt-in: #5fd08a;
+  --amt-out: #e58a8a;
+  --amt-move: #ebc76b;
   --danger: #ff7a7a;
   --glass: rgba(10, 18, 36, 0.76);
   --glass-line: rgba(180, 210, 255, 0.11);
@@ -74,6 +77,9 @@
   --category: #2f7fd0;
   --expense-text: #b33a1b;
   --warn: #855600;
+  --amt-in: #1d7a45;
+  --amt-out: #b04a4a;
+  --amt-move: #8a6410;
   --danger: #bd2c37;
   --glass: rgba(255, 255, 255, 0.88);
   --glass-line: rgba(28, 60, 112, 0.13);
@@ -494,8 +500,10 @@ input.invalid { border-color: var(--danger) !important; }
 .tx:has(.tx-extra) .tx-side { align-self: start; padding-top: 1px; }
 .tx-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .tx-amount { font-family: var(--font-number); font-variant-numeric: tabular-nums; font-weight: 650; font-size: 15px; white-space: nowrap; }
-.tx-amount.pemasukan { color: var(--income-text); }
-.tx-amount.pindah { color: var(--muted); }
+.tx-amount.pemasukan { color: var(--amt-in); }
+.tx-amount.pengeluaran { color: var(--amt-out); }
+.tx-amount.pindah { color: var(--amt-move); }
+.tx-amount.pemasukan, .tx-amount.pengeluaran, .tx-amount.pindah { font-weight: 400; }
 .tx-fee { font-size: 12px; color: var(--faint); white-space: nowrap; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 22px; border: 1px dashed var(--line-strong); border-radius: 20px; }
