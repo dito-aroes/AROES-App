@@ -1925,13 +1925,6 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .page .rate-note, main .rate-note { margin: -8px 0 -8px; }
 .hero-others .rate-note { margin: -2px 0 0; }
 
-/* 1.36.1: di Tambah Transaksi, garis tepi diganti bayangan lembut agar tidak tegas */
-.sheet-tx .tx-block, .sheet-tx .tx-block .chip, .sheet-tx .tx-block .fee-value, .sheet-tx .tx-block .cur-btn, .sheet-tx .tx-block .att-add, .sheet-tx .tx-block .cat, .sheet-tx .tx-block input[type="text"], .sheet-tx .tx-block .amount, .sheet-tx .head-photo, .sheet-tx .tx-head .segmented { border-color: transparent; }
-.sheet-tx .tx-block { box-shadow: 0 0 0 1px rgba(120, 160, 220, 0.06), 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03); }
-.sheet-tx .tx-block .chip, .sheet-tx .tx-block .fee-value, .sheet-tx .tx-block .cur-btn, .sheet-tx .tx-block .att-add, .sheet-tx .tx-block .cat, .sheet-tx .head-photo { box-shadow: 0 3px 9px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
-.sheet-tx .tx-block .chip.on, .sheet-tx .tx-block .cat.on, .sheet-tx .tx-block .amount.target, .sheet-tx .tx-block .fee-value.target { box-shadow: 0 0 14px rgba(70, 160, 255, 0.4), 0 3px 9px rgba(0, 0, 0, 0.3); }
-.sheet-tx .tx-head .segmented { box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4); }
-.sheet-tx .tx-head .segmented button.on { box-shadow: 0 0 10px rgba(70, 160, 255, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35); }
-.sheet-tx .keypad .key { border-color: transparent; box-shadow: 0 3px 9px rgba(0, 0, 0, 0.4), 0 0 10px rgba(70, 160, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
-.sheet-tx .keypad .key:active { border-color: transparent; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 14px rgba(85, 170, 238, 0.45); }
-:root[data-theme="light"] .sheet-tx .tx-block, :root[data-theme="light"] .sheet-tx .tx-block .chip, :root[data-theme="light"] .sheet-tx .tx-block .cat, :root[data-theme="light"] .sheet-tx .keypad .key { box-shadow: 0 3px 10px rgba(20, 40, 90, 0.14); }
+/* 1.36.2: di Tambah Transaksi, hanya garis tepi panel (menu) yang jadi bayangan; tombol tetap berbingkai */
+.sheet-tx .tx-block { border-color: transparent; box-shadow: 0 0 0 1px rgba(120, 160, 220, 0.07), 0 0 18px rgba(70, 140, 230, 0.16), 0 6px 18px rgba(0, 0, 0, 0.3); }
+:root[data-theme="light"] .sheet-tx .tx-block { box-shadow: 0 3px 12px rgba(20, 40, 90, 0.16); }

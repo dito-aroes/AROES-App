@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.36.2 (6 Des 2026), website saja
+- Tambah Transaksi: yang berbayangan hanya garis tepi panel (kotak yang membungkus nominal, sumber, kategori, dan tanggal). Tombol, kategori, dan tombol angka kembali berbingkai seperti sebelum 1.36.0.
+- File berubah dibanding 1.36.1: styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.36.1 (6 Des 2026), website saja
 - Tambah Transaksi kembali ke tampilan sebelumnya (desain 1.36.0 dibatalkan). Bedanya, garis tepi panel, tombol, kategori, dan tombol angka diganti bayangan lembut sehingga tidak terlihat tegas.
 - File berubah dibanding 1.36.0: styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
