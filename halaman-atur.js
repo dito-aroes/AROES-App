@@ -278,7 +278,7 @@
     const saved = find();
     return el('div', { class: 'log-actions' },
       saved ? action('log-fix', 'check', 'log.fix', () => { const tx = find(); if (tx) A.openTxForm({ tx: tx }); else A.ui.toast(A.t('inbox.gone'), 'info'); }) : null,
-      saved && row.status === 'tercatat' ? null : action('log-add', 'plus', 'log.addTx', () => addFromLog(row)),
+      saved ? null : action('log-add', 'plus', 'log.addTx', () => addFromLog(row)),
       action('log-remind', 'bell', 'log.addRem', () => addReminderFromLog(row)));
   }
 

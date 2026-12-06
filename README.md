@@ -195,8 +195,8 @@ myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber 
 30 menit ditandai Perlu Dicek.
 
 **Pengaturan → Log Notifikasi** (website 1.26.1): tiap notifikasi yang dibaca aplikasi bisa dikoreksi.
-Yang tercatat punya **Koreksi transaksi**; yang diabaikan punya **Tambah sebagai transaksi**, dengan form
-terisi dari teksnya untuk kamu sesuaikan. Ada juga **Tambah sebagai pengingat** (1.27.0), misalnya untuk
+Yang tercatat punya **Koreksi transaksi**; yang diabaikan punya **Tambah transaksi**, dengan form
+terisi dari teksnya untuk kamu sesuaikan. Ada juga **Tambah pengingat** (1.27.0), misalnya untuk
 cicilan atau tagihan: judul dan perkiraan biaya terisi, tanggalnya kamu pilih.
 
 ### Android (misalnya MacroDroid, belum diuji di HP asli)

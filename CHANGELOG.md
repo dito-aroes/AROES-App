@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.27.1 (6 Des 2026), website saja
+- Ubah: di Log Notifikasi, tombolnya jadi "Tambah transaksi" dan "Tambah pengingat", berdampingan dalam satu
+  baris (kiri dan kanan). Notifikasi yang transaksinya sudah ada menampilkan "Koreksi transaksi" di kiri.
+- File berubah dibanding 1.27.0: halaman-atur.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan.
+  README. Apps Script tetap 1.25.0.
+
 ## 1.27.0 (6 Des 2026), website saja
 - Baru: di Pengaturan, Log Notifikasi, tiap notifikasi punya tombol "Tambah sebagai pengingat"; judul,
   perkiraan biaya, dan catatannya terisi dari teks.
