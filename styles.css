@@ -353,6 +353,8 @@ textarea { resize: vertical; }
 .dev-log b { font-weight: 650; color: var(--accent-text); }
 .dev-log span { grid-column: 1 / -1; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .dev-log .dev-error b { color: var(--expense-text); }
+.dev-log .dev-add { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 0; }
+.dev-log .dev-add svg { width: 16px; height: 16px; }
 
 .att-add.captioned { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 58px; line-height: 1.1; }
 .att-add.captioned svg { width: 19px; height: 19px; }

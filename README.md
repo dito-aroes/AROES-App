@@ -194,6 +194,9 @@ myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber 
 "Installment spending" (cicilan) diabaikan. Catatan manual dan otomatis dengan sumber dan nominal sama dalam
 30 menit ditandai Perlu Dicek.
 
+Developer Mode, tab Notifikasi: tiap notifikasi yang diabaikan punya tombol **Tambah sebagai transaksi** yang
+mengisi form dari teksnya untuk kamu sesuaikan (website 1.26.0).
+
 ### Android (misalnya MacroDroid, belum diuji di HP asli)
 
 1. Buat makro dengan pemicu

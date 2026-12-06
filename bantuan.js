@@ -236,6 +236,35 @@
     ];
   }
 
+  /* Isian awal transaksi manual dari notifikasi yang diabaikan: nominal, sumber,
+     arah, dan waktunya ditebak; semuanya bisa diubah sebelum disimpan. */
+  const LOG_ACCOUNTS = { myBCA: 'mybca', "Livin'": 'livin', BRImo: 'brimo', Jenius: 'jenius', GoPay: 'gopay', OVO: 'ovo', DANA: 'dana', ShopeePay: 'shopeepay' };
+  H.amountIn = function (text) {
+    const found = /(?:rp\.?|idr)\s*(\d[\d.,]*)/i.exec(String(text || ''));
+    if (!found) return 0;
+    const raw = found[1].replace(/[.,]+$/, '');
+    const cents = /^(.*\d)[.,](\d{1,2})$/.exec(raw);
+    return cents ? Number(cents[1].replace(/[.,]/g, '') + '.' + cents[2]) : Number(raw.replace(/[.,]/g, ''));
+  };
+  H.fromLog = function (row, settings) {
+    const A = window.Arus;
+    const text = String(row.text || '');
+    const plain = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    let account = LOG_ACCOUNTS[row.app] || '';
+    if (!account) {
+      const own = A.accountList(settings).find((a) => a.active && (plain(a.name) === plain(row.app) || (row.app === 'Tokopedia Card' && /tokopedia|tokped/i.test(a.name))));
+      account = own ? own.id : '';
+    }
+    const when = new Date(row.at);
+    const known = !isNaN(when.getTime());
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      type: /\b(received|earned)\b|\b(terima|menerima)\b(?!\s*kasih)|diterima dari|(dana|uang) masuk|masuk ke/i.test(text) ? 'pemasukan' : 'pengeluaran',
+      amount: H.amountIn(text), account: account, date: known ? A.today(when) : A.today(), time: known ? pad(when.getHours()) + ':' + pad(when.getMinutes()) : '',
+      note: text.split(' | ').pop().slice(0, 120)
+    };
+  };
+
   H.openDeveloper = function () {
     const t = A.t;
     const el = A.el;
@@ -245,9 +274,17 @@
     const holder = el('div', { class: 'dev-body' });
     const table = (rows) => el('dl', { class: 'dev-info' }, rows.map((r) => [el('dt', null, r[0]), el('dd', null, r[1])]));
     const lines = (list) => (list.length
-      ? el('ul', { class: 'dev-log' }, list.map((x) => el('li', { class: 'dev-' + x.k }, el('time', null, stamp(x.at)), el('b', null, x.k + (x.n ? ' ×' + x.n : '')), el('span', null, x.m))))
+      ? el('ul', { class: 'dev-log' }, list.map((x) => el('li', { class: 'dev-' + x.k }, el('time', null, stamp(x.at)), el('b', null, x.k + (x.n ? ' ×' + x.n : '')), el('span', null, x.m),
+        x.row ? el('button', { type: 'button', class: 'text-btn dev-add', onclick: () => addFromLog(x.row) }, A.icon('plus'), t('dev.addTx')) : null)))
       : el('p', { class: 'muted' }, t('dev.empty')));
     const asText = (info, list) => info.map((r) => r[0] + ': ' + r[1]).concat('', list.map((x) => stamp(x.at) + ' [' + x.k + '] ' + x.m + (x.n ? ' x' + x.n : ''))).join('\n');
+
+    async function addFromLog(row) {
+      const preset = H.fromLog(row, A.store.data.settings);
+      const same = preset.amount && A.store.data.transactions.some((x) => x.date === preset.date && x.time === preset.time && x.amount === preset.amount);
+      if (same && !await A.ui.confirm({ title: t('dev.addAgain'), text: t('dev.addAgainText'), confirmLabel: t('dev.addTx'), danger: false })) return;
+      A.openTxForm({ preset: preset });
+    }
 
     async function show() {
       const mine = ++run;
@@ -273,7 +310,8 @@
           const res = await A.api('log', {});
           const list = res.rows.slice(0, 60).map((row) => ({
             at: Date.parse(row.at), k: row.status === 'tercatat' ? 'tercatat' : 'diabaikan',
-            m: [row.app, row.reason, A.privacy.hidden ? A.maskText(row.text) : row.text].filter(Boolean).join(' | ').slice(0, 220)
+            m: [row.app, row.reason, A.privacy.hidden ? A.maskText(row.text) : row.text].filter(Boolean).join(' | ').slice(0, 220),
+            row: row.status !== 'tercatat' && row.reason !== 'otp' && row.reason !== 'kosong' ? row : null
           }));
           shown = list.map((x) => stamp(x.at) + ' [' + x.k + '] ' + H.scrub(x.m)).join('\n');
           nodes = [lines(list)];
