@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.30.0 (6 Des 2026), website dan Apps Script
+- Baru: ikon unggahan sendiri untuk tiap sumber dana dan aset (juga tampil di pantauan dan Atur urutan).
+  Gambar diperkecil di perangkat, disimpan di lembar "Ikon" pada spreadsheet pemilik, dan ikut di semua
+  perangkat serta cadangan. Maksimal 80 ikon. Tombol "Hapus ikon" mengembalikan ikon bawaan.
+- File berubah dibanding 1.29.0: server/Code.gs; ikon.js (baru), app tampilan: halaman-dana.js, halaman-aset.js,
+  kartu.js, urutan.js, store.js, i18n.js, styles.css, index.html, sw.js, util.js, panduan.js, PDF panduan. README.
+
 ## 1.29.0 (6 Des 2026), website saja
 - Baru: kartu kredit dan paylater punya isian "Limit tersedia saat ini". Isi salah satu saja, terpakai atau
   tersedia; yang lain dihitung dari limit. Bisa saat menambah sumber maupun menyesuaikan.

@@ -35,7 +35,7 @@
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], weekly: [], calendar: {}, settings: defaultSettings(),
+    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -123,6 +123,11 @@
   /* Menerapkan perubahan ke data lokal sebelum server menjawab. */
   function applyOp(d, op) {
     switch (op.type) {
+      case 'icon':
+        d.icons = Object.assign({}, d.icons);
+        if (op.data) d.icons[op.id] = op.data;
+        else delete d.icons[op.id];
+        break;
       case 'txAdd':
         if (!d.transactions.some((t) => t.id === op.tx.id)) d.transactions.push(Object.assign({}, op.tx));
         break;

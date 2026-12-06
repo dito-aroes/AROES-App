@@ -733,7 +733,7 @@
   function cardRow(card, data) {
     const balance = A.insights.balanceOf(data.transactions, card);
     return el('button', { type: 'button', class: 'fund card-row', dataset: { account: card.id }, onclick: () => A.openAccountSheet(card.id) },
-      el('span', { class: 'tx-icon' }, A.icon(card.icon)),
+      A.icons.node(A.icons.account(card.id), card.icon),
       el('span', { class: 'tx-title' }, card.name),
       el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, card.currency)),
       /* Baris sendiri selebar kartu, supaya tanggal dan jamnya muat. */

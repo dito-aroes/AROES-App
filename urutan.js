@@ -96,7 +96,7 @@
     items.forEach((item) => {
       const handle = el('span', { class: 'sort-grip', 'aria-hidden': 'true' }, A.icon('grip'));
       const row = el('li', { class: 'sort-row', dataset: { id: item.id } }, handle,
-        el('span', { class: 'tx-icon' }, A.icon(item.icon)),
+        A.icons.node(item.iconKey, item.icon),
         el('span', { class: 'sort-name' }, item.name),
         el('button', { type: 'button', class: 'icon-btn sort-up', 'aria-label': A.t('sort.up', { name: item.name }), onclick: () => step(row, -1) }, A.icon('up')),
         el('button', { type: 'button', class: 'icon-btn sort-down', 'aria-label': A.t('sort.down', { name: item.name }), onclick: () => step(row, 1) }, A.icon('down')));

@@ -514,6 +514,7 @@
         A.isMoneyAccount(id) && account.active && A.currencyOf(account) === 'IDR'
           ? el('button', { type: 'button', class: 'btn btn-secondary btn-block stm-open', onclick: () => { sheet.close(); A.statement.open(id); } }, A.icon('inbox'), t('stm.title')) : null,
         numberBox,
+        A.icons.editor(A.icons.account(id), account.icon),
         adjustHistory(id),
         account.active ? quietBox(id, account) : null,
         account.active ? A.ui.toggle(t('adj.join'), t('adj.joinHint'), !account.noSync, (v) => save({ account: { id: id, noSync: !v } })) : null,
@@ -579,7 +580,7 @@
         ? t('acc.rowFlow', { in: A.moneyShort(flow.income + flow.transferIn), out: A.moneyShort(flow.expense + flow.transferOut) })
         : t('acc.quiet')));
     return el('li', null, el('button', { type: 'button', class: 'fund', dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id) },
-      el('span', { class: 'tx-icon' }, A.icon(account.icon)),
+      A.icons.node(A.icons.account(account.id), account.icon),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(balance, account.currency)),
       el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency)),
       el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
@@ -597,7 +598,7 @@
     return el('li', null, el('button', {
       type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
     },
-    el('span', { class: 'tx-icon' }, A.icon(account.icon)),
+    A.icons.node(A.icons.account(account.id), account.icon),
     el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
     el('span', { class: 'tx-amount stacked' }, A.money(info.limit === null ? info.used : info.remaining, account.currency),
       el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
@@ -846,7 +847,7 @@
           el('summary', null, t('acc.inactive', { n: inactive.length })),
           el('ul', { class: 'list' }, inactive.map((a) => el('li', null,
             el('button', { type: 'button', class: 'fund off', dataset: { account: a.id }, onclick: () => A.openAccountSheet(a.id) },
-              el('span', { class: 'tx-icon' }, A.icon(a.icon)),
+              A.icons.node(A.icons.account(a.id), a.icon),
               el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, a.name))))))) : null,
         el('p', { class: 'footnote' }, t('acc.walletNote'))
       ];

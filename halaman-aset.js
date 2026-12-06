@@ -334,7 +334,7 @@
       title: t(editing ? 'asset.edit' : 'asset.add'),
       className: 'sheet-form sheet-asset',
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('common.save'))],
-      body: [kinds, fields, linkBox, editing ? el('button', {
+      body: [kinds, fields, linkBox, editing ? A.icons.editor(A.icons.asset(asset), icon(asset.kind)) : null, editing ? el('button', {
         type: 'button', class: 'btn btn-link-danger', onclick: async () => {
           const yes = await A.ui.confirm({ title: t('asset.deleteTitle', { name: asset.symbol ? label(asset.kind, asset.symbol) : asset.name }), text: t('asset.deleteText') });
           if (!yes) return;
@@ -393,7 +393,7 @@
     const code = label(item.kind, item.symbol);
     const change = quote && quote.changePct !== null && quote.changePct !== undefined ? quote.changePct : null;
     return el('li', { class: 'watch-row', dataset: { symbol: item.kind + ':' + item.symbol } },
-      el('span', { class: 'tx-icon' }, A.icon(icon(item.kind))),
+      A.icons.node(A.icons.asset(item), icon(item.kind)),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, code),
         el('span', { class: 'tx-sub' }, el('span', null, (quote && quote.name) || A.assetKindName(item.kind)))),
       el('span', { class: 'watch-price' },
@@ -416,7 +416,7 @@
     const title = asset.symbol && isMarket(asset.kind) ? label(asset.kind, asset.symbol) : asset.name;
     const priceText = v.source === 'none' ? t('asset.noPrice') : M.fmtPrice(v.price, v.currency) + (v.source === 'live' ? '' : ' (' + t('asset.source.' + v.source) + ')');
     return el('li', null, el('button', { type: 'button', class: 'fund asset-row', dataset: { asset: asset.id, source: v.source }, onclick: () => M.open(asset) },
-      el('span', { class: 'tx-icon' }, A.icon(icon(asset.kind))),
+      A.icons.node(A.icons.asset(asset), icon(asset.kind)),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, title),
         el('span', { class: 'tx-sub asset-sub' }, el('span', null, (hidden ? '•••' : M.fmtNumber(amount)) + ' ' + unit), el('span', null, priceText))),
       el('span', { class: 'tx-amount stacked' }, v.source === 'none' ? '–' : A.money(v.value, v.currency),
@@ -456,8 +456,8 @@
       const assets = ordered();
       const kinds = kindsOf(assets);
       return [{ key: 'kinds', title: t('sort.kinds'), items: kinds.map((k) => ({ id: k, name: A.assetKindName(k), icon: icon(k) })) }]
-        .concat(kinds.map((k) => ({ key: 'kind:' + k, title: A.assetKindName(k), items: assets.filter((a) => a.kind === k).map((a) => ({ id: a.id, name: titleOf(a), icon: icon(k) })) })),
-          { key: 'watch', title: t('watch.title'), items: M.watchlist().map((w) => ({ id: w.id, name: label(w.kind, w.symbol), icon: icon(w.kind) })) });
+        .concat(kinds.map((k) => ({ key: 'kind:' + k, title: A.assetKindName(k), items: assets.filter((a) => a.kind === k).map((a) => ({ id: a.id, name: titleOf(a), icon: icon(k), iconKey: A.icons.asset(a) })) })),
+          { key: 'watch', title: t('watch.title'), items: M.watchlist().map((w) => ({ id: w.id, name: label(w.kind, w.symbol), icon: icon(w.kind), iconKey: A.icons.asset(w) })) });
     };
     if (!groups().some((g) => g.items.length > 1)) return null;
     const custom = A.order.get('assets').length || A.order.get('kinds').length;

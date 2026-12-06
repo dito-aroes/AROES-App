@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.28.0';
+const ARUS_VERSION = '1.30.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -88,6 +88,8 @@ const SHEETS = {
     /* Satu baris per hari; isinya daftar aset hari itu (lihat Aset.gs). */
     cols: [['date', 'Tanggal', 'date'], ['takenAt', 'Dicatat'], ['data', 'Data']]
   },
+  /* Ikon unggahan sendiri: gambar kecil sebagai data URL. */
+  icons: { name: 'Ikon', cols: [['id', 'Kunci'], ['data', 'Gambar'], ['updatedAt', 'Diubah']] },
   trash: { name: 'Terhapus', cols: [['deletedAt', 'Dihapus'], ['kind', 'Jenis'], ['json', 'Data']] },
   rules: {
     name: 'Aturan',
@@ -453,8 +455,9 @@ function applyOp_(op) {
     case 'remComplete': return remComplete_(op);
     case 'assetAdd': assetAdd_(op.asset); break;
     case 'assetUpdate': assetUpdate_(op.asset); break;
-    case 'assetDelete': assetDelete_(op.id); break;
+    case 'assetDelete': assetDelete_(op.id); iconSet_({ id: 'ast:' + op.id }); break;
     case 'inboxRead': inboxRead_(op); break;
+    case 'icon': iconSet_(op); break;
     default: fail_('unknown_op');
   }
   return null;
@@ -471,6 +474,7 @@ function snapshot_() {
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),
     inbox: publicInbox_(),
+    icons: publicIcons_(),
     weekly: typeof publicWeekly_ === 'function' ? publicWeekly_() : [],
     adjustments: readAll_(SHEETS.adjust).slice(-300).map(stripRow_),
     calendar: publicCalendar_(),
@@ -490,7 +494,7 @@ function snapshot_() {
  * --------------------------------------------------------------- */
 
 const WIPE_WORD = 'HAPUS-SEMUA-DATA';
-const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'trash', 'rules', 'adjust'];
+const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'trash', 'rules', 'adjust', 'icons'];
 
 function handleWipe_(body) {
   if (body.confirm !== WIPE_WORD) fail_('invalid_confirm');
@@ -553,7 +557,7 @@ function trashAttachments_() {
 
 const BACKUP_FORMAT = 1;
 const RESTORE_WORD = 'PULIHKAN-DATA';
-const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules', 'adjust'];
+const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules', 'adjust', 'icons'];
 const RESTORE_MAX_ROWS = 50000;
 /* Panjang teks terpanjang yang diterima per kolom; selain ini 500. */
 const RESTORE_TEXT = { data: 45000, raw: 1000, attachments: 5000, sent: 5000 };
@@ -604,6 +608,7 @@ function handleRestore_(body) {
   restoreRows_(backup, 'reminderLog', 'id', report, restoreLog_);
   restoreRows_(backup, 'rules', 'key', report, restoreRule_);
   restoreRows_(backup, 'adjust', 'id', report, restoreAdjust_);
+  restoreRows_(backup, 'icons', 'id', report, restoreIcon_);
   const room = ASSET_MAX - readAll_(SHEETS.assets).length;
   let assets = 0;
   restoreRows_(backup, 'assets', 'id', report, function (row) {
@@ -1408,6 +1413,7 @@ function updateSettings_(patch) {
   }
   if (patch.removeAccount) {
     s.accounts = s.accounts.filter(function (a) { return a.id !== patch.removeAccount || ACCOUNT_BUILTIN.indexOf(a.id) >= 0; });
+    if (ACCOUNT_BUILTIN.indexOf(patch.removeAccount) < 0) iconSet_({ id: 'acc:' + id_(patch.removeAccount) });
   }
   if (patch.cashAsExpense !== undefined) s.cashAsExpense = !!patch.cashAsExpense;
   if (patch.askFee !== undefined) s.askFee = !!patch.askFee;
@@ -1875,6 +1881,42 @@ function sortSheet_(def, key) {
 
 function trash_(kind, obj) {
   appendObj_(SHEETS.trash, { deletedAt: nowIso_(), kind: kind, json: JSON.stringify(stripRow_(obj)).slice(0, 45000) });
+}
+
+/* ---------- Ikon unggahan sendiri ---------- */
+const ICON_MAX = 80;
+const ICON_LENGTH = 24000;
+function iconKey_(value) {
+  const key = String(value || '');
+  if (!/^(acc|ast|sym):[A-Za-z0-9_:.\-]{1,70}$/.test(key)) fail_('invalid_icon');
+  return key;
+}
+function iconData_(value) {
+  const data = String(value || '');
+  if (data.length > ICON_LENGTH || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/]+=*$/.test(data)) fail_('invalid_icon');
+  return data;
+}
+function iconSet_(op) {
+  const key = iconKey_(op.id);
+  const old = findRowById_(SHEETS.icons, key);
+  if (!op.data) {
+    if (old) sheet_(SHEETS.icons).deleteRow(old._row);
+    return;
+  }
+  const row = { id: key, data: iconData_(op.data), updatedAt: nowIso_() };
+  if (old) return writeRow_(SHEETS.icons, old._row, row);
+  if (readAll_(SHEETS.icons).length >= ICON_MAX) fail_('too_many_icons');
+  appendObj_(SHEETS.icons, row);
+}
+function publicIcons_() {
+  const out = {};
+  readAll_(SHEETS.icons).forEach(function (r) { out[r.id] = r.data; });
+  return out;
+}
+function restoreIcon_(row) {
+  iconKey_(row.id);
+  iconData_(row.data);
+  return row;
 }
 
 function stripRow_(obj) {
