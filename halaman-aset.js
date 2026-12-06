@@ -418,9 +418,9 @@
     return el('li', null, el('button', { type: 'button', class: 'fund asset-row', dataset: { asset: asset.id, source: v.source }, onclick: () => M.open(asset) },
       A.icons.node(A.icons.asset(asset), icon(asset.kind)),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, title),
-        el('span', { class: 'tx-sub asset-sub' }, el('span', null, (hidden ? '•••' : M.fmtNumber(amount)) + ' ' + unit), el('span', null, priceText)),
-        v.source === 'none' ? null : A.mainNote(v.value, v.currency)),
+        el('span', { class: 'tx-sub asset-sub' }, el('span', null, (hidden ? '•••' : M.fmtNumber(amount)) + ' ' + unit), el('span', null, priceText))),
       el('span', { class: 'tx-amount stacked' }, v.source === 'none' ? '–' : A.money(v.value, v.currency),
+        v.source === 'none' ? null : A.mainNote(v.value, v.currency),
         v.pct === null ? null : el('small', { class: tone(v.gain) }, pct(v.pct)))));
   }
 

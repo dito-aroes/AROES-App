@@ -1899,7 +1899,7 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .icon-chooser-edit { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--bg); }
 .icon-chooser-edit svg { width: 12px; height: 12px; }
 
-.main-equal { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tx-amount .main-equal { display: block; color: var(--faint); font-size: 12px; font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Info nama sumber untuk pencatatan otomatis, dan halaman FAQ. */
 .add-auto-note { display: grid; gap: 2px; margin: -2px 0 4px; }

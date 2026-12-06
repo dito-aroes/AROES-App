@@ -574,7 +574,7 @@
     const main = A.mainCurrency();
     if (!code || code === main) return null;
     const value = A.convert(amount, code, main);
-    return value === null ? null : el('span', { class: 'tx-sub main-equal' }, el('span', null, '≈ ' + A.money(value, main)));
+    return value === null ? null : el('small', { class: 'main-equal' }, '≈ ' + A.money(value, main));
   };
 
   A.mainNote = mainNote;
@@ -591,8 +591,8 @@
         : t('acc.quiet')));
     return el('li', null, el('button', { type: 'button', class: 'fund', dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id) },
       A.icons.node(A.icons.account(account.id), account.icon),
-      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, mainNote(balance, account.currency), equalNote(balance, account.currency)),
-      el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency)),
+      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(balance, account.currency)),
+      el('span', { class: 'tx-amount' + (mainNote(balance, account.currency) ? ' stacked' : '') + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency), mainNote(balance, account.currency)),
       el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
       account.number ? A.ui.numberLine(account) : null);
   }
@@ -609,8 +609,9 @@
       type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
     },
     A.icons.node(A.icons.account(account.id), account.icon),
-    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, mainNote(info.limit === null ? info.used : info.remaining, account.currency), equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
+    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
     el('span', { class: 'tx-amount stacked' }, A.money(info.limit === null ? info.used : info.remaining, account.currency),
+      mainNote(info.limit === null ? info.used : info.remaining, account.currency),
       el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
     el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
     account.number ? A.ui.numberLine(account) : null);

@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.35.1 (6 Des 2026), website saja
+- Dana dan Aset: padanan mata uang utama kini rata kanan, tepat di bawah nominal mata uang asing.
+- File berubah dibanding 1.35.0: halaman-dana.js, halaman-aset.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.0 (6 Des 2026), website saja
 - Tambah Sumber Dana: tombol ikon di samping nama. Pilih dari daftar ikon atau unggah gambar; ikon ikut tersimpan.
 - Tambah Kartu e-money: tombol Cek Saldo (membuka Tokopedia atau Shopee seperti di Dana) sebelum menambah, dan pilihan
