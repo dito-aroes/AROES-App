@@ -1320,6 +1320,13 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .card-actions .icon { width: 18px; height: 18px; }
 .three-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .three-cols.card-actions .btn { flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 7px 4px; font-size: 12.5px; line-height: 1.2; text-align: center; }
+/* Di daftar Dana tombolnya lebih ringkas. */
+.cards .three-cols.card-actions { gap: 6px; }
+.cards .three-cols.card-actions .btn { min-height: 42px; padding: 4px 3px; font-size: 11.5px; gap: 2px; border-radius: 11px; }
+.cards .card-actions .icon { width: 15px; height: 15px; }
+/* Di halaman Dana tombolnya lebih kecil. */
+.cards .three-cols.card-actions .btn { min-height: 42px; padding: 4px 2px; gap: 1px; font-size: 12px; border-radius: 12px; }
+.cards .card-actions .icon { width: 15px; height: 15px; }
 /* Warna tombol kartu e-money seperti di sumber dana bank: utama (Cek Saldo), bergaris (Update Saldo), berisi (Top Up). */
 .card-links { display: flex; flex-direction: column; gap: 2px; }
 .card-links .text-btn { align-self: center; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; text-align: center; }
