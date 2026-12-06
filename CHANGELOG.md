@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.34.3 (6 Des 2026), website saja
+- Anggaran: judul dan tabel ringkasan kini selalu tampil, tanpa panah di judul. Yang dilipat hanya daftar
+  kategori (Belanja, Top up, dan seterusnya), lewat tombol biru "Lihat Rincian" / "Sembunyikan Rincian" di
+  tengah (sama seperti di bagian lain); awalnya tertutup, geraknya mulus, pilihannya diingat per perangkat.
+- Grafik, Pengeluaran per Kategori: Lihat Rincian kini membuka dan menutup dengan gerak mulus.
+- File berubah dibanding 1.34.2: grafik.js, anggaran.js, halaman-beranda.js, styles.css, sw.js, util.js, panduan.js,
+  PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.34.2 (6 Des 2026), website saja
 - Anggaran: seluruh isinya (ringkasan dan tiap kategori) bisa dilipat dengan panah di header; awalnya tertutup,
   jadi hanya judulnya yang tampil. Pilihan terbuka atau tertutup diingat per perangkat.

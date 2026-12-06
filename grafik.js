@@ -109,13 +109,14 @@
     /* Daftar rinci disembunyikan; donatnya sudah cukup untuk sekilas. */
     const bars = G.categoryBars(categories, settings, currency, onSelect, (id) => colors[id]);
     const toggle = el('button', { type: 'button', class: 'text-btn donut-detail', onclick: () => { detailOpen = !detailOpen; show(); } });
+    const fold = el('div', { class: 'insight-fold donut-fold' }, el('div', { class: 'insight-fold-in' }, bars));
     function show() {
-      bars.hidden = !detailOpen;
+      fold.classList.toggle('open', detailOpen);
       toggle.textContent = A.t(detailOpen ? 'charts.hideDetail' : 'charts.showDetail');
       toggle.setAttribute('aria-expanded', detailOpen ? 'true' : 'false');
     }
     show();
-    return el('div', { class: 'donut-block' }, el('div', { class: 'donut' }, chart, center), toggle, bars);
+    return el('div', { class: 'donut-block' }, el('div', { class: 'donut' }, chart, center), toggle, fold);
   };
 
   function niceMax(value) {

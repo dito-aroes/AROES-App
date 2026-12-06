@@ -105,8 +105,8 @@
   /* Bagian yang bisa dilipat. Terbuka atau tertutupnya diingat per perangkat. */
   A.foldSection = function (key, title, count, action, ...content) {
     const folds = () => (A.prefs.folds = A.prefs.folds || {});
-    /* Anggaran tertutup dari awal; sisanya terbuka. Pilihan pemilik selalu diingat. */
-    const startClosed = folds()[key] === undefined ? key === 'budget' : !!folds()[key];
+    /* Terbuka dari awal; pilihan pemilik selalu diingat. */
+    const startClosed = !!folds()[key];
     const section = el('section', { class: 'section fold' + (startClosed ? ' closed' : '') });
     const head = el('button', { type: 'button', class: 'fold-head', 'aria-expanded': startClosed ? 'false' : 'true' },
       el('span', { class: 'fold-title' }, title), el('span', { class: 'fold-meta' }, count === null || count === undefined ? '' : String(count), A.icon('down')));

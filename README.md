@@ -201,7 +201,7 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
-**Anggaran bisa dilipat** (website 1.34.2): di Grafik, ketuk panah di header Anggaran untuk melihat ringkasan dan tiap kategori; awalnya tertutup.
+**Anggaran** (website 1.34.3): di Grafik, judul dan tabel ringkasan selalu tampil; ketuk Lihat Rincian di tengah untuk melihat daftar kategori, awalnya tertutup.
 
 **Ikon kategori** (website 1.34.0, Apps Script 1.32.0): Pengaturan, Kategori, ketuk ikon di samping nama untuk memilih dari
 267 ikon. Ikon berasal dari Lucide (https://lucide.dev), lisensi ISC, hak cipta Lucide Icons and Contributors.

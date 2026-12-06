@@ -1875,3 +1875,11 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .icon-pick-btn { border: 1px solid var(--line-strong); background: var(--surface-3); color: var(--text); flex: none; }
 .removable .removable-text { flex: 1 1 auto; min-width: 0; }
 .fold-action { align-self: flex-end; }
+
+/* Anggaran: hanya daftar kategori yang dilipat, geraknya mulus. */
+.budget-all { display: block; margin: 0 auto; align-self: center; }
+.budget-fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s linear 0.32s; }
+.budget-fold.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s; }
+.budget-fold-in { min-height: 0; overflow: hidden; opacity: 0; padding: 2px; margin: -2px; transition: opacity 0.22s ease; }
+.budget-fold.open > .budget-fold-in { opacity: 1; }
+.donut-fold .insight-fold-in { padding: 2px; margin: -2px; }

@@ -188,10 +188,19 @@
     const list = plan.list;
     const range = { start: A.startOfMonth(today), end: A.endOfMonth(today) };
     const open = (id) => A.showHistory(Object.assign({ currency: A.isMultiCurrency() ? code : '', from: range.start, to: range.end }, id === REST ? { type: 'pengeluaran' } : { category: id }));
-    return A.foldSection('budget', t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }), list.length || null,
-      list.length ? A.linkButton(t('budget.edit'), A.openBudgetSheet) : null,
-      list.length ? [plan.income ? planBox(plan, code) : null, el('ul', { class: 'budgets' }, list.map((b) => budgetRow(b, code, open)))]
-        : [el('p', { class: 'muted' }, t('budget.empty')), el('button', { type: 'button', class: 'btn btn-secondary btn-block budget-set', onclick: A.openBudgetSheet }, t('budget.set'))]);
+    const title = t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) });
+    const head = el('div', { class: 'section-head' }, el('h2', null, title), list.length ? A.linkButton(t('budget.edit'), A.openBudgetSheet) : null);
+    if (!list.length) return el('section', { class: 'section' }, head, el('p', { class: 'muted' }, t('budget.empty')),
+      el('button', { type: 'button', class: 'btn btn-secondary btn-block budget-set', onclick: A.openBudgetSheet }, t('budget.set')));
+    /* Judul dan tabel selalu tampak; hanya daftar kategori yang dilipat (awalnya tertutup). */
+    const folds = () => (A.prefs.folds = A.prefs.folds || {});
+    const body = el('div', { class: 'budget-fold' + (folds().budget === 0 ? ' open' : '') },
+      el('div', { class: 'budget-fold-in' }, el('ul', { class: 'budgets' }, list.map((b) => budgetRow(b, code, open)))));
+    const toggle = el('button', { type: 'button', class: 'text-btn budget-all', 'aria-expanded': body.classList.contains('open') ? 'true' : 'false' });
+    const label = () => { const on = body.classList.contains('open'); toggle.textContent = t(on ? 'charts.hideDetail' : 'charts.showDetail'); toggle.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+    toggle.addEventListener('click', () => { body.classList.toggle('open'); folds().budget = body.classList.contains('open') ? 0 : 1; A.savePrefs(); label(); });
+    label();
+    return el('section', { class: 'section' }, head, plan.income ? planBox(plan, code) : null, toggle, body);
   };
 
   /* Beranda: hanya muncul bila ada anggaran yang hampir atau sudah habis. */
