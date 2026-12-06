@@ -245,6 +245,36 @@
     openServerUpdate();
   }
 
+  /* Pembaruan website: sekali per versi baru, berisi yang baru per halaman. Rilis
+     yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
+  const WEB_NEW = [
+    ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee']
+  ];
+  function promptWeb() {
+    if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;
+    const seen = A.prefs.webSeen || (S.data.transactions.length ? '1.32.1' : A.VERSION);
+    if (!A.serverTooOld(seen, A.VERSION)) return;
+    A.prefs.webSeen = A.VERSION;
+    A.savePrefs();
+    const t = A.t;
+    const fresh = WEB_NEW.filter((x) => A.serverTooOld(seen, x[0]));
+    const areas = [];
+    fresh.forEach((x) => { if (!areas.includes(x[1])) areas.push(x[1]); });
+    let sheet = null;
+    sheet = A.ui.sheet({
+      title: t('web.title'),
+      className: 'sheet-form sheet-server',
+      body: [
+        el('p', { class: 'sheet-lead' }, t('web.lead', { version: A.VERSION })),
+        el('div', { class: 'srv-whatsnew' },
+          el('h3', null, t('new.title', { version: A.VERSION })),
+          areas.length ? areas.map((area) => el('div', null, el('strong', null, t('web.area.' + area)),
+            el('ul', null, fresh.filter((x) => x[1] === area).map((x) => el('li', null, t(x[2])))))) : el('ul', null, el('li', null, t('new.default'))))
+      ],
+      footer: el('button', { type: 'button', class: 'btn btn-primary btn-block web-ok', onclick: () => sheet.close() }, t('web.ok'))
+    });
+  }
+
   /* Isian awal: sekali, sesudah data server diterima. Pemilik lama juga
      melihatnya sekali, sudah terisi dengan datanya. */
   function promptOnboard() {
@@ -705,6 +735,7 @@
     promptOnboard();
     promptOverdue();
     promptStore();
+    promptWeb();
     promptServer();
   }
 
@@ -833,7 +864,7 @@
     });
   });
   let hiddenAt = 0;
-  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOnboard(); promptOverdue(); promptStore(); promptServer(); };
+  A.lock.afterUnlock = () => { openPending(); promptVerify(); promptOnboard(); promptOverdue(); promptStore(); promptWeb(); promptServer(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       hiddenAt = Date.now();

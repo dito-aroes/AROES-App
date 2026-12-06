@@ -1,5 +1,21 @@
 # Changelog AROES
 
+## 1.33.0 (6 Des 2026), website saja
+- Desain Berlapis: kolom isian cekung, tombol dan pilihan lebih menonjol, pilihan aktif tetap berbingkai biru.
+- Form transaksi dan Tambah Aset: biaya, tanggal, dan saran simbol tersusun rata dan sama lebar.
+  Tombol Transfer dan Import Statement di kartu Dana sama lebar.
+- Nomor rekening dan 4 digit terakhir jadi satu baris kecil dengan ikon salin.
+- Dana dan Aset: tiap bagian bisa dilipat dengan panah (jumlah sumber di sebelahnya, tanpa saldo). Terbuka atau tertutup
+  diingat per perangkat.
+- Biaya cepat tambahan: di Pengaturan, Pencatatan, isi nominal biaya admin lain (paling banyak 4, di perangkat ini);
+  tampil bersama 1.000, 2.500, 6.500 di form transaksi. Sumber dan kategori tetap bisa digeser kiri-kanan agar form satu layar.
+- Log Notifikasi: ada tombol mata untuk membuka atau menutup sensor langsung di lembarnya.
+- Charts: urutan bagian bisa diatur lewat Atur urutan, ikut ke semua perangkat.
+- Pop-up "Aplikasimu Sudah Diperbarui" setiap versi website baru: yang baru per halaman (Beranda, Dana, Aset, dan seterusnya),
+  atau "Perbaikan bug dan peningkatan." untuk rilis perbaikan. Tampil sekali per versi di tiap perangkat.
+- File berubah dibanding 1.32.1: styles.css, halaman-beranda.js, halaman-dana.js, halaman-aset.js, halaman-grafik.js,
+  halaman-atur.js, form-transaksi.js, app.js, i18n.js, kartu.js, urutan.js, ui.js, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.31.0.
+
 ## 1.32.1 (6 Des 2026), website saja
 - Dana: tiap jenis sumber punya bagian sendiri. "Tunai, Tabungan & Lainnya" dipecah menjadi Tunai,
   Celengan / Tabungan, Deposito, Investasi, dan Lainnya; urutannya masing-masing bisa diatur.

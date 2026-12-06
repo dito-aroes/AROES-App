@@ -18,6 +18,23 @@
     return A.ui.saveFeedback(A.store.enqueue({ type: 'settings', patch: patch }), A.t('set.saved'));
   }
 
+  /* Biaya cepat tambahan untuk form transaksi, disimpan di perangkat ini. */
+  function feeExtraField() {
+    const show = () => (A.prefs.feeExtra || []).map((v) => A.groupDigits(v)).join(', ');
+    const input = el('input', { type: 'text', inputmode: 'numeric', value: show(), placeholder: '3.000, 7.500', 'aria-label': A.t('set.feeExtra') });
+    input.addEventListener('change', () => {
+      const list = [];
+      input.value.split(/[\s,;]+/).forEach((part) => {
+        const n = parseInt(part.replace(/\./g, ''), 10);
+        if (n >= 100 && n <= 100000000 && list.indexOf(n) < 0) list.push(n);
+      });
+      A.prefs.feeExtra = list.slice(0, 4);
+      A.savePrefs();
+      input.value = show();
+      A.ui.toast(A.t('set.feeExtraSaved'), 'success');
+    });
+    return input;
+  }
   const group = (title, ...rows) => el('section', { class: 'section' }, el('div', { class: 'section-head' }, el('h2', null, title)), el('div', { class: 'card' }, rows));
   const block = (title, hint, ...content) => el('div', { class: 'row-block' },
     title ? el('span', { class: 'row-title' }, title) : null, hint ? el('span', { class: 'row-hint' }, hint) : null, content);
@@ -289,7 +306,11 @@
     try {
       const res = await A.api('log', {});
       if (!res.rows.length) return holder.replaceChildren(A.ui.empty('inbox', t('set.log'), t('set.logEmpty')));
-      holder.replaceChildren(el('p', { class: 'field-hint' }, t('log.hint')), el('ul', { class: 'log-list' }, res.rows.map((row) => {
+      /* Tombol mata di sini: tampilan lembar ini digambar ulang setiap kali sensor dibuka atau ditutup. */
+      const paint = () => {
+        const eye = A.eyeButton();
+        eye.addEventListener('click', () => setTimeout(paint, 0));
+        holder.replaceChildren(el('div', { class: 'log-top' }, el('p', { class: 'field-hint' }, t('log.hint')), eye), el('ul', { class: 'log-list' }, res.rows.map((row) => {
         const recorded = row.status === 'tercatat';
         const when = A.isDate(row.at.slice(0, 10)) ? A.fmtDate(row.at.slice(0, 10), { day: 'numeric', month: 'short' }) + ' ' + row.at.slice(11, 16) : row.at;
         /* Notifikasi bank selalu bernominal rupiah. */
@@ -299,7 +320,9 @@
           note ? el('p', { class: 'log-reason' }, note) : null,
           el('p', { class: 'raw' }, A.maskText(row.text)),
           logActions(row));
-      })));
+        })));
+      };
+      paint();
     } catch (e) {
       holder.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code)));
     }
@@ -683,7 +706,8 @@
         ['catat', 'navList', () => [
           group(t('set.recording'),
             A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
-            A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v }))),
+            A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v })),
+            block(null, t('set.feeExtraHint'), feeExtraField())),
           group(t('card.storeGroup'), block(null, t('card.storeHint'),
             A.ui.segmented(A.cards.STORES.map((s) => ({ value: s, label: A.cards.storeName(s) })), A.cards.chosen() ? A.cards.store() : '', (v) => {
               A.cards.setStore(v);

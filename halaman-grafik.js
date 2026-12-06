@@ -517,22 +517,35 @@
       const compareSeries = [{ name: t('home.income'), cls: 'income' }, { name: t('home.expense'), cls: 'expense' }];
       const compareHost = el('div', { class: 'chart-host' });
 
+      const chartKeys = [
+        { key: 'cat', name: t('charts.byCategory'), node: A.section(t('charts.byCategory'), null, categoryContent) },
+        { key: 'budget', name: t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }), node: A.budgetSection(code) },
+        { key: 'trend', name: t('charts.trend'), node:
+        A.section(t('charts.trend'), null, trendControls, padded ? el('p', { class: 'muted' }, t('charts.padded')) : null, trendHost,
+          tableToggle('trend', () => A.charts.table([t(mode === 'daily' ? 'charts.date' : 'charts.month'), metricName],
+            buckets.map((b) => [labelOf(b).long, money(b[view.metric])])))) },
+        { key: 'compare', name: t('charts.compare'), node:
+        A.section(t('charts.compare'), null, A.charts.legend(compareSeries), compareHost,
+          tableToggle('compare', () => A.charts.table([t('charts.month'), t('home.income'), t('home.expense')],
+            compare.map((b) => [A.fmtDate(b.start, { month: 'short', year: 'numeric' }), money(b.income), money(b.expense)])))) },
+        { key: 'avg', name: t('charts.avg'), node: averageCard(transactions, today, code) }
+      ].filter((x) => x.node);
+      const ordered = A.order.sort(chartKeys, A.order.get('kinds'), (x) => 'chart-' + x.key);
+      const keepKinds = () => A.order.get('kinds').filter((id) => id.indexOf('chart-') !== 0);
+      const sortBar = ordered.length > 1 ? A.order.button(() => {
+        A.order.open([{ key: 'charts', title: t('sort.sections'), items: ordered.map((x) => ({ id: x.key, name: x.name, icon: 'growth' })) }],
+          (result) => A.order.save({ kinds: keepKinds().concat((result.charts || ordered.map((x) => x.key)).map((k) => 'chart-' + k)) }),
+          A.order.get('kinds').some((id) => id.indexOf('chart-') === 0) ? () => A.order.save({ kinds: keepKinds() }) : null);
+      }) : null;
+
       root.replaceChildren(...[
         pageTabs(),
         currencyChips(codes, code),
         ...A.columns([
           A.periodBar(() => { view.mode = ''; A.refresh(); }),
-          A.section(t('charts.byCategory'), null, categoryContent),
-          A.budgetSection(code)
-        ], [
-        A.section(t('charts.trend'), null, trendControls, padded ? el('p', { class: 'muted' }, t('charts.padded')) : null, trendHost,
-          tableToggle('trend', () => A.charts.table([t(mode === 'daily' ? 'charts.date' : 'charts.month'), metricName],
-            buckets.map((b) => [labelOf(b).long, money(b[view.metric])])))),
-        A.section(t('charts.compare'), null, A.charts.legend(compareSeries), compareHost,
-          tableToggle('compare', () => A.charts.table([t('charts.month'), t('home.income'), t('home.expense')],
-            compare.map((b) => [A.fmtDate(b.start, { month: 'short', year: 'numeric' }), money(b.income), money(b.expense)])))),
-        averageCard(transactions, today, code)
-        ])
+          sortBar,
+          ...ordered.slice(0, Math.ceil(ordered.length / 2)).map((x) => x.node)
+        ], ordered.slice(Math.ceil(ordered.length / 2)).map((x) => x.node))
       ].filter(Boolean));
 
       A.charts.columns(trendHost, {

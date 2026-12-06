@@ -201,6 +201,13 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
+**Biaya cepat tambahan** (website 1.33.0): Pengaturan, Pencatatan, isi biaya admin lain (paling banyak 4, di perangkat ini).
+
+**Pop-up pembaruan website** (1.33.0): setiap ada versi website baru, aplikasi menampilkan "Aplikasimu Sudah Diperbarui" dengan yang baru per halaman, sekali per versi di tiap perangkat.
+
+**Lipat bagian dan urutan Charts** (website 1.33.0): di Dana dan Aset, ketuk panah di sebelah nama bagian untuk
+menutup atau membukanya; keadaannya diingat per perangkat. Di Charts, Atur urutan mengubah urutan bagian grafik.
+
 **Bagian di Dana dan Aset** (website 1.32.0): tiap jenis sumber (bank, dompet digital, tunai, dan lainnya)
 punya bagian sendiri. Di **Atur urutan**, ubah
 urutan bagiannya (termasuk Pantauan di Aset) dan urutan isinya.

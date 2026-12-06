@@ -18,6 +18,8 @@
   --bg: #0a1121;
   --surface: #111b30;
   --surface-2: #18243d;
+  --field: #08101f;
+  --field-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
   --surface-3: #223255;
   --line: #223050;
   --line-strong: #35486e;
@@ -56,6 +58,8 @@
   --bg: #eef2f9;
   --surface: #ffffff;
   --surface-2: #f0f4fb;
+  --field: #e4ebf7;
+  --field-shadow: inset 0 1px 3px rgba(16, 26, 48, 0.16);
   --surface-3: #e0e8f6;
   --line: #dbe3f1;
   --line-strong: #bccae3;
@@ -1794,3 +1798,45 @@ html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .stm-read summary { cursor: pointer; font-size: 14px; color: var(--muted); padding: 6px 0; }
 .stm-read pre { margin: 0; padding: 10px; max-height: 180px; overflow: auto; border-radius: 10px; border: 1px solid var(--line); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .stm-date { margin-bottom: 8px; }
+
+/* ---------- 1.33.0: desain Berlapis. Kolom isian cekung, tombol dan pilihan
+   menonjol, pilihan aktif tetap berbingkai biru. Tata letak simetris. ---------- */
+input[type="text"], input[type="search"], input[type="date"], input[type="month"], input[type="time"], input[type="url"], input[type="tel"], input[type="email"], input[type="number"], input[type="password"], select, textarea { background-color: var(--field); box-shadow: var(--field-shadow); }
+input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0 0 3px rgba(58, 150, 228, 0.22); }
+.fee-value, .acct-line { background: var(--field); box-shadow: var(--field-shadow); }
+.chip, .cat, .btn-secondary { background-color: var(--surface-3); border-color: var(--line-strong); }
+.chip { color: var(--text); }
+.cat { border-color: var(--line-strong); }
+.btn-quiet { background: transparent; }
+.chip.on, .cat.on, .fee-value.target { box-shadow: 0 0 0 2px rgba(58, 150, 228, 0.18); }
+.hero-sources .chip { background: var(--surface-3); }
+.hero-sources .chip.on { background: rgba(58, 150, 228, 0.32); }
+/* Form transaksi: semua baris rata dan sama lebar. */
+.fee-row .fee-value { flex: 1.25 1 0; min-width: 0; }
+.fee-row .fee-chips { flex: 2 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(62px, 1fr); }
+.fee-chips .chip { padding: 0 6px; }
+.date-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.fx-box { justify-items: stretch; }
+.suggest.chip-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.suggest .chip { min-width: 0; }
+.hero .fund-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Log Notifikasi: tombol mata di samping petunjuk. */
+.log-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.log-top .field-hint { margin: 0; }
+/* Nomor rekening: satu baris kecil. */
+.acct-line { padding: 4px 4px 4px 10px; border-radius: 10px; min-height: 0; }
+.acct-text { flex-direction: row; align-items: baseline; gap: 6px; }
+.acct-text small { font-size: 11px; }
+.acct-no { font-size: 12.5px; font-weight: 550; letter-spacing: 0.02em; color: var(--muted); }
+.acct-line .btn.copy { min-height: 30px; width: 34px; padding: 0; border-radius: 9px; }
+.acct-line .btn.copy .icon { width: 15px; height: 15px; }
+.list .acct-line { margin: 0 10px 10px 66px; }
+/* Bagian yang bisa dilipat. */
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; text-align: left; color: inherit; font: inherit; }
+.fold-title { font-size: inherit; font-weight: inherit; }
+.fold-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--faint); }
+.fold-meta .icon { width: 18px; height: 18px; transition: transform 0.18s; }
+.fold.closed .fold-meta .icon { transform: rotate(-90deg); }
+.fold.closed .fold-body { display: none; }
+.fold-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fold-action { align-self: flex-end; }

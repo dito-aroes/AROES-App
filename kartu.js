@@ -760,6 +760,6 @@
 
   C.fundSection = function () {
     const data = A.store.data;
-    return C.list(data.settings).length ? A.section(A.t('card.title'), null, cardList(data, true)) : null;
+    return C.list(data.settings).length ? A.foldSection('emoney', A.t('card.title'), C.list(data.settings).length, null, cardList(data, true)) : null;
   };
 })();

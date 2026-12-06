@@ -32,6 +32,8 @@
 
   /* changes: { funds: [...], assets: [...], kinds: [...] } */
   O.save = function (changes) {
+    /* Urutan bagian Charts ikut di daftar 'kinds'; jangan terhapus saat urutan aset disimpan. */
+    if (changes.kinds && !changes.kinds.some((id) => id.indexOf('chart-') === 0)) changes = Object.assign({}, changes, { kinds: changes.kinds.concat(O.get('kinds').filter((id) => id.indexOf('chart-') === 0)) });
     const synced = O.synced();
     A.prefs.order = Object.assign({}, A.prefs.order, synced ? {} : changes);
     if (synced) Object.keys(changes).forEach((k) => delete A.prefs.order[k]);

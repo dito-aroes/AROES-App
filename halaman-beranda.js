@@ -102,6 +102,23 @@
     return el('section', { class: 'section' },
       el('div', { class: 'section-head' }, el('h2', null, title), action || null), content);
   };
+  /* Bagian yang bisa dilipat. Terbuka atau tertutupnya diingat per perangkat. */
+  A.foldSection = function (key, title, count, action, ...content) {
+    const folds = () => (A.prefs.folds = A.prefs.folds || {});
+    const section = el('section', { class: 'section fold' + (folds()[key] ? ' closed' : '') });
+    const head = el('button', { type: 'button', class: 'fold-head', 'aria-expanded': folds()[key] ? 'false' : 'true' },
+      el('span', { class: 'fold-title' }, title), el('span', { class: 'fold-meta' }, count === null || count === undefined ? '' : String(count), A.icon('down')));
+    head.addEventListener('click', () => {
+      const closed = !section.classList.contains('closed');
+      section.classList.toggle('closed', closed);
+      head.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      if (closed) folds()[key] = 1; else delete folds()[key];
+      A.savePrefs();
+    });
+    section.append(el('div', { class: 'section-head' }, el('h2', null, head)),
+      el('div', { class: 'fold-body' }, action ? el('div', { class: 'fold-action' }, action) : null, content));
+    return section;
+  };
   A.linkButton = (label, onClick) => el('button', { type: 'button', class: 'text-btn', onclick: onClick }, label);
 
   /* Nominal besar yang bisa diketuk untuk membuka atau menutup sensor. */

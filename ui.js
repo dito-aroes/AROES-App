@@ -305,7 +305,7 @@
       el('button', {
         type: 'button', class: 'btn btn-small btn-secondary copy', 'aria-label': A.t('acc.copyOf', { name: account.name }),
         onclick: () => UI.copy(A.copyValue(account.number), A.t('acc.copied', { name: account.name }))
-      }, A.icon('copy'), A.t('acc.copy')));
+      }, A.icon('copy')));
   };
 
   /* ---------- Tombol mata: membuka dan menutup sensor semua nominal ---------- */

@@ -460,7 +460,7 @@
           { key: 'watch', title: t('watch.title'), items: M.watchlist().map((w) => ({ id: w.id, name: label(w.kind, w.symbol), icon: icon(w.kind), iconKey: A.icons.asset(w) })) });
     };
     if (!groups().some((g) => g.items.length > 1)) return null;
-    const custom = A.order.get('assets').length || A.order.get('kinds').length;
+    const custom = A.order.get('assets').length || A.order.get('kinds').some((id) => id.indexOf('chart-') !== 0);
     return A.order.button(() => {
       const current = groups();
       A.order.open(current, (result) => {
@@ -571,7 +571,7 @@
   function watchSection() {
     const t = A.t;
     const watch = M.watchlist();
-    return A.section(t('watch.title'), A.linkButton(t('watch.add'), M.openWatch),
+    return A.foldSection('ast-watch', t('watch.title'), watch.length, A.linkButton(t('watch.add'), M.openWatch),
       watch.length ? el('ul', { class: 'list watchlist' }, watch.map(watchRow))
         : el('p', { class: 'field-hint' }, t('watch.none')));
   }
@@ -599,7 +599,7 @@
        dipindah ke atas, tampil di antara kelompok aset. */
     const sections = sectionOrder(groups);
     const watchLast = !assets.length || sections[sections.length - 1] === 'watch';
-    const kindSection = (kind) => A.section(A.assetKindName(kind), null, el('ul', { class: 'list' }, assets.filter((a) => a.kind === kind).map(assetRow)));
+    const kindSection = (kind) => { const own = assets.filter((a) => a.kind === kind); return A.foldSection('ast-' + kind, A.assetKindName(kind), own.length, null, el('ul', { class: 'list' }, own.map(assetRow))); };
     return {
       main: [
         assets.length ? totalCard(assets) : null,

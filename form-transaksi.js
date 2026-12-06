@@ -22,7 +22,12 @@
   const el = A.el;
   const FEE_PRESETS = [1000, 2500, 6500];
   /* Tombol biaya cepat adalah tarif bank dalam rupiah. */
-  const presetsFor = (currency) => (currency === 'IDR' ? FEE_PRESETS : []);
+  /* Biaya cepat tambahan dari Pengaturan (di perangkat ini), hanya untuk rupiah. */
+  const presetsFor = (currency) => {
+    if (currency !== 'IDR') return [];
+    const extra = (A.prefs.feeExtra || []).filter((v) => FEE_PRESETS.indexOf(v) < 0);
+    return FEE_PRESETS.concat(extra);
+  };
   /* "Talangan teman" tidak punya mata uang sendiri: mengikuti catatannya. */
   const holdsMoney = (id) => !!id && id !== 'talangan';
 
