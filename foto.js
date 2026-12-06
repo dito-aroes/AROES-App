@@ -222,7 +222,7 @@
       const label = () => item.name || t('scan.item');
       const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName') + ' (' + t('common.optional') + ')', 'aria-label': t('scan.itemName') });
       const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
-      const unit = s.split.on ? A.ui.moneyInput(item.amount / item.qty, { class: 'item-unit-input', 'aria-label': t('split.unitPrice', { name: label() }) }) : el('span', { class: 'item-unit' });
+      const unit = A.ui.moneyInput(item.amount / item.qty, { class: 'item-unit-input', 'aria-label': t('split.unitPrice', { name: label() }) });
       const who = s.split.on ? whoBox(item) : null;
       const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('scan.lineTotal', { name: label() }) });
       const units = el('output', { class: 'step-value' });
@@ -245,26 +245,30 @@
         ofQty.textContent = t('scan.ofQty', { n: item.qty });
         fewer.disabled = item.units <= 1;
         more.disabled = item.units >= item.qty;
-        if (s.split.on) { if (document.activeElement !== unit) unit.setAmount(rounded(s, item.amount / item.qty)); } else A.setText(unit, '× ' + fmt(rounded(s, item.amount / item.qty)));
+        if (document.activeElement !== unit) unit.setAmount(rounded(s, item.amount / item.qty));
         A.setText(own, fmt(rounded(s, A.itemShare(item))));
       };
       name.addEventListener('input', () => { item.name = name.value; });
       qty.addEventListener('input', () => {
         qty.value = qty.value.replace(/\D/g, '');
         const all = item.units === item.qty && item.qty > 1;
+        const each = item.amount / item.qty;
         item.qty = Math.max(1, Number(qty.value) || 1);
         item.units = all ? item.qty : Math.min(item.units, item.qty);
+        item.amount = rounded(s, each * item.qty);
+        amount.setAmount(item.amount);
         sync();
         update();
+        if (who) who.refresh();
       });
       qty.addEventListener('blur', () => { qty.value = String(item.qty); });
       amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); if (who) who.refresh(); });
-      if (who) unit.addEventListener('input', () => { item.amount = rounded(s, unit.amount() * item.qty); amount.setAmount(item.amount); update(); who.refresh(); });
+      unit.addEventListener('input', () => { item.amount = rounded(s, unit.amount() * item.qty); amount.setAmount(item.amount); update(); if (who) who.refresh(); });
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
       row.append(...[
         name,
         el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
-        el('div', { class: 'item-line' }, ...(s.split.on ? [qty, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '×'), unit, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '='), amount] : [qty, unit, amount])),
+        el('div', { class: 'item-line' }, qty, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '×'), unit, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '='), amount),
         who].filter(Boolean));
       sync();
       return row;

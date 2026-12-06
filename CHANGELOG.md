@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.39.4 (6 Des 2026), website saja
+- Catat dari Foto tanpa Split Bill: baris item kini jumlah × harga satuan = total, dan ketiganya bisa diedit (seperti di Split Bill). Mengubah jumlah atau harga satuan menghitung ulang total item; mengubah total menghitung ulang harga satuan.
+- File berubah dibanding 1.39.3: foto.js, styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.39.3 (6 Des 2026), website saja
 - Perbaikan: di Catat dari Foto tanpa Split Bill, kolom nama item menjadi sangat sempit sejak 1.39.0 (kolom kotak centang sudah dihapus tetapi tata letaknya belum). Nama item kini selebar baris lagi.
 - File berubah dibanding 1.39.2: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.

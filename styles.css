@@ -2007,7 +2007,7 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .split-total-row .friend-avatar { flex: none; }
 .split-total-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .item.split { grid-template-columns: minmax(0, 1fr) 32px; }
-.item.split .item-line, .item.split .split-who { grid-column: 1 / -1; }
+.item .item-line, .item.split .split-who { grid-column: 1 / -1; }
 .split-edit-face { display: flex; justify-content: center; margin-bottom: 6px; }
 .split-edit-face .friend-avatar { width: 56px; height: 56px; font-size: 22px; }
 .owed-card .friends-title .icon { opacity: 0.9; }
@@ -2027,9 +2027,9 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .sheet-tx .date-row .icon { width: 17px; height: 17px; flex: none; }
 .sheet-tx .date-row .rem-chip { margin-left: auto; }
 .sheet-tx .date-row .shared-chip ~ .rem-chip { margin-left: 0; }
-.item.split .item-line { grid-template-columns: 40px 12px 84px 12px minmax(0, 1fr); gap: 6px; }
-.item.split .item-line input { height: 38px; min-height: 38px; font-size: 14px; padding-left: 8px; padding-right: 10px; }
-.item.split .item-line .item-qty { padding-left: 4px; padding-right: 4px; }
+.item .item-line { grid-template-columns: 40px 12px 84px 12px minmax(0, 1fr); gap: 6px; }
+.item .item-line input { height: 38px; min-height: 38px; font-size: 14px; padding-left: 8px; padding-right: 10px; }
+.item .item-line .item-qty { padding-left: 4px; padding-right: 4px; }
 .item-sep { text-align: center; color: var(--faint); font-size: 14px; }
 .item .item-unit-input { text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }
 
