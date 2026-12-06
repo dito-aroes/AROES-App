@@ -145,18 +145,31 @@
       if (others.some((p) => !(shareOf(p) > 0))) return fail(t('shared.errAmount'));
       const lower = others.map((p) => p.name.trim().toLowerCase());
       if (new Set(lower).size !== lower.length) return fail(t('shared.errSame'));
-      /* Yang dicentang sudah membayar di luar aplikasi: tercatat lunas, tanpa transaksi pemasukan. */
+      /* Yang dicentang sudah membayar: dicatat sebagai pemasukan Perlu Dicek tanpa sumber dana,
+         supaya kamu memilih sumber yang menerimanya. Utangnya lunas lewat pemasukan itu. */
       const now = new Date().toISOString();
       const billId = A.uid();
-      const ops = others.map((p) => {
+      const ops = [];
+      others.forEach((p) => {
         const amount = shareOf(p);
-        return {
+        const incomeId = p.paid ? A.uid() : '';
+        if (p.paid) {
+          ops.push({
+            type: 'txAdd',
+            tx: {
+              id: incomeId, date: record.date, time: record.time || '', type: 'pemasukan', amount: amount, fee: 0, category: 'transfer_masuk', account: '', toAccount: '',
+              currency: code, toAmount: 0, toCurrency: '', note: t('shared.paidNote', { name: p.name.trim(), title: title }), source: 'manual', merchant: '', review: true,
+              fxCurrency: '', fxAmount: 0, fxAuto: false, createdAt: now, updatedAt: now, raw: '', reminderId: ''
+            }
+          });
+        }
+        ops.push({
           type: 'debtAdd',
           debt: {
             id: A.uid(), billId: billId, txId: record.id, title: title, date: record.date, friend: p.name.trim(), direction: 'they', amount: amount,
-            paid: p.paid ? amount : 0, payments: p.paid ? [{ txId: '', amount: amount, date: record.date }] : [], currency: code, status: p.paid ? 'paid' : 'open', createdAt: now, updatedAt: now
+            paid: p.paid ? amount : 0, payments: p.paid ? [{ txId: incomeId, amount: amount, date: record.date }] : [], currency: code, status: p.paid ? 'paid' : 'open', createdAt: now, updatedAt: now
           }
-        };
+        });
       });
       sheet.close();
       options.onDone(ops);

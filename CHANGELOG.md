@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.37.4 (6 Des 2026), website saja
+- Tagihan bersama: teman yang dicentang sudah membayar kini dicatat sebagai pemasukan Perlu Dicek tanpa sumber dana. Buka pemasukannya untuk memilih sumber yang menerima uangnya. Utang teman itu lunas lewat pemasukan tersebut; menghapus pemasukannya membuka lagi utangnya.
+- File berubah dibanding 1.37.3: utang.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.
+
 ## 1.37.3 (6 Des 2026), website saja
 - Tandai Lunas dan Pembayaran Utang Teman? kini berupa daftar pilihan bertumpuk di lembar bawah dengan keterangan singkat, bukan tombol berjajar yang terpotong.
 - Kartu Teman yang Berutang di Beranda memakai tampilan yang sama dengan kartu Aman Dibelanjakan (tanpa garis pemisah yang mengganggu).

@@ -141,7 +141,7 @@
     'shared.name': ['Nama teman {n}', 'Friend {n} name'],
     'shared.amount': ['Nominal', 'Amount'],
     'shared.paid': ['Sudah membayar', 'Already paid'],
-    'shared.paidHint': ['Centang teman yang sudah membayar langsung kepadamu (opsional). Pembayarannya tidak dicatat sebagai pemasukan. Yang belum masuk ke Teman yang Berutang.', 'Tick friends who have already paid you directly (optional). Their payment is not recorded as income. The rest go to Friends Who Owe You.'],
+    'shared.paidHint': ['Centang teman yang sudah membayarmu (opsional). Pembayarannya dicatat sebagai pemasukan Perlu Dicek, lalu kamu memilih sumber dana yang menerimanya. Yang belum masuk ke Teman yang Berutang.', 'Tick friends who have already paid you (optional). Their payment is recorded as income that needs review, so you can choose which source received it. The rest go to Friends Who Owe You.'],
     'shared.feeTitle': ['Biaya Admin/Lainnya', 'Other Fee'],
     'shared.feeHint': ['Biaya dibagi untuk orang pertama di daftar sebanyak jumlah orang pada kartu Biaya.', 'The fee is shared by the first people in the list, as many as the Other Fee card says.'],
     'shared.sumOk': ['Total sudah sesuai.', 'The total matches.'],
