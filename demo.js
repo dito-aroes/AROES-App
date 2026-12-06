@@ -53,6 +53,14 @@
     account('talangan', {});
     account('a_demokartu', { name: 'Kartu Kredit Demo', kind: 'kartu', opening: 0, limit: 10000000, number: '4421' });
     account('a_demodepo', { name: 'Deposito Demo', kind: 'deposito', opening: 15000000 });
+    /* Sumber tambahan supaya halaman Dana terisi penuh. */
+    account('a_demojago', { name: 'Bank Jago (Demo)', kind: 'bank', opening: 6200000, number: '5012345678' });
+    account('a_demoovo', { name: 'OVO (Demo)', kind: 'ewallet', opening: 250000, number: '081234567801' });
+    account('a_demospay', { name: 'ShopeePay (Demo)', kind: 'ewallet', opening: 180000 });
+    account('a_demoflazz', { name: 'BCA Flazz (Demo)', kind: 'emoney', opening: 75000, number: '0145011001230001' });
+    account('a_demotabung', { name: 'Tabungan Liburan (Demo)', kind: 'tabungan', opening: 9500000 });
+    account('a_demoinvest', { name: 'Akun Investasi (Demo)', kind: 'investasi', opening: 21000000 });
+    account('a_demopaylater', { name: 'PayLater (Demo)', kind: 'kartu', opening: 0, limit: 5000000, number: '7788' });
     account('a_demousd', { name: 'Tabungan USD (Demo)', kind: 'bank', currency: 'USD', opening: 750 });
 
     const rates = { USD: 16250, SGD: 12100, JPY: 106 };
@@ -63,7 +71,7 @@
     settings({ assetKinds: [{ id: 'k_demokoleksi', name: 'Koleksi', type: 'aset' }] });
     settings({ income: { amount: 15000000, currency: 'IDR' }, country: 'ID', onboarded: true });
     settings({ goals: [{ kind: 'darurat', name: '', target: 45000000, saved: 12000000, due: A.addMonths(A.today(), 12).slice(0, 7), currency: 'IDR' }] });
-    [['makan', 2000000], ['transportasi', 1000000], ['belanja', 1500000], ['hiburan', 600000], ['_sisa', 6000000]].forEach((b) => settings({ budget: { id: b[0], amount: b[1], currency: 'IDR' } }));
+    [['makan', 2000000], ['transportasi', 1000000], ['belanja', 1500000], ['hiburan', 600000], ['tagihan', 800000], ['kesehatan', 400000], ['_sisa', 6000000]].forEach((b) => settings({ budget: { id: b[0], amount: b[1], currency: 'IDR' } }));
     settings({ safe: { payday: 25 } });
     settings({ watchlist: [{ id: 'w_demobbri', kind: 'saham', symbol: 'BBRI' }, { id: 'w_demoeth', kind: 'kripto', symbol: 'eth' }] });
 
@@ -81,14 +89,40 @@
       tx(monthsAgo(m, 25), 'pemasukan', 15000000, 'gaji', { note: 'Gaji (demo)' });
       tx(monthsAgo(m, 2), 'pengeluaran', 2500000, 'rumah', { note: 'Kontrakan', account: 'livin', fee: 6500 });
       tx(monthsAgo(m, 5), 'pengeluaran', 380000 + m * 21000, 'tagihan', { note: 'Listrik', fee: 2500 });
-      tx(monthsAgo(m, 8), 'pengeluaran', 1450000 + ((m * 331000) % 700000), 'makan', { merchant: 'WARUNG CONTOH' });
-      tx(monthsAgo(m, 11), 'pengeluaran', 620000 + ((m * 277000) % 450000), 'transportasi', { account: 'gopay' });
-      tx(monthsAgo(m, 15), 'pengeluaran', 900000 + ((m * 977000) % 1100000), 'belanja', { account: 'a_demokartu', merchant: 'TOKO CONTOH' });
       tx(monthsAgo(m, 18), 'pindah', 700000, 'antar_rekening', { account: 'mybca', toAccount: 'a_demokartu', note: 'Bayar kartu kredit' });
       tx(monthsAgo(m, 20), 'pindah', 600000, 'topup', { toAccount: 'gopay', fee: 1000 });
-      tx(monthsAgo(m, 22), 'pengeluaran', 250000 + m * 30000, 'hiburan', { account: 'dana' });
     }
     tx(monthsAgo(2, 12), 'pemasukan', 2500000, 'bonus', { note: 'Bonus proyek' });
+    /* Pengeluaran harian enam bulan ke belakang (bulan berjalan tetap tulisan tangan di bawah).
+       Pola acak bertanda tetap: isinya sama setiap dibuka. */
+    let seed = 20261206;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const rp = (low, high) => Math.round((low + rnd() * (high - low)) / 500) * 500;
+    const shops = ['WARUNG CONTOH', 'KOPI SENJA', 'BAKSO PAK DE', 'NASI PADANG SEDERHANA', 'ROTI BAKAR 88', 'AYAM GEPREK', 'SOTO LAMONGAN', 'MIE GACOAN CONTOH'];
+    const stores = ['TOKO CONTOH', 'MINIMARKET 24', 'SUPERMARKET SEGAR', 'TOKO BAJU RIA', 'MARKETPLACE CONTOH', 'APOTEK SEHAT'];
+    const payers = ['mybca', 'gopay', 'gopay', 'dana', 'a_demoovo', 'tunai', 'a_demojago', 'a_demospay'];
+    const monthStart = new Date().getDate();
+    for (let back = 180; back >= monthStart; back--) {
+      const day = dayAgo(back);
+      const weekday = new Date(day + 'T12:00:00').getDay();
+      const weekend = weekday === 0 || weekday === 6;
+      tx(day, 'pengeluaran', rp(15000, 60000), 'makan', { merchant: pick(shops), account: pick(payers) });
+      if (rnd() < 0.7) tx(day, 'pengeluaran', rp(20000, 110000), 'makan', { merchant: pick(shops), account: pick(payers) });
+      if (rnd() < 0.55) tx(day, 'pengeluaran', rp(10000, 55000), 'transportasi', { note: pick(['Ojek online', 'Parkir', 'Bensin', 'KRL', 'TransJakarta']), account: pick(['gopay', 'gopay', 'tunai', 'a_demoflazz']) });
+      if (rnd() < (weekend ? 0.65 : 0.12)) tx(day, 'pengeluaran', rp(80000, 650000), 'belanja', { merchant: pick(stores), account: pick(['a_demokartu', 'a_demopaylater', 'a_demojago', 'mybca']) });
+      if (rnd() < 0.13) tx(day, 'pengeluaran', rp(30000, 300000), 'hiburan', { note: pick(['Bioskop', 'Langganan streaming', 'Game', 'Konser kecil']), account: pick(['dana', 'a_demoovo', 'a_demokartu']) });
+      if (rnd() < 0.05) tx(day, 'pengeluaran', rp(60000, 420000), 'kesehatan', { note: pick(['Obat', 'Dokter umum', 'Vitamin']), account: 'mybca' });
+      if (rnd() < 0.03) tx(day, 'pengeluaran', rp(150000, 700000), 'pendidikan', { note: pick(['Kursus online', 'Buku']), account: 'a_demojago' });
+      if (rnd() < 0.04) tx(day, 'pengeluaran', rp(40000, 200000), 'c_demohewan', { note: 'Perlengkapan kucing', account: 'dana' });
+      if (back % 10 === 0) tx(day, 'pindah', 800000, 'topup', { account: 'mybca', toAccount: 'gopay', fee: 1000 });
+      if (back % 12 === 0) { tx(day, 'pindah', 500000, 'topup', { account: 'mybca', toAccount: 'dana', fee: 1000 }); tx(day, 'pindah', 400000, 'topup', { account: 'a_demojago', toAccount: 'a_demoovo', fee: 1000 }); }
+      if (back % 15 === 0) tx(day, 'pindah', 150000, 'topup', { account: 'mybca', toAccount: 'a_demoflazz', fee: 1000 });
+      if (back % 14 === 0) tx(day, 'pindah', 500000, 'tarik_tunai', { account: 'mybca', toAccount: 'tunai' });
+      if (back % 20 === 0) tx(day, 'pindah', 600000, 'antar_rekening', { account: 'mybca', toAccount: 'a_demopaylater', note: 'Bayar PayLater' });
+      if (back % 30 === 0) tx(day, 'pindah', 1000000, 'antar_rekening', { account: 'mybca', toAccount: 'a_demotabung', note: 'Nabung liburan' });
+    }
+    for (let m = 5; m >= 1; m--) tx(monthsAgo(m, 1), 'pindah', 3000000, 'antar_rekening', { account: 'mybca', toAccount: 'livin', note: 'Isi saldo rekening rumah' });
     /* Bulan berjalan: makan mendekati batas, transportasi melewati batas. */
     tx(thisMonth(9), 'pemasukan', 15000000, 'gaji', { note: 'Gaji (demo)' });
     tx(thisMonth(4), 'pengeluaran', 2500000, 'rumah', { note: 'Kontrakan', account: 'livin', fee: 6500 });
@@ -111,6 +145,10 @@
     reminder('demo-rem-listrik', 'Listrik', 3, { estCost: 420000, repeatEvery: 1, repeatUnit: 'bulan', autoDebit: true, debitAccount: 'mybca' });
     reminder('demo-rem-internet', 'Internet rumah', 9, { estCost: 375000, repeatEvery: 1, repeatUnit: 'bulan' });
     reminder('demo-rem-pajak', 'Pajak motor', 20, { category: 'transportasi', estCost: 385000, link: 'https://example.com/pajak' });
+    reminder('demo-rem-bpjs', 'BPJS Kesehatan', 14, { category: 'kesehatan', estCost: 150000, repeatEvery: 1, repeatUnit: 'bulan' });
+    reminder('demo-rem-asuransi', 'Premi asuransi', 27, { estCost: 650000, repeatEvery: 1, repeatUnit: 'bulan' });
+    reminder('demo-rem-stream', 'Langganan streaming', 6, { category: 'hiburan', estCost: 54000, repeatEvery: 1, repeatUnit: 'bulan' });
+    reminder('demo-rem-arisan', 'Arisan keluarga', 11, { category: 'keluarga', estCost: 300000, repeatEvery: 1, repeatUnit: 'bulan' });
     reminder('demo-rem-gigi', 'Kontrol gigi', 34, { category: 'kesehatan', estCost: 250000 });
     /* Riwayat pengingat yang sudah dibayar. */
     for (let m = 3; m >= 1; m--) {
@@ -125,6 +163,10 @@
     asset('demo-aset-btc', 'kripto', 'btc', 'Bitcoin', 0.012, 950000000, 0);
     asset('demo-aset-emas', 'emas', '', 'Emas batangan', 10, 1450000, 1720000);
     asset('demo-aset-rd', 'reksadana', '', 'Reksa Dana Contoh', 2500, 1500, 1618);
+    asset('demo-aset-bbri', 'saham', 'BBRI', 'Bank Rakyat Indonesia', 800, 4350, 0);
+    asset('demo-aset-tlkm', 'saham', 'TLKM', 'Telkom Indonesia', 1000, 3420, 0);
+    asset('demo-aset-antm', 'saham', 'ANTM', 'Aneka Tambang', 600, 1620, 0);
+    asset('demo-aset-eth', 'kripto', 'eth', 'Ethereum', 0.4, 38500000, 0);
     asset('demo-aset-kol', 'k_demokoleksi', '', 'Koleksi jam (contoh)', 1, 2500000, 3100000);
 
     d.weekly = [sampleWeek()];
@@ -133,6 +175,8 @@
       { id: 'n_demo_tx', at: stamp(0), kind: 'tx', ref: review, detail: 'pengeluaran', due: '', read: false },
       { id: 'n_demo_rem', at: stamp(1), kind: 'rem', ref: 'demo-rem-servis', detail: '0', due: dayAgo(3), read: false },
       { id: 'n_budget_' + monthName() + '_100_transportasi', at: stamp(1), kind: 'budget', ref: 'transportasi', detail: '100', due: dayAgo(1), read: false },
+      { id: 'n_demo_rem2', at: stamp(3), kind: 'rem', ref: 'demo-rem-listrik', detail: '3', due: dayAgo(-3), read: true },
+      { id: 'n_demo_rem3', at: stamp(4), kind: 'rem', ref: 'demo-rem-bpjs', detail: '7', due: dayAgo(-14), read: true },
       { id: 'n_budget_' + monthName() + '_80_makan', at: stamp(2), kind: 'budget', ref: 'makan', detail: '80', due: dayAgo(2), read: true }
     ];
     d.adjustments = [{ id: 'j_demo00000001', at: stamp(12), date: dayAgo(12), account: 'gopay', currency: 'IDR', before: 415000, after: 400000, note: 'Cocokkan saldo (demo)' }];
@@ -149,7 +193,7 @@
   function history() {
     const assets = S.data.assets;
     const days = [];
-    for (let back = 90; back >= 1; back--) {
+    for (let back = 180; back >= 1; back--) {
       days.push({ date: dayAgo(back), items: assets.map((a, i) => {
         const market = a.kind === 'saham' || a.kind === 'kripto';
         const base = market ? priceOf(a.kind, a.symbol) : a.price || a.avgPrice;

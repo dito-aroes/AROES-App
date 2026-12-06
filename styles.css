@@ -1883,3 +1883,31 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .budget-fold-in { min-height: 0; overflow: hidden; opacity: 0; padding: 2px; margin: -2px; transition: opacity 0.22s ease; }
 .budget-fold.open > .budget-fold-in { opacity: 1; }
 .donut-fold .insight-fold-in { padding: 2px; margin: -2px; }
+
+/* Jenis kartu e-money: dua kolom sama lebar, rapi kiri dan kanan. */
+.chip-row.chip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.chip-row.chip-grid .chip { width: 100%; min-width: 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; padding: 0 10px; }
+.chip-row.chip-grid .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.card-check-fold .insight-fold-in { display: grid; gap: 8px; padding: 2px; margin: -2px; }
+.card-check-fold.open { margin-bottom: 4px; }
+
+/* Tombol ikon di samping nama pada form Tambah. */
+.add-name-row { display: flex; align-items: center; gap: 10px; }
+.add-name-row > input { flex: 1; min-width: 0; }
+.icon-chooser { position: relative; flex: none; width: 52px; height: 52px; padding: 0; border: 0; background: none; cursor: pointer; }
+.icon-chooser .tx-icon { width: 52px; height: 52px; }
+.icon-chooser-edit { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--bg); }
+.icon-chooser-edit svg { width: 12px; height: 12px; }
+
+.main-equal { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Info nama sumber untuk pencatatan otomatis, dan halaman FAQ. */
+.add-auto-note { display: grid; gap: 2px; margin: -2px 0 4px; }
+.add-auto-note .field-hint { margin: 0; }
+.add-auto-note .text-btn { justify-self: start; min-height: 32px; }
+.faq-search { width: 100%; }
+.faq-group { margin: 16px 0 4px; font-size: 15px; }
+.faq-answer { margin: 0 0 12px; }
+.faq-none { text-align: center; }
+
+.sheet-faq .faq-answer { white-space: pre-line; }

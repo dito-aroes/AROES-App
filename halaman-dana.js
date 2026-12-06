@@ -569,6 +569,16 @@
     return text ? el('span', { class: 'tx-sub geo-equal' }, el('span', null, text)) : null;
   };
 
+  /* Mata uang selain yang utama: tulisan kecil padanannya dalam mata uang utama. */
+  const mainNote = (amount, code) => {
+    const main = A.mainCurrency();
+    if (!code || code === main) return null;
+    const value = A.convert(amount, code, main);
+    return value === null ? null : el('span', { class: 'tx-sub main-equal' }, el('span', null, '≈ ' + A.money(value, main)));
+  };
+
+  A.mainNote = mainNote;
+
   function accountRow(data, account, balance, share, today) {
     const t = A.t;
     const flow = A.insights.accountFlow(data.transactions, account.id, month(today));
@@ -581,7 +591,7 @@
         : t('acc.quiet')));
     return el('li', null, el('button', { type: 'button', class: 'fund', dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id) },
       A.icons.node(A.icons.account(account.id), account.icon),
-      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(balance, account.currency)),
+      el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, mainNote(balance, account.currency), equalNote(balance, account.currency)),
       el('span', { class: 'tx-amount' + (balance < 0 && !A.privacy.hidden ? ' negative' : '') }, A.money(balance, account.currency)),
       el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
       account.number ? A.ui.numberLine(account) : null);
@@ -599,7 +609,7 @@
       type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
     },
     A.icons.node(A.icons.account(account.id), account.icon),
-    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
+    el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, mainNote(info.limit === null ? info.used : info.remaining, account.currency), equalNote(info.limit === null ? info.used : info.remaining, account.currency)),
     el('span', { class: 'tx-amount stacked' }, A.money(info.limit === null ? info.used : info.remaining, account.currency),
       el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
     el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
@@ -706,10 +716,11 @@
 
   function addForm(done) {
     const t = A.t;
-    const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', left: '', number: '' };
+    const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', left: '', number: '', icon: '' };
     const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add') });
+    const chooser = A.icons.chooser(state, () => A.kindIcon(state.kind || 'lainnya'));
     const fields = addFields(state);
-    const choose = (kind) => { if (kind !== state.kind) { state.kind = kind; fields.draw(); } };
+    const choose = (kind) => { if (kind !== state.kind) { state.kind = kind; fields.draw(); chooser.redraw(); } };
     /* Kartu e-money punya tombol sendiri di atas, jadi tidak diulang di sini. */
     const shown = A.ACCOUNT_KINDS.filter((k) => k !== 'emoney');
     const kinds = kindPicker('', (kind) => { state.picked = true; choose(kind); }, shown);
@@ -719,9 +730,12 @@
       const guess = A.guessKind(input.value);
       kinds.set(guess);
       choose(guess);
+      chooser.redraw();
     });
     const currency = A.currencyButton(state.currency, (code) => { state.currency = code; fields.draw(); }, t('acc.currency'));
-    const form = el('form', { class: 'add-source', novalidate: true }, input, kinds, fields.node,
+    const autoNote = el('div', { class: 'add-auto-note' }, el('p', { class: 'field-hint' }, t('acc.autoNote')),
+      el('button', { type: 'button', class: 'text-btn add-auto-faq', onclick: () => A.openFaq('names') }, t('acc.autoFaq')));
+    const form = el('form', { class: 'add-source', novalidate: true }, el('div', { class: 'add-name-row' }, chooser, input), autoNote, kinds, fields.node,
       el('div', { class: 'add-row' }, currency, el('button', { type: 'submit', class: 'btn btn-secondary' }, t('common.add'))));
     const refuse = (message, node) => { A.ui.toast(message, 'error'); A.ui.shake(node); };
     form.addEventListener('submit', (e) => {
@@ -757,6 +771,7 @@
       input.blur();
       done();
       save({ account: patch }, t('acc.added'));
+      A.icons.attach(state, patch.id);
       A.refresh();
     });
     return form;

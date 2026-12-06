@@ -665,6 +665,7 @@
     const other = A.lang === 'en' ? 'id' : 'en';
     return group(t('guide.group'), el('div', { class: 'row-block stack' },
       el('p', { class: 'row-hint' }, t('guide.hint')),
+      button(t('faq.title'), () => A.openFaq(), 'btn-secondary btn-block faq-open', 'info'),
       button(t('guide.features'), openGuide, 'btn-secondary btn-block guide-open', 'search'),
       link(A.lang === 'en' ? 'en' : 'id', 'btn btn-secondary btn-block guide-pdf', [A.icon('file'), t('guide.pdf')]),
       link(other, 'text-btn guide-pdf-other', t('guide.pdfOther'))));

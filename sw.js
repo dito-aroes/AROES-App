@@ -8,12 +8,12 @@
 'use strict';
 importScripts('pengingat-core.js');
 
-const VERSI = '1.34.3';
+const VERSI = '1.35.0';
 const SHELL = 'arus-shell-' + VERSI;
 const DATA = 'arus-data';
 const FILES = [
   './', 'index.html', 'styles.css', 'tema.js', 'manifest.webmanifest',
-  'util.js', 'bantuan.js', 'splash.js', 'i18n.js', 'panduan.js', 'perangkat.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'kurs.js', 'anggaran.js', 'lokasi.js', 'store.js', 'demo.js', 'alatdev.js', 'awal.js', 'mingguan.js', 'urutan.js', 'ikon.js', 'ikonpak.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
+  'util.js', 'bantuan.js', 'splash.js', 'i18n.js', 'panduan.js', 'faq.js', 'perangkat.js', 'kategori.js', 'pengingat-core.js', 'insights.js', 'kurs.js', 'anggaran.js', 'lokasi.js', 'store.js', 'demo.js', 'alatdev.js', 'awal.js', 'mingguan.js', 'urutan.js', 'ikon.js', 'ikonpak.js', 'ui.js', 'grafik.js', 'excel.js', 'notifikasi.js',
   'lampiran.js', 'kunci.js', 'foto.js', 'mutasi.js', 'kartu.js', 'form-transaksi.js', 'form-pengingat.js', 'kalender.js', 'profil.js', 'halaman-beranda.js', 'halaman-dana.js', 'halaman-aset.js', 'halaman-grafik.js', 'halaman-riwayat.js', 'halaman-pengingat.js', 'halaman-notif.js', 'halaman-atur.js', 'app.js',
   'ikon-whatsapp.svg', 'logo-tanda.svg', 'logo-tulisan.svg', 'logo-tanda-terang.svg', 'logo-tulisan-terang.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'
 ];

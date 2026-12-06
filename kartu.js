@@ -645,7 +645,7 @@
   C.add = function () {
     const t = A.t;
     const S = A.store;
-    const state = { type: null, typed: false };
+    const state = { type: null, typed: false, icon: '' };
     let sheet = null;
     const taken = (name) => A.accountList(S.data.settings).some((a) => a.name.toLowerCase() === name.toLowerCase() || a.short.toLowerCase() === name.toLowerCase());
     const free = (name) => {
@@ -657,7 +657,7 @@
     name.addEventListener('input', () => { state.typed = name.value.trim() !== ''; foot.error.textContent = ''; });
     const number = el('input', { type: 'text', inputmode: 'numeric', maxlength: '40', autocomplete: 'off', class: 'acct-input' });
     const balance = A.ui.moneyInput(null);
-    const chips = el('div', { class: 'chip-row', role: 'radiogroup', 'aria-label': t('card.type') });
+    const chips = el('div', { class: 'chip-row chip-grid', role: 'radiogroup', 'aria-label': t('card.type') });
     const options = TYPES.map((x) => [x[0], x[1]]).concat([['', t('card.other')]]);
     const drawChips = () => chips.replaceChildren(...options.map(([value, label]) => el('button', {
       type: 'button', role: 'radio', class: 'chip' + (state.type === value ? ' on' : ''), 'aria-checked': state.type === value ? 'true' : 'false',
@@ -670,6 +670,7 @@
         drawChips();
       }
     }, label)));
+    const chooser = A.icons.chooser(state, () => 'emoney');
     const foot = sheetFooter(t('card.add'), save);
 
     function save() {
@@ -686,8 +687,35 @@
       }
       sheet.close();
       A.ui.saveFeedback(S.enqueue({ type: 'settings', patch: { account: account } }), t('card.added', { name: value }));
+      A.icons.attach(state, account.id);
       A.refresh();
     }
+
+    /* Cek saldo sebelum menambah: sama seperti di Dana, membuka Tokopedia atau Shopee. */
+    let store = C.store();
+    const howTo = el('p', { class: 'field-hint card-howto' });
+    const links = el('div', { class: 'card-links' });
+    const switchHost = el('div');
+    const fold = el('div', { class: 'insight-fold card-check-fold' }, el('div', { class: 'insight-fold-in' }, switchHost, howTo, links));
+    const drawCheck = () => {
+      const label = state.type ? (options.find((o) => o[0] === state.type) || [])[1] : name.value.trim();
+      const temp = { name: label || '', currency: A.BASE, number: number.value.trim() };
+      const type = C.typeOf(temp.name);
+      const tap = C.canTap(temp, store);
+      const apps = [type.app, C.usesStore(temp) ? C.storeName(store) : ''].filter(Boolean).join(t('card.or'));
+      howTo.textContent = tap ? t(store === 'shopee' ? 'card.howToTapShopee' : 'card.howToTap', { app: type.app || t('card.reader') })
+        : t(!C.usesStore(temp) ? 'card.howToOther' : A.device.type === 'iphone' ? 'card.howTo' : 'card.howToAny', { apps: apps || t('card.reader') });
+      switchHost.replaceChildren(...(C.usesStore(temp) && A.device.type === 'android' ? [storeSwitch(store, (v) => { store = v; drawCheck(); })] : []));
+      links.replaceChildren(...(C.usesStore(temp) ? storeLinks(temp, store, () => {}, tap ? 'card.openCheck' : 'card.openStore').filter(Boolean) : []));
+    };
+    const checkBtn = el('button', {
+      type: 'button', class: 'btn btn-primary btn-block', dataset: { card: 'check' }, onclick: () => {
+        if (state.type === null) return foot.fail(t('card.errType'), chips);
+        const open = !fold.classList.contains('open');
+        if (open) drawCheck();
+        fold.classList.toggle('open', open);
+      }
+    }, A.icon('sync'), t('card.check'));
 
     drawChips();
     sheet = A.ui.sheet({
@@ -696,8 +724,9 @@
       footer: foot.nodes,
       body: [
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('card.type')), chips),
-        A.ui.field(t('card.name'), name),
+        A.ui.field(t('card.name'), el('div', { class: 'add-name-row' }, chooser, name)),
         A.ui.field(t('card.numberAdd'), number, t('acc.numberHintEmoney'), true),
+        checkBtn, fold,
         A.ui.field(t('card.balanceNow') + ' (' + A.BASE + ')', balance, null, true)
       ]
     });

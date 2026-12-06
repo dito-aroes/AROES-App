@@ -201,6 +201,8 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
+**Bantuan dan FAQ** (website 1.35.0): Pengaturan, Bantuan dan FAQ berisi pertanyaan umum, daftar nama sumber untuk pencatatan otomatis, dan cara menangani error. Tambah Sumber Dana bisa memilih ikon, dan kartu e-money punya Cek Saldo sebelum ditambah.
+
 **Anggaran** (website 1.34.3): di Grafik, judul dan tabel ringkasan selalu tampil; ketuk Lihat Rincian di tengah untuk melihat daftar kategori, awalnya tertutup.
 
 **Ikon kategori** (website 1.34.0, Apps Script 1.32.0): Pengaturan, Kategori, ketuk ikon di samping nama untuk memilih dari

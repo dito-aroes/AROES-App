@@ -249,6 +249,7 @@
      yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
   const WEB_NEW = [
     ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts'], ['1.34.0', 'add', 'web.keypad'], ['1.34.0', 'add', 'web.catIcons']
+    , ['1.35.0', 'funds', 'web.sourceIcon'], ['1.35.0', 'funds', 'web.cardCheck'], ['1.35.0', 'funds', 'web.mainEqual'], ['1.35.0', 'settings', 'web.faq']
   ];
   function promptWeb() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;

@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.35.0 (6 Des 2026), website saja
+- Tambah Sumber Dana: tombol ikon di samping nama. Pilih dari daftar ikon atau unggah gambar; ikon ikut tersimpan.
+- Tambah Kartu e-money: tombol Cek Saldo (membuka Tokopedia atau Shopee seperti di Dana) sebelum menambah, dan pilihan
+  jenis kartu dirapikan menjadi dua kolom sama lebar. Ikon juga bisa dipilih.
+- Dana dan Aset: sumber atau aset yang mata uangnya berbeda dari mata uang utama menampilkan tulisan kecil padanannya.
+- Pengaturan: Bantuan dan FAQ baru (bisa dicari, ada bagian Kalau terjadi error). Daftar nama sumber untuk pencatatan
+  otomatis ada di FAQ, dan Tambah Sumber Dana menautkannya.
+- Mode Demo jauh lebih ramai: ±600 transaksi enam bulan, 16 sumber lebih, riwayat aset 180 hari, anggaran, pengingat.
+- Popup pembaruan menyebut hal-hal baru ini.
+- File berubah dibanding 1.34.3: faq.js (baru), ikon.js, kartu.js, halaman-dana.js, halaman-aset.js, halaman-atur.js,
+  demo.js, app.js, i18n.js, index.html, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.34.3 (6 Des 2026), website saja
 - Anggaran: judul dan tabel ringkasan kini selalu tampil, tanpa panah di judul. Yang dilipat hanya daftar
   kategori (Belanja, Top up, dan seterusnya), lewat tombol biru "Lihat Rincian" / "Sembunyikan Rincian" di

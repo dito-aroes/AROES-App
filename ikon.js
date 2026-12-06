@@ -55,6 +55,64 @@
     });
   };
 
+  /* Ikon dari kumpulan ikon garis diubah jadi gambar PNG, supaya disimpan dan
+     tampil sama seperti gambar unggahan (tanpa perubahan di server). */
+  I.fromPack = function (name) {
+    return new Promise((resolve, reject) => {
+      const path = (A.iconPack || {})[name];
+      if (!path) return reject(new Error('icon'));
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#5aa0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+      const image = new Image();
+      image.onerror = () => reject(new Error('icon'));
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 96; canvas.height = 96;
+        canvas.getContext('2d').drawImage(image, 0, 0, 96, 96);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  };
+
+  /* Tombol ikon di form Tambah: pratinjau bulat; ketuk untuk memilih dari daftar ikon
+     atau mengunggah gambar. Pilihannya disimpan di state.icon dan baru dikirim saat
+     sumbernya disimpan (I.attach). */
+  I.chooser = function (state, fallback) {
+    const button = el('button', { type: 'button', class: 'icon-chooser', 'aria-label': A.t('ico.add'), title: A.t('ico.add') });
+    const draw = () => button.replaceChildren(
+      state.icon ? el('span', { class: 'tx-icon custom' }, el('img', { src: state.icon, alt: '' })) : el('span', { class: 'tx-icon' }, A.icon(fallback())),
+      el('span', { class: 'icon-chooser-edit', 'aria-hidden': 'true' }, A.icon('pencil')));
+    const set = (data) => { state.icon = data; draw(); };
+    button.addEventListener('click', () => {
+      if (A.serverTooOld(A.store.data.version, A.SERVER_ICONS)) return A.ui.toast(A.t('ico.oldServer'), 'error', 6000);
+      const input = el('input', { type: 'file', accept: 'image/*', hidden: true });
+      input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        I.shrink(file).then((data) => { sheet.close(); set(data); }, () => A.ui.toast(A.t('ico.bad'), 'error', 6000));
+      });
+      const sheet = A.ui.sheet({
+        title: A.t('ico.add'),
+        className: 'sheet-form',
+        body: [
+          el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { input.click(); } }, A.icon('camera'), A.t('ico.pick')),
+          el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => {
+            sheet.close();
+            A.pickIcon('', (name) => { I.fromPack(name).then(set, () => set('')); });
+          } }, A.icon('dots'), A.t('ico.fromList')),
+          state.icon ? el('button', { type: 'button', class: 'btn btn-link-danger btn-block', onclick: () => { sheet.close(); set(''); } }, A.icon('trash'), A.t('ico.remove')) : null,
+          el('p', { class: 'field-hint' }, A.t('ico.hint')), input]
+      });
+    });
+    draw();
+    button.redraw = draw;
+    return button;
+  };
+  /* Mengirim ikon pilihan setelah sumber dana dikirim. */
+  I.attach = function (state, id) {
+    if (state.icon) A.store.enqueue({ type: 'icon', id: I.account(id), data: state.icon });
+  };
+
   /* Pratinjau, tombol pilih gambar, dan hapus. Langsung tersimpan. */
   I.editor = function (key, fallback) {
     const box = el('div', { class: 'icon-editor' });
