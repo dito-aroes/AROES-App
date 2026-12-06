@@ -197,6 +197,8 @@ myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber 
 Debit rekening bank dan top up dompet digital yang masuk dalam 3 menit dengan selisih Rp1.000 dicatat sebagai
 satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis, digabung dan ditandai Perlu Dicek.
 
+**Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
+
 **Ikon sendiri** (server 1.30.0): buka satu sumber dana (menu Dana) atau satu aset, lalu **Unggah ikon**.
 Gambar pilihanmu diperkecil dan disimpan di spreadsheet-mu.
 

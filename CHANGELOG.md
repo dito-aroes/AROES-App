@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.30.1 (6 Des 2026), website saja
+- Baru: jendela Update Apps Script menampilkan "Yang baru di versi ...": sampai 4 fitur utama yang belum ada
+  di server pengguna. Kalau tidak ada fitur baru, tampil "Perbaikan bug dan peningkatan."
+- File berubah dibanding 1.30.0: app.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.30.0.
+
 ## 1.30.0 (6 Des 2026), website dan Apps Script
 - Baru: ikon unggahan sendiri untuk tiap sumber dana dan aset (juga tampil di pantauan dan Atur urutan).
   Gambar diperkecil di perangkat, disimpan di lembar "Ikon" pada spreadsheet pemilik, dan ikut di semua

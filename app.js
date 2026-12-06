@@ -190,6 +190,20 @@
   const RAW = 'https://raw.githubusercontent.com/dito-aroes/AROES-App/main/server/';
   const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Mingguan', 'Pasang'];
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
+  /* Fitur utama yang baru aktif setelah server diperbarui, dari yang terbaru. Setiap
+     rilis yang mengubah .gs dengan fitur baru menambah satu baris di sini. Rilis
+     yang hanya perbaikan tidak perlu: teks bawaan yang tampil. */
+  const WHATS_NEW = [
+    ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
+    ['1.24.0', 'new.spaylater'], ['1.23.0', 'new.cardBill'], ['1.21.0', 'new.order'], ['1.20.0', 'new.weekly']
+  ];
+  const WHATS_NEW_SHOWN = 4;
+  function whatsNew(have) {
+    const keys = WHATS_NEW.filter((x) => A.serverTooOld(have, x[0])).slice(0, WHATS_NEW_SHOWN).map((x) => x[1]);
+    return el('div', { class: 'srv-whatsnew' },
+      el('h3', null, A.t('new.title', { version: A.SERVER_LATEST })),
+      el('ul', null, (keys.length ? keys : ['new.default']).map((key) => el('li', null, A.t(key)))));
+  }
   function openServerUpdate() {
     const t = A.t;
     const files = A.serverTooOld(S.data.version, '1.8.2') ? ALL_FILES
@@ -203,6 +217,7 @@
       className: 'sheet-form sheet-server',
       body: [
         el('p', { class: 'sheet-lead' }, t('srv.lead', { have: S.data.version, need: A.SERVER_LATEST })),
+        whatsNew(S.data.version),
         el('p', { class: 'field-hint' }, t('srv.safe')),
         el('ol', { class: 'srv-steps' },
           el('li', null, t('srv.step1')),

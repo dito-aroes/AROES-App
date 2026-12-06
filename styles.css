@@ -1538,6 +1538,9 @@ html.sideways, html.sideways body { overflow: hidden; }
 html.sideways body::after { content: "Putar HP ke posisi tegak"; position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 18px; font-weight: 600; background: var(--bg); color: var(--text); }
 html.sideways[lang="en"] body::after { content: "Turn your phone upright"; }
 .geo-asof { text-align: right; padding-left: 0; }
+.srv-whatsnew { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.srv-whatsnew h3 { margin: 0 0 6px; font-size: 15px; }
+.srv-whatsnew ul { margin: 0; padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5; }
 .srv-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.55; list-style: decimal; }
 .srv-files { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .srv-files li { display: flex; align-items: center; gap: 8px; }
