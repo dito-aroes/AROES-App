@@ -8,7 +8,7 @@
 'use strict';
 importScripts('pengingat-core.js');
 
-const VERSI = '1.38.4';
+const VERSI = '1.38.5';
 const SHELL = 'arus-shell-' + VERSI;
 const DATA = 'arus-data';
 const FILES = [

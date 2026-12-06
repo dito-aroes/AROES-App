@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.38.5 (6 Des 2026), website saja
+- Tombol X untuk menghapus item di Catat dari Foto kini berwarna merah (warna bahaya yang sama dengan bagian lain aplikasi).
+- File berubah dibanding 1.38.4: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.38.4 (6 Des 2026), website saja
 - Split Bill per item: nama kecil di bawah setiap avatar anggota (inisial yang sama tidak lagi tertukar).
 - Awalnya tidak ada orang yang terpilih di tiap item (chip Belum Dibagi menyala). Simpan Tagihan menolak bila masih ada item tanpa orang, dengan pesan Pilih siapa yang ikut di setiap item.
