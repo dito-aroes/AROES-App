@@ -604,7 +604,6 @@
     return {
       main: [
         assets.length ? totalCard(assets) : null,
-        assets.length ? A.rateNote(assets.map((a) => a.currency)) : null,
         priceBar(),
         sortButton(),
         assets.length

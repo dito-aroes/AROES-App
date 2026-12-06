@@ -141,6 +141,7 @@
     return el('div', { class: 'hero-others' },
       el('ul', { 'aria-label': A.t('cur.others') }, others.map((b) => el('li', { class: b.balance < 0 && !A.privacy.hidden ? 'negative' : null }, A.money(b.balance, b.currency)))),
       others.some((b) => b.balance) ? el('p', { class: 'estimate-line' }, A.estimateLine(list, main)) : null,
+      others.some((b) => b.balance) ? A.rateNote(others.map((b) => b.currency)) : null,
       others.some((b) => b.balance) ? A.geo.combinedLine(list) : null);
   };
 
@@ -230,6 +231,7 @@
           A.linkButton(t('acc.detail'), () => (credit ? A.openAccountSheet(chosen.id) : A.showFunds()))),
         A.bigMoney(balance, currency),
         estimate ? el('p', { class: 'estimate-line' }, estimate) : null,
+        estimate ? A.rateNote([currency]) : null,
         A.geo.line(balance, currency),
         chosen ? null : A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         chosen ? null : A.creditSummary(data, accounts, () => A.showFunds()),

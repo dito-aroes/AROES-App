@@ -874,7 +874,6 @@
       const waiting = Number(today.slice(8)) <= 7 ? A.syncPending().length : 0;
       const main = [
         totalCard(data, accounts, today),
-        A.rateNote(rows.map((r) => r.account.currency).concat(credits.map((a) => a.currency))),
         waiting ? el('button', { type: 'button', class: 'notice warn sync-notice', onclick: A.openSyncList },
           el('span', null, t('adj.waiting', { n: waiting })), el('strong', null, t('adj.waitingDo'))) : null,
         A.cards.draftNotice(),

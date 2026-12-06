@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.35.5 (6 Des 2026), website saja
+- Beranda, Dana, dan Aset: tulisan "Kurs per ..." (atau "Memakai kurs yang kamu isi sendiri") kini menempel tepat di bawah
+  perkiraan gabungan mata uang di kartu total, dengan jarak rapat. Tidak ada lagi tulisan terpisah yang memakan tempat,
+  dan hanya satu kali per halaman.
+- File berubah dibanding 1.35.4: halaman-beranda.js, halaman-dana.js, halaman-aset.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.4 (6 Des 2026), website saja
 - Dana dan Aset: tulisan "Kurs per ..." kini muncul satu kali di bagian atas halaman (di bawah kartu total), bukan di tiap
   bagian, dan hanya bila ada data mata uang asing.
