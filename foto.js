@@ -336,9 +336,9 @@
     dueInput.addEventListener('change', () => { if (A.isDate(dueInput.value)) { sp.due = dueInput.value; sp.dueTouched = true; } });
     const dueField = A.ui.field(t('split.due'), dueInput, t('split.dueHint'));
     const splitHint = el('p', { class: 'field-hint' });
-    const splitTotals = el('div', { class: 'split-totals' });
+    const splitTotals = el('div', { class: 'tx-block split-totals', 'aria-live': 'polite' });
     const splitBox = el('div', { class: 'tx-block split-box' }, el('div', { class: 'section-head' }, el('h3', null, t('split.members'))), el('p', { class: 'field-hint' }, t('split.membersHint')),
-      membersRow, payerBox, dueField, splitHint, splitTotals);
+      membersRow, payerBox, dueField, splitHint);
     const pickTitle = el('h3', null, t('scan.itemsHead'));
     const normalOnly = [];
     const defaultDue = () => (A.isDate(s.date) ? A.addDays(s.date, 7) : '');
@@ -425,6 +425,7 @@
       toggleChip.classList.toggle('on', sp.on);
       toggleChip.setAttribute('aria-pressed', sp.on ? 'true' : 'false');
       splitBox.hidden = !sp.on;
+      splitTotals.hidden = !sp.on;
       normalOnly.forEach((node) => { node.hidden = sp.on; });
       accountRow.hidden = sp.on && sp.payer !== 'me';
       dueField.hidden = !(sp.on && sp.payer !== 'me');
@@ -447,7 +448,7 @@
     function paintSplitTotals() {
       const shares = A.splitShares(s);
       const payerId = sp.payer;
-      splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
+      splitTotals.replaceChildren(el('div', { class: 'split-totals-head' }, el('span', { class: 'acc-label' }, t('split.perPerson')), el('strong', null, fmt(A.receiptTotal(s)))), ...everyone().map((id) => el('div', { class: 'split-total-row' },
         ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id), id === payerId ? el('span', { class: 'split-payer-mark', title: t('split.paidTag'), role: 'img', 'aria-label': t('split.paidTag') }, A.icon('coins')) : null), el('strong', null, fmt(shares[id] || 0))].filter(Boolean))));
       const open = s.items.filter((i) => i.amount > 0 && !whoOf(s, i).length).length;
       A.setText(splitHint, !sp.members.length ? t('split.needOne') : open ? t('split.unassigned', { n: open }) : sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
@@ -565,6 +566,7 @@
         el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant, null, true), A.ui.field(t('tx.date'), date)),
         A.serverTooOld(S.data.version, '1.33.0') ? null : el('div', { class: 'chip-row split-switch' }, toggleChip),
         splitBox,
+        splitTotals,
         el('div', { class: 'section-head' }, pickTitle),
         empty, list,
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),

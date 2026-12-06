@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.40.2 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Split Bill: Porsi per Orang kini kartu sendiri di bawah kartu Anggota, dan menempel di atas lembar saat daftar item digulir, jadi pembagian ke semua orang tetap terlihat sampai paling bawah. Judul kartu menampilkan total yang dibagi.
+- Tulisan, avatar, dan jarak di kartu itu dikecilkan; tingginya dibatasi sekitar seperempat layar dan bisa digulir sendiri bila anggotanya banyak.
+- File berubah dibanding 1.40.1: website foto.js, styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.40.1 (6 Des 2026), website dan Apps Script 1.33.5
 - Pembaca struk untuk hasil OCR yang menaruh nama, qty, dan jumlah di baris terpisah (contoh struk Bakmi GM): BUKA PUASA dan QR ORDERING (qty 1, jumlah 0) kini ikut terbaca sebagai item bernilai 0, nama "1/2 BAKSO K" tidak lagi kehilangan "1/2", dan qty yang hilang dilengkapi dari baris "ITEMS: 12" (jumlah seluruh qty). BAKMI GMB terbaca 2 dan ES TEH 2, bukan 1.
 - Bila qty yang hilang bisa dibagi dua cara, dipilih yang harga satuannya paling wajar dibanding barang lain. Dipakai hanya bila jumlah item cocok dengan subtotal yang tertulis; selain itu pembaca lama tetap berlaku.

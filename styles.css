@@ -1991,7 +1991,18 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .split-member small { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
 .split-member .friend-avatar { width: 40px; height: 40px; }
 .split-member.add .add-face { background: transparent; border: 1.5px dashed var(--line-strong); color: var(--muted); font-size: 20px; opacity: 1; }
-.split-payer, .split-payer-pick, .split-totals { display: flex; flex-direction: column; gap: 8px; }
+.split-payer, .split-payer-pick { display: flex; flex-direction: column; gap: 8px; }
+/* Kartu Bagian Tiap Orang terpisah, menempel di atas lembar saat daftar item digulir. */
+.sheet-body > .split-totals { position: sticky; top: -8px; z-index: 5; gap: 6px; padding: 8px 12px; background: var(--surface); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35); max-height: 34vh; overflow-y: auto; }
+.split-totals[hidden] { display: none; }
+.split-totals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.split-totals { font-size: 13px; }
+.sheet-body > .split-totals { gap: 3px; padding: 6px 10px; max-height: 26vh; }
+.split-totals .acc-label { font-size: 12px; }
+.split-totals .split-total-row { gap: 6px; }
+.split-totals .split-total-row strong { font-size: 13px; }
+.split-totals .split-total-row .friend-avatar { width: 18px; height: 18px; font-size: 9px; }
+.split-totals .split-payer-mark .icon { width: 12px; height: 12px; }
 .split-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .split-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; padding: 0; background: none; border: 0; color: var(--text); }
 .split-pick small { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
