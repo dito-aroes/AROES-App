@@ -1991,10 +1991,13 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .split-member.add .add-face { background: transparent; border: 1.5px dashed var(--line-strong); color: var(--muted); font-size: 20px; opacity: 1; }
 .split-payer, .split-payer-pick, .split-totals { display: flex; flex-direction: column; gap: 8px; }
 .split-picks { display: flex; flex-wrap: wrap; gap: 8px; }
-.split-pick { position: relative; padding: 3px; border-radius: 50%; background: none; border: 2px solid transparent; }
+.split-pick { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; padding: 0; background: none; border: 0; color: var(--text); }
+.split-pick small { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+.split-pick-face { position: relative; padding: 3px; border-radius: 50%; border: 2px solid transparent; }
 .split-pick .friend-avatar.small { width: 28px; height: 28px; opacity: 0.55; }
-.split-pick.on { border-color: #4b7fb0; }
+.split-pick.on .split-pick-face { border-color: #4b7fb0; }
 .split-pick.on .friend-avatar { opacity: 0.95; }
+.split-pick.on small { color: var(--text); }
 .split-tick { position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%; background: #2a6fb8; color: #e9f1ff; display: grid; place-items: center; }
 .split-tick .icon { width: 10px; height: 10px; }
 .split-who { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
@@ -2022,3 +2025,8 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .sheet-tx .date-row .icon { width: 17px; height: 17px; flex: none; }
 .sheet-tx .date-row .rem-chip { margin-left: auto; }
 .sheet-tx .date-row .shared-chip ~ .rem-chip { margin-left: 0; }
+.item.split .item-line { grid-template-columns: 40px 12px 84px 12px minmax(0, 1fr); gap: 6px; }
+.item.split .item-line input { height: 38px; min-height: 38px; font-size: 14px; padding-left: 8px; padding-right: 10px; }
+.item.split .item-line .item-qty { padding-left: 4px; padding-right: 4px; }
+.item-sep { text-align: center; color: var(--faint); font-size: 14px; }
+.item .item-unit-input { text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }

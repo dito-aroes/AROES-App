@@ -84,15 +84,15 @@
      sisa pembulatan masuk ke porsi pertama yang punya bagian (aku lebih dulu). */
   const whoOf = (s, i) => {
     const valid = new Set(['me'].concat(s.split.members.map((m) => m.id)));
-    const who = (i.who || ['me']).filter((id) => valid.has(id));
-    return who.length ? who : ['me'];
+    return (i.who || []).filter((id) => valid.has(id));
   };
   A.splitShares = function (s) {
     const ids = ['me'].concat(s.split.members.map((m) => m.id));
     const sums = {};
     ids.forEach((id) => { sums[id] = 0; });
-    s.items.forEach((i) => { const who = whoOf(s, i); who.forEach((id) => { sums[id] += i.amount / who.length; }); });
-    const all = itemSum(s);
+    let all = 0;
+    s.items.forEach((i) => { const who = whoOf(s, i); if (who.length) all += i.amount; who.forEach((id) => { sums[id] += i.amount / who.length; }); });
+    all = A.cents(all);
     const total = A.receiptTotal(s);
     const out = {};
     ids.forEach((id) => { out[id] = all ? rounded(s, total * sums[id] / all) : 0; });
@@ -233,7 +233,8 @@
       const label = () => item.name || t('scan.item');
       const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName') + ' (' + t('common.optional') + ')', 'aria-label': t('scan.itemName') });
       const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
-      const unit = el('span', { class: 'item-unit' });
+      const unit = s.split.on ? A.ui.moneyInput(item.amount / item.qty, { class: 'item-unit-input', 'aria-label': t('split.unitPrice', { name: label() }) }) : el('span', { class: 'item-unit' });
+      const who = s.split.on ? whoBox(item) : null;
       const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('scan.lineTotal', { name: label() }) });
       const units = el('output', { class: 'step-value' });
       const ofQty = el('span', null);
@@ -257,7 +258,7 @@
         ofQty.textContent = t('scan.ofQty', { n: item.qty });
         fewer.disabled = item.units <= 1;
         more.disabled = item.units >= item.qty;
-        A.setText(unit, '× ' + fmt(rounded(s, item.amount / item.qty)));
+        if (s.split.on) { if (document.activeElement !== unit) unit.setAmount(rounded(s, item.amount / item.qty)); } else A.setText(unit, '× ' + fmt(rounded(s, item.amount / item.qty)));
         A.setText(own, fmt(rounded(s, A.itemShare(item))));
       };
       name.addEventListener('input', () => { item.name = name.value; });
@@ -270,14 +271,15 @@
         update();
       });
       qty.addEventListener('blur', () => { qty.value = String(item.qty); });
-      amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); });
+      amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); if (who) who.refresh(); });
+      if (who) unit.addEventListener('input', () => { item.amount = rounded(s, unit.amount() * item.qty); amount.setAmount(item.amount); update(); who.refresh(); });
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
       row.append(...[
         s.split.on ? null : checkbox(item.mine, t('scan.mine', { name: label() }), (v) => { item.mine = v; sync(); update(); }),
         name,
         el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
-        el('div', { class: 'item-line' }, qty, unit, amount),
-        s.split.on ? whoBox(item) : extra].filter(Boolean));
+        el('div', { class: 'item-line' }, ...(s.split.on ? [qty, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '×'), unit, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '='), amount] : [qty, unit, amount])),
+        who || extra].filter(Boolean));
       sync();
       return row;
     }
@@ -347,29 +349,29 @@
         ].filter(Boolean)
       });
     }
+    /* Avatar bisa dipilih, dengan nama kecil di bawahnya supaya inisial yang sama tidak tertukar. */
+    function pick(id, on, onclick) {
+      return el('button', { type: 'button', class: 'split-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': nameOf(id), onclick: onclick },
+        el('span', { class: 'split-pick-face' }, face(id, true), on ? el('span', { class: 'split-tick' }, A.icon('check')) : null),
+        el('small', null, nameOf(id)));
+    }
     function whoBox(item) {
       const box = el('div', { class: 'split-who' });
       const paint = () => {
         const who = A.splitWho(s, item);
         const all = everyone();
-        const alone = who.length === 1 && who[0] === 'me';
+        const alone = !who.length;
         const full = who.length === all.length;
         const set = (list) => { item.who = list; paint(); update(); };
-        const picks = all.map((id) => {
-          const on = who.indexOf(id) >= 0;
-          const mark = on ? A.icon('check') : null;
-          return el('button', {
-            type: 'button', class: 'split-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': nameOf(id),
-            onclick: () => { const next = on ? who.filter((x) => x !== id) : who.concat(id); set(next.length ? next : ['me']); }
-          }, face(id, true), mark ? el('span', { class: 'split-tick' }, mark) : null);
-        });
+        const picks = all.map((id) => pick(id, who.indexOf(id) >= 0, () => { const next = who.indexOf(id) >= 0 ? who.filter((x) => x !== id) : who.concat(id); set(next); }));
         const each = who.length > 1 ? t('split.sharedBy', { n: who.length }) + ' · ' + fmt(rounded(s, item.amount / who.length)) : '';
         box.replaceChildren(
           el('div', { class: 'chip-row' },
-            el('button', { type: 'button', class: 'chip' + (alone ? ' on' : ''), 'aria-pressed': alone ? 'true' : 'false', onclick: () => set(['me']) }, t('split.notShared')),
+            el('button', { type: 'button', class: 'chip' + (alone ? ' on' : ''), 'aria-pressed': alone ? 'true' : 'false', onclick: () => set([]) }, t('split.notShared')),
             el('button', { type: 'button', class: 'chip' + (full ? ' on' : ''), 'aria-pressed': full ? 'true' : 'false', onclick: () => set(all) }, t('split.everyone', { n: all.length }))),
           ...[el('div', { class: 'split-picks' }, picks), each ? el('span', { class: 'field-hint' }, each) : null].filter(Boolean));
       };
+      box.refresh = paint;
       paint();
       return box;
     }
@@ -394,17 +396,16 @@
           update();
         }, t('split.payer')),
         other ? el('div', { class: 'split-payer-pick' }, el('span', { class: 'field-hint' }, t('split.pickPayer')),
-          el('div', { class: 'split-picks' }, sp.members.map((m) => el('button', {
-            type: 'button', class: 'split-pick' + (sp.payer === m.id ? ' on' : ''), 'aria-pressed': sp.payer === m.id ? 'true' : 'false', 'aria-label': m.name,
-            onclick: () => { sp.payer = m.id; paintSplit(); update(); }
-          }, A.friendAvatar(m.name, 'small'), sp.payer === m.id ? el('span', { class: 'split-tick' }, A.icon('check')) : null)))) : null].filter(Boolean));
+          el('div', { class: 'split-picks' }, sp.members.map((m) => pick(m.id, sp.payer === m.id, () => { sp.payer = m.id; paintSplit(); update(); })))) : null].filter(Boolean));
     }
     function paintSplitTotals() {
       const shares = A.splitShares(s);
       const payerId = sp.payer;
       splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
         ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id), id === payerId ? el('span', { class: 'split-payer-mark', title: t('split.paidTag'), role: 'img', 'aria-label': t('split.paidTag') }, A.icon('coins')) : null), el('strong', null, fmt(shares[id] || 0))].filter(Boolean))));
-      A.setText(splitHint, sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
+      const open = s.items.filter((i) => !whoOf(s, i).length).length;
+      A.setText(splitHint, open ? t('split.unassigned', { n: open }) : sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
+      splitHint.classList.toggle('warn', !!open);
     }
 
     function draw() {
@@ -451,6 +452,7 @@
     function saveSplit() {
       if (!s.items.length) return foot.fail(t('scan.noItems'), list);
       if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
+      if (s.items.some((i) => !whoOf(s, i).length)) return foot.fail(t('split.errUnassigned'), list);
       const other = sp.payer !== 'me';
       if (other && !sp.members.some((m) => m.id === sp.payer)) return foot.fail(t('split.errPayer'), payerBox);
       if (!(A.receiptTotal(s) > 0)) return foot.fail(t('tx.errAmount'), shareBox);

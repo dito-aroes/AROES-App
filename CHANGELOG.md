@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.38.4 (6 Des 2026), website saja
+- Split Bill per item: nama kecil di bawah setiap avatar anggota (inisial yang sama tidak lagi tertukar).
+- Awalnya tidak ada orang yang terpilih di tiap item (chip Belum Dibagi menyala). Simpan Tagihan menolak bila masih ada item tanpa orang, dengan pesan Pilih siapa yang ikut di setiap item.
+- Jumlah, harga satuan, dan total tiap item bisa diedit untuk membetulkan salah scan, dengan baris `4 × 85.000 = 340.000`. Mengubah total menghitung ulang harga satuan; porsi per orang ikut berubah. Tombol X untuk menghapus item tetap ada.
+- File berubah dibanding 1.38.3: foto.js, styles.css, i18n.js, faq.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.38.3 (6 Des 2026), website saja
 - Transaksi yang ditautkan ke pengingat langsung menyelesaikan pengingat itu (pengeluaran, pemasukan, dan pindah dana). Sakelar Tandai Pengingat Selesai dihapus; keterangan di bawah baris tanggal menjelaskan hasilnya (selesai, atau jadwal berikutnya).
 - File berubah dibanding 1.38.2: form-transaksi.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
