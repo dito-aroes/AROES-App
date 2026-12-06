@@ -254,14 +254,32 @@
         : el('p', { class: 'row-block row-hint' }, t('cur.addHint')));
   }
 
+  /* Catatan notifikasi bisa dikoreksi: buka transaksinya, atau buat baru dari teksnya. */
+  async function addFromLog(row) {
+    const t = A.t;
+    const preset = A.help.fromLog(row, A.store.data.settings);
+    const same = preset.amount && A.store.data.transactions.some((x) => x.date === preset.date && x.time === preset.time && x.amount === preset.amount);
+    if (same && !await A.ui.confirm({ title: t('log.addAgain'), text: t('log.addAgainText'), confirmLabel: t('log.addTx'), danger: false })) return;
+    A.openTxForm({ preset: preset });
+  }
+  function logActions(row) {
+    if (row.reason === 'otp' || row.reason === 'kosong') return null;
+    const find = () => (row.txId ? A.store.data.transactions.find((x) => x.id === row.txId) : null);
+    const action = (name, icon, label, run) => el('button', { type: 'button', class: 'text-btn ' + name, onclick: run }, A.icon(icon), A.t(label));
+    const saved = find();
+    return el('div', { class: 'log-actions' },
+      saved ? action('log-fix', 'check', 'log.fix', () => { const tx = find(); if (tx) A.openTxForm({ tx: tx }); else A.ui.toast(A.t('inbox.gone'), 'info'); }) : null,
+      saved && row.status === 'tercatat' ? null : action('log-add', 'plus', 'log.addTx', () => addFromLog(row)));
+  }
+
   async function openLog() {
     const t = A.t;
     const holder = el('div', null, el('p', { class: 'loading-line' }, el('span', { class: 'spinner' }), t('set.logLoading')));
-    A.ui.sheet({ title: t('set.log'), className: 'sheet-form', body: holder });
+    A.ui.sheet({ title: t('set.log'), className: 'sheet-form sheet-log', body: holder });
     try {
       const res = await A.api('log', {});
       if (!res.rows.length) return holder.replaceChildren(A.ui.empty('inbox', t('set.log'), t('set.logEmpty')));
-      holder.replaceChildren(el('ul', { class: 'log-list' }, res.rows.map((row) => {
+      holder.replaceChildren(el('p', { class: 'field-hint' }, t('log.hint')), el('ul', { class: 'log-list' }, res.rows.map((row) => {
         const recorded = row.status === 'tercatat';
         const when = A.isDate(row.at.slice(0, 10)) ? A.fmtDate(row.at.slice(0, 10), { day: 'numeric', month: 'short' }) + ' ' + row.at.slice(11, 16) : row.at;
         /* Notifikasi bank selalu bernominal rupiah. */
@@ -269,7 +287,8 @@
         return el('li', null,
           el('div', { class: 'log-head' }, el('strong', null, row.app), el('span', { class: 'badge ' + (recorded ? 'ok' : 'plain') }, t(recorded ? 'log.recorded' : 'log.ignored')), el('time', null, when)),
           note ? el('p', { class: 'log-reason' }, note) : null,
-          el('p', { class: 'raw' }, A.maskText(row.text)));
+          el('p', { class: 'raw' }, A.maskText(row.text)),
+          logActions(row));
       })));
     } catch (e) {
       holder.replaceChildren(el('p', { class: 'form-error' }, A.errorText(e.code)));

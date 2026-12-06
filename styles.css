@@ -353,8 +353,6 @@ textarea { resize: vertical; }
 .dev-log b { font-weight: 650; color: var(--accent-text); }
 .dev-log span { grid-column: 1 / -1; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .dev-log .dev-error b { color: var(--expense-text); }
-.dev-log .dev-add { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 0; }
-.dev-log .dev-add svg { width: 16px; height: 16px; }
 
 .att-add.captioned { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 58px; line-height: 1.1; }
 .att-add.captioned svg { width: 19px; height: 19px; }
@@ -727,6 +725,9 @@ tbody tr + tr, thead + tbody tr:first-child { border-top: 1px solid var(--line);
 .log-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .log-head time { margin-left: auto; color: var(--faint); font-size: 12px; }
 .log-reason { font-size: 13px; color: var(--muted); }
+.log-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.log-actions .text-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 0; }
+.log-actions svg { width: 16px; height: 16px; }
 .raw { font-size: 12.5px; color: var(--faint); overflow-wrap: anywhere; line-height: 1.5; }
 .loading-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .parse-ignored { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }

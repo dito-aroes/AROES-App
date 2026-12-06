@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.26.1 (6 Des 2026), website saja
+- Koreksi notifikasi dipindah dari Developer Mode ke Pengaturan, Log Notifikasi: yang tercatat bisa
+  langsung dikoreksi, yang diabaikan bisa ditambahkan sebagai transaksi.
+- File berubah dibanding 1.26.0: halaman-atur.js, bantuan.js, i18n.js, styles.css, sw.js, util.js,
+  panduan.js, PDF panduan. README. Apps Script tetap 1.25.0.
+
 ## 1.26.0 (6 Des 2026), website saja
 - Baru: di Developer Mode tab Notifikasi, notifikasi yang diabaikan punya tombol "Tambah sebagai transaksi".
   Nominal, sumber, arah, dan waktunya terisi dari teks, lalu bisa diubah sebelum disimpan.

@@ -255,12 +255,15 @@
       const own = A.accountList(settings).find((a) => a.active && (plain(a.name) === plain(row.app) || (row.app === 'Tokopedia Card' && /tokopedia|tokped/i.test(a.name))));
       account = own ? own.id : '';
     }
-    const when = new Date(row.at);
-    const known = !isNaN(when.getTime());
+    /* Waktu catatan server berbentuk "2026-12-06 07:03:00"; dibaca apa adanya. */
+    const when = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::[\d.]+)?$/.exec(String(row.at || ''));
+    const parsed = when ? null : new Date(row.at);
+    const known = !!parsed && !isNaN(parsed.getTime());
     const pad = (n) => String(n).padStart(2, '0');
     return {
       type: /\b(received|earned)\b|\b(terima|menerima)\b(?!\s*kasih)|diterima dari|(dana|uang) masuk|masuk ke/i.test(text) ? 'pemasukan' : 'pengeluaran',
-      amount: H.amountIn(text), account: account, date: known ? A.today(when) : A.today(), time: known ? pad(when.getHours()) + ':' + pad(when.getMinutes()) : '',
+      amount: H.amountIn(text), account: account, date: when ? when[1] : known ? A.today(parsed) : A.today(),
+      time: when ? when[2] : known ? pad(parsed.getHours()) + ':' + pad(parsed.getMinutes()) : '',
       note: text.split(' | ').pop().slice(0, 120)
     };
   };
@@ -274,17 +277,9 @@
     const holder = el('div', { class: 'dev-body' });
     const table = (rows) => el('dl', { class: 'dev-info' }, rows.map((r) => [el('dt', null, r[0]), el('dd', null, r[1])]));
     const lines = (list) => (list.length
-      ? el('ul', { class: 'dev-log' }, list.map((x) => el('li', { class: 'dev-' + x.k }, el('time', null, stamp(x.at)), el('b', null, x.k + (x.n ? ' ×' + x.n : '')), el('span', null, x.m),
-        x.row ? el('button', { type: 'button', class: 'text-btn dev-add', onclick: () => addFromLog(x.row) }, A.icon('plus'), t('dev.addTx')) : null)))
+      ? el('ul', { class: 'dev-log' }, list.map((x) => el('li', { class: 'dev-' + x.k }, el('time', null, stamp(x.at)), el('b', null, x.k + (x.n ? ' ×' + x.n : '')), el('span', null, x.m))))
       : el('p', { class: 'muted' }, t('dev.empty')));
     const asText = (info, list) => info.map((r) => r[0] + ': ' + r[1]).concat('', list.map((x) => stamp(x.at) + ' [' + x.k + '] ' + x.m + (x.n ? ' x' + x.n : ''))).join('\n');
-
-    async function addFromLog(row) {
-      const preset = H.fromLog(row, A.store.data.settings);
-      const same = preset.amount && A.store.data.transactions.some((x) => x.date === preset.date && x.time === preset.time && x.amount === preset.amount);
-      if (same && !await A.ui.confirm({ title: t('dev.addAgain'), text: t('dev.addAgainText'), confirmLabel: t('dev.addTx'), danger: false })) return;
-      A.openTxForm({ preset: preset });
-    }
 
     async function show() {
       const mine = ++run;
@@ -310,8 +305,7 @@
           const res = await A.api('log', {});
           const list = res.rows.slice(0, 60).map((row) => ({
             at: Date.parse(row.at), k: row.status === 'tercatat' ? 'tercatat' : 'diabaikan',
-            m: [row.app, row.reason, A.privacy.hidden ? A.maskText(row.text) : row.text].filter(Boolean).join(' | ').slice(0, 220),
-            row: row.status !== 'tercatat' && row.reason !== 'otp' && row.reason !== 'kosong' ? row : null
+            m: [row.app, row.reason, A.privacy.hidden ? A.maskText(row.text) : row.text].filter(Boolean).join(' | ').slice(0, 220)
           }));
           shown = list.map((x) => stamp(x.at) + ' [' + x.k + '] ' + H.scrub(x.m)).join('\n');
           nodes = [lines(list)];
