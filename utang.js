@@ -230,10 +230,17 @@
         actions: [
           { label: t('friends.fromTx'), value: 'tx', style: 'btn-primary' },
           { label: t('friends.manual'), value: 'manual' },
+          { label: t('friends.treat'), value: 'treat' },
           { label: t('common.cancel'), value: null }
         ]
       });
       if (choice === 'tx') pickTransaction(d);
+      else if (choice === 'treat') {
+        const yes = await A.ui.confirm({ title: t('friends.treat'), text: t('friends.treatText', { name: d.friend, amount: A.fmtMoney(A.debtLeft(d), d.currency) }), confirmLabel: t('friends.treatYes'), danger: false });
+        if (!yes) return;
+        const payments = d.payments.concat({ txId: '', amount: A.debtLeft(d), date: A.today() });
+        A.ui.saveFeedback(A.store.enqueue({ type: 'debtUpdate', debt: A.debtWith(d, payments) }), t('friends.treatDone'));
+      }
       else if (choice === 'manual') {
         const left = A.debtLeft(d);
         A.openTxForm({ preset: { type: 'pemasukan', amount: left, currency: d.currency, category: 'transfer_masuk', note: t('shared.paidNote', { name: d.friend, title: d.title }), settle: d.id } });

@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.37.2 (6 Des 2026), website saja
+- Tandai Lunas punya pilihan ketiga, Anggap Lunas: sisa utang teman ditutup tanpa uang masuk dan tetap menjadi pengeluaranmu (seperti mentraktir). Ada konfirmasi sebelum diterapkan.
+- File berubah dibanding 1.37.1: utang.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.
+
 ## 1.37.1 (6 Des 2026), website saja
 - Tagihan bersama: Biaya Admin/Lainnya kini punya kartu sendiri (jumlah orang dan Bagi Rata sendiri) dan ikut dibagi ke teman.
 - Tampilan saat tidak Bagi Rata dirapikan (kolom nominal tidak lagi melebar keluar layar).
