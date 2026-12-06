@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.37.3 (6 Des 2026), website saja
+- Tandai Lunas dan Pembayaran Utang Teman? kini berupa daftar pilihan bertumpuk di lembar bawah dengan keterangan singkat, bukan tombol berjajar yang terpotong.
+- Kartu Teman yang Berutang di Beranda memakai tampilan yang sama dengan kartu Aman Dibelanjakan (tanpa garis pemisah yang mengganggu).
+- Halaman Tagihan Bersama: tiap anggota dipisah garis tipis.
+- File berubah dibanding 1.37.2: utang.js, form-transaksi.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.
+
 ## 1.37.2 (6 Des 2026), website saja
 - Tandai Lunas punya pilihan ketiga, Anggap Lunas: sisa utang teman ditutup tanpa uang masuk dan tetap menjadi pengeluaranmu (seperti mentraktir). Ada konfirmasi sebelum diterapkan.
 - File berubah dibanding 1.37.1: utang.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.

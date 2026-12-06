@@ -183,6 +183,23 @@
     setCount(2);
   };
 
+  /* Pilihan bertumpuk dalam lembar bawah; hasilnya nilai yang dipilih, atau null bila ditutup. */
+  A.chooseSheet = function (options) {
+    return new Promise((resolve) => {
+      let sheet = null;
+      let picked = false;
+      const done = (value) => { picked = true; sheet.close(); resolve(value); };
+      const rows = options.items.map((x) => el('button', { type: 'button', class: 'choice-row' + (x.primary ? ' primary' : ''), onclick: () => done(x.value) },
+        el('span', { class: 'choice-text' }, el('span', { class: 'choice-label' }, x.label), x.sub ? el('span', { class: 'field-hint' }, x.sub) : null),
+        x.right ? el('strong', null, x.right) : null));
+      sheet = A.ui.sheet({
+        title: options.title, className: 'sheet-choice',
+        body: el('div', { class: 'choice-body' }, options.text ? el('p', { class: 'field-hint' }, options.text) : null, ...rows),
+        onClose: () => { if (!picked) resolve(null); }
+      });
+    });
+  };
+
   /* ---------- Kartu di Beranda ---------- */
   A.friendsCard = function () {
     const open = A.openDebts('they');
@@ -192,10 +209,10 @@
     const same = open.filter((d) => d.currency === code);
     const bills = new Set(open.map((d) => d.billId)).size;
     const friends = new Set(open.map((d) => d.friend.toLowerCase())).size;
-    return el('button', { type: 'button', class: 'card friends-card', onclick: () => A.openFriends() },
-      el('span', { class: 'friends-title' }, A.icon('users'), t('friends.title')),
-      el('strong', { class: 'friends-total' }, A.money(sum(same), code)),
-      el('span', { class: 'field-hint' }, t('friends.summary', { bills: bills, friends: friends })));
+    return el('button', { type: 'button', class: 'safe-card friends-card', onclick: () => A.openFriends() },
+      el('span', { class: 'safe-label' }, el('span', { class: 'friends-title' }, A.icon('users'), t('friends.title')), el('span', { class: 'safe-more' }, t('safe.detail'))),
+      el('strong', { class: 'safe-amount' }, A.money(sum(same), code)),
+      el('span', { class: 'safe-sub' }, t('friends.summary', { bills: bills, friends: friends })));
   };
 
   /* ---------- Daftar dan rincian ---------- */
@@ -225,13 +242,12 @@
         el('button', { type: 'button', class: 'chip', onclick: () => markPaid(d) }, t('friends.markPaid')));
     };
     const markPaid = async (d) => {
-      const choice = await A.ui.dialog({
+      const choice = await A.chooseSheet({
         title: t('friends.markPaid'), text: d.friend + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency),
-        actions: [
-          { label: t('friends.fromTx'), value: 'tx', style: 'btn-primary' },
-          { label: t('friends.manual'), value: 'manual' },
-          { label: t('friends.treat'), value: 'treat' },
-          { label: t('common.cancel'), value: null }
+        items: [
+          { label: t('friends.fromTx'), sub: t('friends.fromTxHint'), value: 'tx' },
+          { label: t('friends.manual'), sub: t('friends.manualHint'), value: 'manual' },
+          { label: t('friends.treat'), sub: t('friends.treatHint'), value: 'treat' }
         ]
       });
       if (choice === 'tx') pickTransaction(d);

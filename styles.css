@@ -1951,10 +1951,6 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .shared-check.on { background: #2a6fb8; border-color: #2a6fb8; }
 .shared-check .icon { width: 14px; height: 14px; }
 .shared-sum.warn { color: var(--warn); }
-.friends-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; }
-.friends-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
-.friends-title .icon { width: 16px; height: 16px; }
-.friends-total { font-family: var(--font-number); font-size: 24px; color: var(--accent-text); }
 .friends-bill { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: var(--bg); box-shadow: 0 0 14px rgba(70, 140, 230, 0.12); }
 .friends-bill-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .friend-row { display: flex; align-items: center; gap: 9px; }
@@ -1972,3 +1968,14 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .shared-stepper[hidden] { display: none; }
 .shared-card .shared-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sheet-shared .sheet-body { overflow-x: hidden; }
+
+.friends-title { display: inline-flex; align-items: center; gap: 6px; }
+.friends-title .icon { width: 16px; height: 16px; }
+.choice-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.choice-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; min-height: 56px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-strong); }
+.choice-row.primary { background: rgba(58, 150, 228, 0.2); border-color: rgba(98, 180, 241, 0.65); }
+.choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choice-label { font-weight: 600; }
+.shared-row { padding: 12px 0; border-top: 1px solid var(--line-strong); }
+.shared-row:first-child { padding-top: 0; border-top: 0; }
+.shared-list { gap: 0; }

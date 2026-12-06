@@ -370,10 +370,9 @@
     }
     async function chooseDebt() {
       const open = A.openDebts('they').filter((d) => d.currency === state.currency || d.id === state.debtId);
-      const actions = open.map((d) => ({ label: d.friend + ' · ' + d.title + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency), value: d.id }));
-      if (state.debtId) actions.push({ label: t('friends.unlink'), value: '' });
-      actions.push({ label: t('common.cancel'), value: null });
-      const choice = await A.ui.dialog({ title: t('friends.isPayment'), text: t('friends.pickDebt'), actions: actions });
+      const items = open.map((d) => ({ label: d.friend, sub: d.title, right: A.fmtMoney(A.debtLeft(d), d.currency), value: d.id }));
+      if (state.debtId) items.push({ label: t('friends.unlink'), value: '' });
+      const choice = await A.chooseSheet({ title: t('friends.isPayment'), text: t('friends.pickDebt'), items: items });
       if (choice === null) return;
       state.debtId = choice;
       paintDebt();
