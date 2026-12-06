@@ -1162,7 +1162,6 @@
     'sort.sections': ['Urutan bagian', 'Section order'],
     'acc.secBank': ['Bank', 'Banks'],
     'acc.secWallet': ['Dompet Digital', 'E-wallets'],
-    'acc.secOther': ['Tunai, Tabungan & Lainnya', 'Cash, Savings & Others'],
     'sort.up': ['Naikkan {name}', 'Move {name} up'],
     'sort.down': ['Turunkan {name}', 'Move {name} down'],
     'sort.saved': ['Urutan tersimpan.', 'Order saved.'],

@@ -780,14 +780,19 @@
   const SECTIONS = [
     { key: 'bank', title: 'acc.secBank' },
     { key: 'ewallet', title: 'acc.secWallet' },
-    { key: 'other', title: 'acc.secOther' },
+    { key: 'tunai', title: 'kind.tunai' },
+    { key: 'tabungan', title: 'kind.tabungan' },
+    { key: 'deposito', title: 'kind.deposito' },
+    { key: 'investasi', title: 'kind.investasi' },
+    { key: 'lainnya', title: 'kind.lainnya' },
     { key: 'emoney', title: 'card.title' },
     { key: 'credit', title: 'credit.section' }
   ];
   function sectionOf(a) {
     if (A.insights.isCredit(a)) return 'credit';
     if (A.cards.is(a)) return 'emoney';
-    return a.kind === 'bank' || a.kind === 'ewallet' ? a.kind : 'other';
+    /* Tiap jenis sumber punya bagiannya sendiri. */
+    return ['bank', 'ewallet', 'tunai', 'tabungan', 'deposito', 'investasi'].includes(a.kind) ? a.kind : 'lainnya';
   }
   const sectionOrder = () => A.order.sort(SECTIONS, A.order.get('funds'), (x) => 'sec-' + x.key);
 
@@ -797,7 +802,7 @@
     const item = (a) => ({ id: a.id, name: a.name, icon: a.icon, iconKey: A.icons.account(a.id) });
     const groups = () => {
       const used = sectionOrder().filter((x) => shown.some((a) => sectionOf(a) === x.key));
-      return [{ key: 'sections', title: t('sort.sections'), items: used.map((x) => ({ id: x.key, name: t(x.title), icon: A.kindIcon(x.key === 'credit' ? 'kartu' : x.key === 'other' ? 'lainnya' : x.key) })) }]
+      return [{ key: 'sections', title: t('sort.sections'), items: used.map((x) => ({ id: x.key, name: t(x.title), icon: A.kindIcon(x.key === 'credit' ? 'kartu' : x.key) })) }]
         .concat(used.map((x) => ({ key: x.key, title: t(x.title), items: shown.filter((a) => sectionOf(a) === x.key).map(item) })));
     };
     if (!groups().some((g) => g.items.length > 1)) return null;

@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.32.1 (6 Des 2026), website saja
+- Dana: tiap jenis sumber punya bagian sendiri. "Tunai, Tabungan & Lainnya" dipecah menjadi Tunai,
+  Celengan / Tabungan, Deposito, Investasi, dan Lainnya; urutannya masing-masing bisa diatur.
+- File berubah dibanding 1.32.0: halaman-dana.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.31.0.
+
 ## 1.32.0 (6 Des 2026), website saja
 - Dana: bank dan dompet digital jadi bagian terpisah (juga "Tunai, Tabungan & Lainnya").
 - Atur urutan: urutan bagian bisa diubah (Bank, Dompet Digital, Lainnya, Kartu e-money, Kartu Kredit & Paylater),
