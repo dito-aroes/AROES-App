@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.35.3 (6 Des 2026), website saja
+- Dana dan Aset: bagian yang berisi mata uang asing menampilkan tulisan kecil "Kurs per ..." di bawah judulnya, supaya
+  terlihat kapan kurs terakhir diperbarui. Kalau kursnya kamu isi sendiri, tertulis "Memakai kurs yang kamu isi sendiri".
+- File berubah dibanding 1.35.2: kurs.js, halaman-dana.js, halaman-aset.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.2 (6 Des 2026), website saja
 - Tambah Sumber Dana: pilihan mata uang kini di samping kolom saldo (IDR [saldo]), bukan di samping tombol Tambah.
 - Tambah Transaksi: kotak biaya diringkas menjadi satu baris label ("Adm./Other Fee (opt.)") supaya tidak memakan tempat.

@@ -1440,6 +1440,8 @@
     'geo.waiting': ['Mencari Lokasi…', 'Finding Your Location…'],
     'geo.here': ['Kamu di {country} ({code}).', 'You are in {country} ({code}).'],
     'geo.unsupported': ['Kamu di {country}. Mata uangnya belum didukung AROES.', 'You are in {country}. AROES does not support its currency yet.'],
+    'rate.asOf': ['Kurs per {date}', 'Rate as of {date}'],
+    'rate.own': ['Memakai kurs yang kamu isi sendiri', 'Using the rate you entered'],
     'geo.asOf': ['Per {date}', 'As of {date}'],
     'geo.asOfOwn': ['Memakai kurs yang kamu isi sendiri', 'Using the rate you entered'],
     'geo.equal': ['setara dengan {amount}', 'worth about {amount}'],

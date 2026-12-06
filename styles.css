@@ -1920,3 +1920,5 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .amount-with-cur { display: flex; align-items: stretch; gap: 8px; }
 .amount-with-cur > .cur-btn { flex: none; }
 .amount-with-cur > input { flex: 1; min-width: 0; }
+
+.rate-note { margin: -6px 0 0; font-size: 12px; color: var(--faint); }

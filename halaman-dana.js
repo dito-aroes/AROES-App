@@ -887,11 +887,12 @@
           if (x.key === 'emoney') return A.cards.fundSection();
           if (x.key === 'credit') {
             return credits.length ? A.foldSection('credit', t(x.title), credits.length, null,
+              A.rateNote(credits.map((a) => a.currency)),
               el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
               el('p', { class: 'field-hint' }, t('credit.excluded'))) : null;
           }
           const own = rows.map((r, i) => (sectionOf(r.account) === x.key ? accountRow(data, r.account, r.balance, widths[i], today) : null)).filter(Boolean);
-          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, el('ul', { class: 'list' }, own)) : null;
+          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, A.rateNote(rows.filter((r) => sectionOf(r.account) === x.key).map((r) => r.account.currency)), el('ul', { class: 'list' }, own)) : null;
         })
       ];
       const side = [

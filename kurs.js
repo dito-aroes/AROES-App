@@ -63,6 +63,20 @@
     }
     return { value: A.wholeCurrency(to) ? Math.round(total) : A.cents(total), missing: missing };
   };
+  /* Tulisan kecil di bawah judul bagian yang punya mata uang asing: kapan kurs terakhir diperbarui. */
+  A.rateNote = function (codes) {
+    const main = A.mainCurrency();
+    const foreign = Array.from(new Set((codes || []).filter((c) => c && c !== main)));
+    if (!foreign.length) return null;
+    let text = '';
+    if (foreign.every((c) => A.manualRate(c))) text = A.t('rate.own');
+    else {
+      const at = new Date((A.store.data.rates || {}).updatedAt || '');
+      if (isNaN(at)) return null;
+      text = A.t('rate.asOf', { date: at.toLocaleString(A.lang === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+    }
+    return A.el('p', { class: 'field-hint rate-note' }, text);
+  };
   /* Satu kalimat perkiraan gabungan, atau penjelasan kurs yang belum ada. */
   A.estimateLine = function (list, to, key) {
     const result = A.estimate(list, to);
