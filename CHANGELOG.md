@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.40.1 (6 Des 2026), website dan Apps Script 1.33.5
+- Pembaca struk untuk hasil OCR yang menaruh nama, qty, dan jumlah di baris terpisah (contoh struk Bakmi GM): BUKA PUASA dan QR ORDERING (qty 1, jumlah 0) kini ikut terbaca sebagai item bernilai 0, nama "1/2 BAKSO K" tidak lagi kehilangan "1/2", dan qty yang hilang dilengkapi dari baris "ITEMS: 12" (jumlah seluruh qty). BAKMI GMB terbaca 2 dan ES TEH 2, bukan 1.
+- Bila qty yang hilang bisa dibagi dua cara, dipilih yang harga satuannya paling wajar dibanding barang lain. Dipakai hanya bila jumlah item cocok dengan subtotal yang tertulis; selain itu pembaca lama tetap berlaku.
+- File berubah dibanding 1.40.0: server Foto.gs dan Code.gs (tempel keduanya, lalu Deploy, New version); website util.js, sw.js, PDF panduan.
+
 ## 1.40.0 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
 - Catat dari Foto, dengan atau tanpa Split Bill: bila total saat Simpan berbeda dari total yang dibaca sistem (setelah item atau total diedit), muncul pengingat berisi total terbaca, total sekarang, dan selisihnya, dengan tombol Cek Ulang (kembali ke daftar) dan Tetap Proses (menyimpan).
 - Animasi membaca kini juga dipakai di Impor Mutasi Bank (foto, screenshot, PDF); sebelumnya hanya teks "Membaca mutasi...". Satu komponen dipakai bersama semua fitur unggah dan analisis.

@@ -297,6 +297,75 @@ function parseTable_(lines) {
   return { items: items, sum: sum, grand: grand };
 }
 
+/* ---------- Struk kolom terpisah: nama, qty, dan jumlah di baris sendiri-sendiri ---------- */
+
+/**
+ * Hasil OCR struk restoran sering menaruh nama, qty, dan jumlah di baris berbeda ("BAKMI GMB", "2", "92,728"),
+ * dan kadang satu angka hilang. Tiap nama memegang qty dan jumlah yang menyusul sebelum nama berikutnya.
+ * Baris tanpa jumlah tetapi punya qty (BUKA PUASA, QR ORDERING) menjadi item bernilai 0. Qty yang hilang
+ * dilengkapi dari baris "ITEMS: 12" (jumlah seluruh qty); bila ada dua kemungkinan dipilih yang harga
+ * satuannya paling wajar dibanding barang lain. Dipakai hanya bila jumlah item cocok dengan subtotal.
+ */
+function parseColumns_(lines) {
+  let at = -1;
+  let count = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = /\bitems?\b\s*[:=]?\s*(\d{1,3})\b/i.exec(lines[i]);
+    if (m) { at = i; count = Number(m[1]); break; }
+  }
+  if (at < 2 || !count) return null;
+  let subtotal = 0;
+  for (let j = at; j <= at + 2 && j < lines.length && !subtotal; j++) {
+    const rest = j === at ? lines[j].replace(/\bitems?\b\s*[:=]?\s*\d{1,3}\b/i, '') : lines[j];
+    const tk = moneyTokens_(rest);
+    if (tk.length) subtotal = tk[0].value;
+  }
+  if (!subtotal) return null;
+  const recs = [];
+  let cur = null;
+  for (let i = 0; i < at; i++) {
+    const line = String(lines[i]).trim();
+    if (/^\d{1,3}$/.test(line)) {
+      const n = Number(line);
+      if (cur && n === 0 && cur.amount === null) cur.amount = 0;
+      else if (cur && n > 0 && cur.qty === null && cur.amount === null) cur.qty = n;
+      continue;
+    }
+    const tokens = moneyTokens_(line);
+    if (!/[A-Za-z]/.test(line)) {
+      if (cur && tokens.length && cur.amount === null) cur.amount = tokens[0].value;
+      continue;
+    }
+    if (/:/.test(line) || lineKind_(line.toLowerCase()) !== 'item' || PHOTO_MONTH_RE.test(line) || timeInLine_(line)) { cur = null; continue; }
+    if (/\s\d[\d.,]*\s*$/.test(line)) return null;
+    cur = { name: line.replace(/^[\s*#\-]+|[\s*#\-]+$/g, ''), qty: null, amount: null };
+    recs.push(cur);
+  }
+  const kept = recs.filter(function (x) { return x.qty !== null || x.amount !== null; });
+  if (kept.length < 2) return null;
+  kept.forEach(function (x) { if (x.amount === null) x.amount = 0; });
+  const known = kept.filter(function (x) { return x.qty !== null; });
+  const unknown = kept.filter(function (x) { return x.qty === null; });
+  const missing = count - known.reduce(function (total, x) { return total + x.qty; }, 0) - unknown.length;
+  if (missing < 0 || (!unknown.length && missing !== 0) || missing > 6 || unknown.length > 6) return null;
+  if (unknown.length) {
+    const prices = known.filter(function (x) { return x.amount > 0; }).map(function (x) { return x.amount / x.qty; }).sort(function (a, b) { return a - b; });
+    const mid = prices.length ? prices[Math.floor(prices.length / 2)] : 0;
+    const cost = function (x, q) { return mid && x.amount > 0 ? Math.abs(Math.log((x.amount / q) / mid)) : 0; };
+    let best = null;
+    const walk = function (i, left, extra, total) {
+      if (i === unknown.length) { if (!left && (!best || total < best.total)) best = { extra: extra.slice(), total: total }; return; }
+      for (let e = 0; e <= left; e++) { extra[i] = e; walk(i + 1, left - e, extra, total + cost(unknown[i], 1 + e)); }
+    };
+    walk(0, missing, [], 0);
+    if (!best) return null;
+    unknown.forEach(function (x, i) { x.qty = 1 + best.extra[i]; });
+  }
+  const items = kept.map(function (x) { return { name: x.name, qty: x.qty, amount: cents_(x.amount) }; });
+  const sum = cents_(items.reduce(function (total, item) { return total + item.amount; }, 0));
+  return Math.abs(sum - subtotal) <= 1 ? items.slice(0, 60) : null;
+}
+
 /* ---------- Struk kasir: nama, lalu "2x @25.000" ---------- */
 
 const POS_QTY = /^\s*(\d{1,3}|[lI|])\s*[x×*]\s*@\s*(?:rp\.?\s*)?(\d[\d.,]*)/i;
@@ -465,6 +534,15 @@ function parseReceipt_(lines) {
         r.pos = true;
         if (posItems.some(function (item) { return item.name === r.merchant; })) r.merchant = '';
       }
+    }
+  }
+
+  if (!r.table && !r.pos) {
+    const cols = parseColumns_(lines);
+    if (cols) {
+      r.items = cols;
+      r.cols = true;
+      if (cols.some(function (item) { return item.name === r.merchant; })) r.merchant = '';
     }
   }
 
