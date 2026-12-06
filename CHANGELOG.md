@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.40.5 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Layar kartu e-money: tombol Transaksi kembali berwarna sama dengan Pindah Dana (berisi). Impor Mutasi Bank tetap bergaris.
+- File berubah dibanding 1.40.4: website halaman-dana.js, util.js, sw.js, PDF panduan.
+
 ## 1.40.4 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Layar kartu e-money: tombol Transaksi dan Impor Mutasi Bank kini bergaris, dan Pindah Dana berisi, melanjutkan kombinasi warna Cek Saldo, Update Saldo, dan Top Up. Tata letak tidak berubah.
 - Daftar Dana, bagian Kartu E-money: tombol Cek Saldo, Update Saldo, dan Top Up dikecilkan (tinggi 58 menjadi 42 px, huruf dan ikon lebih kecil).

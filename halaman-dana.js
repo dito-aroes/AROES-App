@@ -424,7 +424,7 @@
           el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: saveBalance }, t('acc.saveBalance')),
           el('button', { type: 'button', class: 'btn btn-quiet btn-block', onclick: () => { sheet.close(); A.openScan({ kind: 'balance', account: id }); } }, A.icon('camera'), t('scan.fromBalance'))),
         el('div', { class: 'two-cols' },
-          el('button', { type: 'button', class: 'btn ' + (A.cards.is(account) ? 'btn-quiet' : 'btn-secondary'), onclick: () => { sheet.close(); A.showHistory({ account: id }); } }, A.icon('navList'), t('acc.seeTx')),
+          el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.showHistory({ account: id }); } }, A.icon('navList'), t('acc.seeTx')),
           isCredit
             ? el('button', { type: 'button', class: 'btn btn-secondary pay-bill', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', toAccount: id, currency: account.currency } }); } }, A.icon('swap'), t('credit.payBill'))
             : el('button', { type: 'button', class: 'btn btn-secondary', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: id } }); } }, A.icon('swap'), t('acc.transfer'))),
