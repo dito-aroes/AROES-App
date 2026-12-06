@@ -69,8 +69,9 @@
     const more = el('div', { class: 'avg-more' }, el('p', { class: 'field-hint avg-basis' }, basis),
       info.months.length > 1 ? el('dl', null, extreme(t('charts.avgHigh'), info.highest), extreme(t('charts.avgLow'), info.lowest)) : null);
     const toggle = el('button', { type: 'button', class: 'text-btn avg-toggle', onclick: () => { view.avgOpen = !view.avgOpen; show(); } });
+    const fold = el('div', { class: 'insight-fold avg-fold' }, el('div', { class: 'insight-fold-in' }, more));
     function show() {
-      more.hidden = !view.avgOpen;
+      fold.classList.toggle('open', !!view.avgOpen);
       toggle.textContent = t(view.avgOpen ? 'charts.hideDetail' : 'charts.showDetail');
       toggle.setAttribute('aria-expanded', view.avgOpen ? 'true' : 'false');
     }
@@ -83,7 +84,7 @@
         el('div', { class: 'meter', role: 'img', 'aria-label': t('charts.avgShare', { pct: percent }) }, fill),
         el('p', { class: 'field-hint' }, t('charts.avgShare', { pct: percent }) + '. ' + t(info.ratio > 1 ? 'charts.avgOver' : 'charts.avgUnder', { amount: money(gap) })),
         toggle),
-      more));
+      fold));
   }
 
   /* =================================================================
