@@ -39,6 +39,7 @@
     'srv.lead': ['Server kamu versi {have}; yang terbaru {need}. Aplikasi tetap bisa dipakai, tapi sebagian fitur baru belum aktif.', 'Your server is {have}; the latest is {need}. The app still works, but some new features stay off.'],
     'new.title': ['Yang baru di versi {version}', "What's new in version {version}"],
     'new.default': ['Perbaikan bug dan peningkatan.', 'Bug fixes and improvements.'],
+    'new.walletTx': ['Dompet digital: "transaksi masuk" dan "transaksi keluar" dikenali.', 'E-wallets: "transaksi masuk" and "transaksi keluar" are recognised.'],
     'new.icons': ['Ikon unggahanmu sendiri untuk sumber dana dan aset.', 'Your own uploaded icons for sources of funds and assets.'],
     'new.topupFee': ['Top up dompet digital dan biaya admin Rp1.000 digabung jadi satu Pindah Dana.', 'An e-wallet top up and its Rp1,000 admin fee become one Fund Transfer.'],
     'new.double': ['Catatan manual dan otomatis yang kembar diminta dicek.', 'Matching manual and automatic records are flagged for a check.'],

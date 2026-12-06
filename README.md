@@ -189,6 +189,8 @@ Notifikasi tanpa nominal dicatat Perlu Dicek untuk kamu isi.
 Di GoPay, DANA, OVO, dan ShopeePay: "terima" (atau dapat transferan/kiriman) menambah saldo, sedangkan
 "transfer" atau "transferan" ke orang lain mengurangi saldo. "Budi transfer Rp..." (orang lain pengirimnya),
 "transferan dari ...", "dana masuk", dan top up menambah saldo; "pembayaran", "dana keluar", dan "dipotong" mengurangi.
+"Transaksi masuk" menambah dan "transaksi keluar" mengurangi; "transaksi" saja dicatat sebagai pengeluaran
+dan Perlu Dicek (server 1.31.0).
 
 myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber kartu yang namanya memuat BCA;
 "Installment spending" (cicilan) diabaikan. Catatan manual dan otomatis dengan sumber dan nominal sama dalam

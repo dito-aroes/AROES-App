@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.31.0 (6 Des 2026), website dan Apps Script
+- Dompet digital: "transaksi masuk" dicatat sebagai pemasukan, "transaksi keluar" sebagai pengeluaran.
+- Kata "transaksi" saja (dengan nominal) tetap dicatat sebagai pengeluaran dan Perlu Dicek.
+- File berubah dibanding 1.30.3: server/Parser.gs, server/Code.gs; app.js, i18n.js, sw.js, util.js, panduan.js,
+  PDF panduan. README.
+
 ## 1.30.3 (6 Des 2026), website saja
 - Ubah: ikon unggahan tampil tanpa bingkai putih; PNG transparan tetap transparan.
 - PNG yang terlalu besar sekarang diperkecil ukurannya, bukan diubah menjadi JPEG berlatar putih.

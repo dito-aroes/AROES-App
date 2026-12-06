@@ -194,7 +194,7 @@
      rilis yang mengubah .gs dengan fitur baru menambah satu baris di sini. Rilis
      yang hanya perbaikan tidak perlu: teks bawaan yang tampil. */
   const WHATS_NEW = [
-    ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
+    ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
     ['1.24.0', 'new.spaylater'], ['1.23.0', 'new.cardBill'], ['1.21.0', 'new.order'], ['1.20.0', 'new.weekly']
   ];
   const WHATS_NEW_SHOWN = 4;
@@ -210,7 +210,7 @@
       : A.serverTooOld(S.data.version, '1.16.1') ? ['Code', 'Parser', 'Aset', 'Pengingat', 'Push', 'Mingguan', 'Pasang']
         : A.serverTooOld(S.data.version, '1.20.0') ? ['Code', 'Parser', 'Pengingat', 'Push', 'Mingguan']
           : A.serverTooOld(S.data.version, '1.23.0') ? ['Code', 'Parser', 'Push']
-          : A.serverTooOld(S.data.version, '1.25.0') ? ['Code', 'Parser'] : ['Code'];
+          : A.serverTooOld(S.data.version, '1.31.0') ? ['Code', 'Parser'] : ['Code'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),

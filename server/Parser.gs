@@ -278,6 +278,10 @@ function walletTransfer_(flat) {
   const outgoing = { type: 'pengeluaran', strong: true, category: 'transfer_keluar' };
   if (/\b(dana|uang)\s+masuk\b/.test(flat)) return incoming;
   if (/\b(dana|uang)\s+keluar\b/.test(flat)) return outgoing;
+  /* "Transaksi masuk" dan "transaksi keluar" jelas arahnya. Kata "transaksi" saja
+     tetap pengeluaran yang perlu dicek (lihat detectDirection_). */
+  if (/\btransaksi\s+masuk\b/.test(flat)) return incoming;
+  if (/\btransaksi\s+keluar\b/.test(flat)) return { type: 'pengeluaran', strong: true };
   /* "Transferan dari Budi", juga yang berlanjut "masuk ke GoPay": uang masuk. */
   if (/\btransferan\s+dari\s+(?!(saldo|gopay|dana|ovo|shopeepay)\b)|\btransfer\s+dari\s+(?!(saldo|gopay|dana|ovo|shopeepay)\b)[^.]{0,30}\bke\s+(saldo|gopay|dana|ovo|shopeepay)\b/.test(flat)) return incoming;
   /* "Transferanmu sudah diterima Budi": uangmu yang keluar. */
