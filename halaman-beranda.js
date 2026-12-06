@@ -372,7 +372,7 @@
         restoreSourceScroll(root);
         return;
       }
-      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.safeCard(), attentionBox()].filter(Boolean);
+      const parts = [A.periodBar(() => A.refresh()), hero(data, info), A.friendsCard(), A.safeCard(), attentionBox()].filter(Boolean);
       const side = [];
 
       parts.push(A.cards.draftNotice(), A.cards.section(), reminderSection());

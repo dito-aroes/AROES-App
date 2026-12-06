@@ -26,6 +26,16 @@
       ]
     },
     {
+      id: 'bills', title: ['Tagihan bersama', 'Shared bills'], items: [
+        q(['Bagaimana membagi tagihan dengan teman?', 'How do I split a bill with friends?'],
+          ['Saat mencatat pengeluaran, aktifkan tombol Bagi lalu ketuk Lanjut. Isi jumlah orang, pilih Bagi Rata atau isi nominal sendiri, dan tulis nama teman. Pengeluaran dicatat penuh. Porsi teman yang belum membayar masuk ke Teman yang Berutang di Beranda.',
+            'When you add an expense, turn on Shared and tap Next. Set the number of people, choose Split Evenly or type each amount, and enter your friends’ names. The expense is recorded in full. Shares that are not paid yet go to Friends Who Owe You on Home.']),
+        q(['Bagaimana menandai teman sudah membayar?', 'How do I mark a friend as paid?'],
+          ['Buka kartu Teman yang Berutang, ketuk Tandai Lunas, lalu pilih Dari Transaksi untuk memakai pemasukan yang sudah ada, atau Input Manual untuk mencatat uang masuknya. Bisa juga dari Riwayat: buka pemasukan, lalu pilih Pembayaran Utang Teman?.',
+            'Open the Friends Who Owe You card, tap Mark as Paid, then choose From a Transaction to use an existing income entry, or Enter Manually to record the money. You can also do it from History: open the income entry and choose Is This a Friend’s Payment?.'])
+      ]
+    },
+    {
       id: 'funds', title: ['Dana dan sumber', 'Funds and sources'], items: [
         q(['Bagaimana menambah sumber dana?', 'How do I add a source?'],
           ['Buka Dana, ketuk Tambah, isi nama, pilih jenis (bank, e-wallet, tunai, kartu kredit, dan lainnya), lalu isi saldo sekarang. Nomor rekening dan ikon bersifat opsional. Kartu e-money punya tombol sendiri di bagian atas.',

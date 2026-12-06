@@ -188,13 +188,13 @@
   };
   /* ---------- Apps Script tertinggal ---------- */
   const RAW = 'https://raw.githubusercontent.com/dito-aroes/AROES-App/main/server/';
-  const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Kalender', 'Bantuan', 'Mingguan', 'Pasang'];
+  const ALL_FILES = ['Code', 'Parser', 'Foto', 'Lampiran', 'Pengingat', 'Push', 'Kurs', 'Aset', 'Utang', 'Kalender', 'Bantuan', 'Mingguan', 'Pasang'];
   const serverBehind = () => A.serverTooOld(S.data.version, A.SERVER_LATEST);
   /* Fitur utama yang baru aktif setelah server diperbarui, dari yang terbaru. Setiap
      rilis yang mengubah .gs dengan fitur baru menambah satu baris di sini. Rilis
      yang hanya perbaikan tidak perlu: teks bawaan yang tampil. */
   const WHATS_NEW = [
-    ['1.32.0', 'new.catIcons'], ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
+    ['1.33.0', 'new.debts'], ['1.32.0', 'new.catIcons'], ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
     ['1.24.0', 'new.spaylater'], ['1.23.0', 'new.cardBill'], ['1.21.0', 'new.order'], ['1.20.0', 'new.weekly']
   ];
   const WHATS_NEW_SHOWN = 4;

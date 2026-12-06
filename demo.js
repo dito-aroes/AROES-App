@@ -169,6 +169,19 @@
     asset('demo-aset-eth', 'kripto', 'eth', 'Ethereum', 0.4, 38500000, 0);
     asset('demo-aset-kol', 'k_demokoleksi', '', 'Koleksi jam (contoh)', 1, 2500000, 3100000);
 
+    /* Tagihan bersama: dua tagihan, satu sudah sebagian dibayar. */
+    const dinner = tx(dayAgo(2), 'pengeluaran', 480000, 'makan', { note: 'Makan malam bareng' });
+    const trip = tx(dayAgo(9), 'pengeluaran', 900000, 'transportasi', { note: 'Sewa mobil akhir pekan' });
+    const paidIn = tx(dayAgo(5), 'pemasukan', 150000, 'transfer_masuk', { note: 'Dari Rina: Sewa mobil akhir pekan' });
+    const debt = (id, bill, txId, title, date, friend, amount, payments) => put({ type: 'debtAdd', debt: {
+      id: id, billId: bill, txId: txId, title: title, date: date, friend: friend, direction: 'they', amount: amount, currency: 'IDR',
+      paid: payments.reduce((x, p) => x + p.amount, 0), payments: payments, status: payments.reduce((x, p) => x + p.amount, 0) >= amount ? 'paid' : 'open', createdAt: stamp(1), updatedAt: stamp(1)
+    } });
+    debt('demo-utang-1', 'demo-bill-1', dinner, 'Makan malam bareng', dayAgo(2), 'Budi', 160000, []);
+    debt('demo-utang-2', 'demo-bill-1', dinner, 'Makan malam bareng', dayAgo(2), 'Sari', 160000, []);
+    debt('demo-utang-3', 'demo-bill-2', trip, 'Sewa mobil akhir pekan', dayAgo(9), 'Rina', 300000, [{ txId: paidIn, amount: 150000, date: dayAgo(5) }]);
+    debt('demo-utang-4', 'demo-bill-2', trip, 'Sewa mobil akhir pekan', dayAgo(9), 'Andi', 300000, []);
+
     d.weekly = [sampleWeek()];
     d.inbox = [
       { id: 'n_demo_week', at: stamp(1), kind: 'week', ref: d.weekly[0].key, detail: '3', due: d.weekly[0].key, read: false },

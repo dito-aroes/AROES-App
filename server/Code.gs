@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.32.0';
+const ARUS_VERSION = '1.33.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -81,6 +81,14 @@ const SHEETS = {
       ['id', 'ID'], ['kind', 'Jenis'], ['symbol', 'Kode'], ['name', 'Nama'], ['qty', 'Jumlah'],
       ['avgPrice', 'Harga Beli Rata-rata'], ['price', 'Harga Sekarang'], ['priceAt', 'Harga Diperbarui'],
       ['currency', 'Mata Uang'], ['note', 'Catatan'], ['createdAt', 'Dibuat'], ['updatedAt', 'Diubah']
+    ]
+  },
+  debts: {
+    name: 'Utang',
+    cols: [
+      ['id', 'ID'], ['billId', 'ID Tagihan'], ['txId', 'ID Transaksi'], ['title', 'Judul'], ['date', 'Tanggal', 'date'],
+      ['friend', 'Teman'], ['direction', 'Arah'], ['amount', 'Nominal', 'num'], ['paid', 'Terbayar', 'num'],
+      ['payments', 'Pembayaran'], ['currency', 'Mata Uang'], ['status', 'Status'], ['createdAt', 'Dibuat'], ['updatedAt', 'Diubah']
     ]
   },
   assetHistory: {
@@ -456,6 +464,9 @@ function applyOp_(op) {
     case 'assetAdd': assetAdd_(op.asset); break;
     case 'assetUpdate': assetUpdate_(op.asset); break;
     case 'assetDelete': assetDelete_(op.id); iconSet_({ id: 'ast:' + op.id }); break;
+    case 'debtAdd': debtAdd_(op.debt); break;
+    case 'debtUpdate': debtUpdate_(op.debt); break;
+    case 'debtDelete': debtDelete_(op.id); break;
     case 'inboxRead': inboxRead_(op); break;
     case 'icon': iconSet_(op); break;
     default: fail_('unknown_op');
@@ -473,6 +484,7 @@ function snapshot_() {
     reminders: readAll_(SHEETS.reminders).map(publicReminder_),
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),
+    debts: readAll_(SHEETS.debts).map(publicDebt_),
     inbox: publicInbox_(),
     icons: publicIcons_(),
     weekly: typeof publicWeekly_ === 'function' ? publicWeekly_() : [],
@@ -494,7 +506,7 @@ function snapshot_() {
  * --------------------------------------------------------------- */
 
 const WIPE_WORD = 'HAPUS-SEMUA-DATA';
-const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'trash', 'rules', 'adjust', 'icons'];
+const WIPE_SHEETS = ['tx', 'reminders', 'reminderLog', 'notifLog', 'inbox', 'assets', 'assetHistory', 'debts', 'trash', 'rules', 'adjust', 'icons'];
 
 function handleWipe_(body) {
   if (body.confirm !== WIPE_WORD) fail_('invalid_confirm');
@@ -557,7 +569,7 @@ function trashAttachments_() {
 
 const BACKUP_FORMAT = 1;
 const RESTORE_WORD = 'PULIHKAN-DATA';
-const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'rules', 'adjust', 'icons'];
+const BACKUP_SHEETS = ['tx', 'reminders', 'reminderLog', 'inbox', 'assets', 'assetHistory', 'debts', 'rules', 'adjust', 'icons'];
 const RESTORE_MAX_ROWS = 50000;
 /* Panjang teks terpanjang yang diterima per kolom; selain ini 500. */
 const RESTORE_TEXT = { data: 45000, raw: 1000, attachments: 5000, sent: 5000 };
@@ -619,6 +631,7 @@ function handleRestore_(body) {
     return asset;
   });
   restoreRows_(backup, 'assetHistory', 'date', report, restoreHistory_);
+  restoreRows_(backup, 'debts', 'id', report, validateDebt_);
   restoreRows_(backup, 'inbox', 'id', report, restoreInbox_);
 
   /* Dua daftar ini dipangkas dari atas, jadi urutannya harus dari yang lama. */
@@ -1074,6 +1087,7 @@ function txDelete_(id) {
   trash_('transaksi', old);
   sheet_(SHEETS.tx).deleteRow(old._row);
   inboxDrop_('tx', old.id);
+  debtsAfterTxDelete_(old.id);
   /* File bukti ikut ke sampah Drive (masih bisa dipulihkan 30 hari). */
   attList_(old.attachments).forEach(function (a) { attTrash_(a.id); });
 }

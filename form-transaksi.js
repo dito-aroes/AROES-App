@@ -90,9 +90,13 @@
       fx: { on: !!(tx && tx.fxCurrency), code: tx && tx.fxCurrency ? tx.fxCurrency : '', auto: false, typed: !!(tx && tx.fxCurrency), seen: A.toTyped(tx ? tx.amount : preset.amount) },
       target: 'amount',
       feeTouched: false,
-      remember: false
+      remember: false,
+      shared: false,
+      settle: !editing && preset.settle ? preset.settle : '',
+      debtId: ''
     };
     let sheet = null;
+    if (tx && tx.type === 'pemasukan') { const hit = (S.data.debts || []).find((x) => x.payments.some((p) => p.txId === tx.id)); if (hit) state.debtId = hit.id; }
     let asking = false;
 
     const amountValue = el('output', { class: 'amount-value' });
@@ -340,7 +344,39 @@
         el('button', { type: 'button', class: 'chip' + (state.date === today ? ' on' : ''), onclick: () => { state.date = today; showDates(); } }, t('common.today')),
         el('button', { type: 'button', class: 'chip' + (state.date === yesterday ? ' on' : ''), onclick: () => { state.date = yesterday; showDates(); } }, t('common.yesterday')),
         el('label', { class: 'chip date-chip' + (other ? ' on' : ' icon-only') }, A.icon('calendar'), other ? el('span', null, A.fmtDate(state.date, { day: 'numeric', month: 'short' })) : null, picker),
+        canShare() ? el('button', {
+          type: 'button', class: 'chip shared-chip' + (state.shared ? ' on' : ''), 'aria-pressed': state.shared ? 'true' : 'false',
+          onclick: () => { state.shared = !state.shared; showDates(); paintSave(); }
+        }, A.icon('users'), t('shared.chip')) : null,
         reminderRow);
+    }
+
+    /* Tagihan bersama hanya untuk pengeluaran baru, bukan untuk pelunasan utang. */
+    function canShare() { return state.type === 'pengeluaran' && !editing && !state.settle && !A.serverTooOld(S.data.version, '1.33.0'); }
+    function paintSave() {
+      if (saveBtn) saveBtn.textContent = state.shared && canShare() ? t('common.next') : saveLabel;
+    }
+
+    /* Uang masuk dari teman: tautkan ke utang yang dibayar. */
+    const debtLabel = el('span', null);
+    const debtBox = el('button', { type: 'button', class: 'chip debt-link', onclick: chooseDebt }, A.icon('users'), debtLabel);
+    function linkedDebt() { return (S.data.debts || []).find((x) => x.id === state.debtId) || null; }
+    function paintDebt() {
+      const mine = state.type === 'pemasukan' && !state.settle && (state.debtId || A.openDebts('they').length);
+      debtBox.hidden = !mine;
+      const d = linkedDebt();
+      debtLabel.textContent = d ? t('friends.linked', { name: d.friend, title: d.title }) : t('friends.isPayment');
+      debtBox.classList.toggle('on', !!d);
+    }
+    async function chooseDebt() {
+      const open = A.openDebts('they').filter((d) => d.currency === state.currency || d.id === state.debtId);
+      const actions = open.map((d) => ({ label: d.friend + ' · ' + d.title + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency), value: d.id }));
+      if (state.debtId) actions.push({ label: t('friends.unlink'), value: '' });
+      actions.push({ label: t('common.cancel'), value: null });
+      const choice = await A.ui.dialog({ title: t('friends.isPayment'), text: t('friends.pickDebt'), actions: actions });
+      if (choice === null) return;
+      state.debtId = choice;
+      paintDebt();
     }
 
     /* ---------- Dibayar dalam mata uang lain ---------- */
@@ -455,6 +491,21 @@
       const linked = record.reminderId ? linkedNow() : null;
       const finishing = !!(linked && completes && newLink() && window.ArusReminder.isOpen(linked));
       const ops = [editing ? { type: 'txUpdate', tx: record, remember: state.remember } : { type: 'txAdd', tx: record }];
+      /* Pelunasan utang teman: dari tombol Input Manual atau dari pilihan di pemasukan. */
+      const settleId = record.type === 'pemasukan' ? state.settle || state.debtId : '';
+      if (editing) {
+        const before = (S.data.debts || []).filter((x) => x.payments.some((p) => p.txId === record.id));
+        before.filter((x) => x.id !== settleId).forEach((x) => ops.push({ type: 'debtUpdate', debt: A.debtWith(x, x.payments.filter((p) => p.txId !== record.id)) }));
+      }
+      const target = settleId ? (S.data.debts || []).find((x) => x.id === settleId) : null;
+      if (target) ops.push({ type: 'debtUpdate', debt: A.debtWith(target, target.payments.filter((p) => p.txId !== record.id).concat({ txId: record.id, amount: record.amount, date: record.date })) });
+      if (state.shared && canShare()) {
+        return A.openSharedBill({ record: record, onDone: (debtOps) => {
+          sheet.close();
+          A.ui.saveFeedback(S.enqueueMany(ops.concat(debtOps)), t('shared.saved'));
+          staged.forEach((file) => A.attachments.queue(record.id, file));
+        } });
+      }
       let message = t(editing ? 'tx.updated' : 'tx.saved');
       if (finishing) {
         const done = A.linkCompletion(linked, { date: record.date, cost: record.amount, fee: record.fee, currency: record.currency, txId: record.id });
@@ -529,6 +580,9 @@
       showCategories();
       showAmount();
       revealAccounts();
+      showDates();
+      paintSave();
+      paintDebt();
     }
     const typeSwitch = A.ui.segmented(
       ['pengeluaran', 'pemasukan', 'pindah'].map((v) => ({ value: v, label: t('type.' + v) })),
@@ -541,11 +595,12 @@
       block('amount', t('tx.amount'), el('div', { class: 'amount-row' }, currencyButton, amountButton), el('div', { class: 'fee-row' }, feeButton, feeChips), fxBox),
       block('source', t('tx.blockSource'), fromRow.node, toRow.node, toBox, transferNote),
       categoryBlock,
-      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, reminderBox),
+      block('detail', t('tx.blockDetail'), dateRow, el('div', { class: 'note-row' }, noteInput, proof.button), proof.list, debtBox, reminderBox),
       editing ? el('button', { type: 'button', class: 'btn btn-link-danger', onclick: remove }, A.icon('trash'), t('tx.delete')) : null
     ];
+    const saveBtn = el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save });
     const saveLabel = editing ? (tx.review ? t('tx.checked') : t('common.saveChanges')) : t('common.save');
-    const footer = [error, el('p', { class: 'key-hint' }, t('tx.keyboard')), keypad, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, saveLabel)];
+    const footer = [error, el('p', { class: 'key-hint' }, t('tx.keyboard')), keypad, saveBtn];
 
     const onKey = (e) => {
       if (!A.ui.isTop(sheet.wrap) || e.metaKey || e.ctrlKey) return;
@@ -577,6 +632,8 @@
     showAccounts();
     showCategories();
     showDates();
+    paintSave();
+    paintDebt();
     showAmount();
     revealAccounts();
   };

@@ -35,7 +35,7 @@
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], assets: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
+    transactions: [], reminders: [], reminderLog: [], assets: [], debts: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -110,7 +110,7 @@
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'debts', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
@@ -143,6 +143,8 @@
       }
       case 'txDelete':
         d.transactions = d.transactions.filter((t) => t.id !== op.id);
+        d.debts = d.debts.filter((x) => x.txId !== op.id).map((x) => (x.payments.some((p) => p.txId === op.id)
+          ? A.debtWith(x, x.payments.filter((p) => p.txId !== op.id)) : x));
         d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
         break;
       case 'settings': previewAdjust(d, op); applySettings(d, op.patch); break;
@@ -155,6 +157,9 @@
       case 'assetAdd':
       case 'assetUpdate': upsert(d.assets, op.asset); break;
       case 'assetDelete': d.assets = d.assets.filter((a) => a.id !== op.id); break;
+      case 'debtAdd':
+      case 'debtUpdate': upsert(d.debts, op.debt); break;
+      case 'debtDelete': d.debts = d.debts.filter((x) => x.id !== op.id); break;
       case 'inboxRead':
         d.inbox = d.inbox.map((n) => (!n.read && (op.all || (op.ids || []).includes(n.id)) ? Object.assign({}, n, { read: true }) : n));
         break;

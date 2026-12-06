@@ -57,7 +57,7 @@ isi Script Properties bernama `SITUS` dengan alamatmu.
 ### Membuat template (untuk yang membagikan)
 
 1. Buat Google Sheet **baru yang kosong**. Jangan menyalin spreadsheet berisi datamu.
-2. **Extensions**, **Apps Script**: buat 12 file seperti di langkah 1, tambahkan **Drive API v3**,
+2. **Extensions**, **Apps Script**: buat 13 file seperti di langkah 1, tambahkan **Drive API v3**,
    **Save**. Jangan menjalankan fungsi apa pun dan jangan deploy.
 3. **Share**, **General access: Anyone with the link**, peran **Viewer**.
 4. Salin alamat spreadsheet, ganti bagian `/edit…` di ujungnya dengan `/copy`. Itu tautan salinnya.
@@ -67,7 +67,7 @@ isi Script Properties bernama `SITUS` dengan alamatmu.
 Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode rahasia**.
 
 1. Buka [script.google.com](https://script.google.com), pilih **New project**, beri nama `AROES`.
-2. Buat 12 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
+2. Buat 13 file skrip (tombol **+** di samping Files, pilih **Script**) dengan nama di bawah ini, lalu
    tempel isi file yang sesuai. File `Code.gs` bawaan cukup diganti isinya. Di GitHub, buka file lalu
    ketuk ikon **Copy raw file** untuk menyalin seluruh isinya.
 
@@ -81,6 +81,7 @@ Hasil langkah ini dua hal: **alamat server** yang berakhiran `/exec` dan **kode 
    | Push | [server/Push.gs](server/Push.gs) |
    | Kurs | [server/Kurs.gs](server/Kurs.gs) |
    | Aset | [server/Aset.gs](server/Aset.gs) |
+   | Utang | [server/Utang.gs](server/Utang.gs) |
    | Bantuan | [server/Bantuan.gs](server/Bantuan.gs) |
    | Mingguan | [server/Mingguan.gs](server/Mingguan.gs) |
    | Kalender | [server/Kalender.gs](server/Kalender.gs) |
@@ -202,6 +203,8 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
 **Bantuan dan FAQ** (website 1.35.0): Pengaturan, Bantuan dan FAQ berisi pertanyaan umum, daftar nama sumber untuk pencatatan otomatis, dan cara menangani error. Tambah Sumber Dana bisa memilih ikon, dan kartu e-money punya Cek Saldo sebelum ditambah.
+**Tagihan bersama dan Teman yang Berutang** (website 1.37.0, server 1.33.0): saat mencatat pengeluaran, tombol Bagi membuka halaman pembagian per teman. Porsi teman yang belum membayar masuk kartu Teman yang Berutang di Beranda, dan bisa ditandai lunas dari transaksi masuk, input manual, atau dari Riwayat. File server baru: `Utang.gs` (tempel, lalu Deploy, New version).
+
 **Tambah Transaksi** (website 1.36.2): garis tepi panel diganti bayangan lembut, tetap muat satu layar.
 
 **Anggaran** (website 1.34.3): di Grafik, judul dan tabel ringkasan selalu tampil; ketuk Lihat Rincian di tengah untuk melihat daftar kategori, awalnya tertutup.

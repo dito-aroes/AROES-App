@@ -1928,3 +1928,37 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 /* 1.36.2: di Tambah Transaksi, hanya garis tepi panel (menu) yang jadi bayangan; tombol tetap berbingkai */
 .sheet-tx .tx-block { border-color: transparent; box-shadow: 0 0 0 1px rgba(120, 160, 220, 0.07), 0 0 18px rgba(70, 140, 230, 0.16), 0 6px 18px rgba(0, 0, 0, 0.3); }
 :root[data-theme="light"] .sheet-tx .tx-block { box-shadow: 0 3px 12px rgba(20, 40, 90, 0.16); }
+
+/* 1.37: Tagihan Bersama dan Teman yang Berutang */
+.friend-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; color: #e9f1ff; opacity: 0.92; }
+.friend-avatar.small { width: 24px; height: 24px; font-size: 11px; }
+.sheet-tx .date-row .shared-chip { flex: none; padding: 0 10px; }
+.debt-link[hidden] { display: none; }
+.debt-link { align-self: flex-start; max-width: 100%; }
+.debt-link span { overflow: hidden; text-overflow: ellipsis; }
+.shared-body, .friends-body { display: flex; flex-direction: column; gap: 10px; }
+.shared-head, .shared-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.shared-stepper { display: flex; align-items: center; gap: 10px; }
+.shared-stepper .chip { min-width: 40px; padding: 0; justify-content: center; }
+.shared-list { display: flex; flex-direction: column; gap: 9px; }
+.shared-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.shared-name { flex: 1; min-width: 0; }
+.shared-name-input { flex: 1; min-width: 0; }
+.shared-input { width: 110px; text-align: right; flex: none; }
+.shared-amount { flex: none; font-family: var(--font-number); font-variant-numeric: tabular-nums; }
+.shared-check, .shared-check-gap { flex: none; width: 24px; height: 24px; border-radius: 7px; }
+.shared-check { border: 2px solid var(--line-strong); display: grid; place-items: center; color: #cfe8ff; }
+.shared-check.on { background: #2a6fb8; border-color: #2a6fb8; }
+.shared-check .icon { width: 14px; height: 14px; }
+.shared-sum.warn { color: var(--warn); }
+.friends-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; text-align: left; }
+.friends-title { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.friends-title .icon { width: 16px; height: 16px; }
+.friends-total { font-family: var(--font-number); font-size: 24px; color: var(--accent-text); }
+.friends-bill { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: var(--bg); box-shadow: 0 0 14px rgba(70, 140, 230, 0.12); }
+.friends-bill-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.friend-row { display: flex; align-items: center; gap: 9px; }
+.friend-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.friend-left { font-family: var(--font-number); }
+.friend-picks { display: flex; flex-direction: column; gap: 8px; }
+.friend-pick { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
