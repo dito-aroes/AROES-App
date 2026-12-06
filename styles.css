@@ -1911,3 +1911,12 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .faq-none { text-align: center; }
 
 .sheet-faq .faq-answer { white-space: pre-line; }
+
+/* Kotak biaya: satu baris label, lebih ramping. */
+.fee-value > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 11px; }
+.fee-row .fee-value { flex: 1.5 1 0; padding-left: 10px; padding-right: 10px; }
+
+/* Tambah sumber: mata uang di samping kolom nominal. */
+.amount-with-cur { display: flex; align-items: stretch; gap: 8px; }
+.amount-with-cur > .cur-btn { flex: none; }
+.amount-with-cur > input { flex: 1; min-width: 0; }

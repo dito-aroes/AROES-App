@@ -108,7 +108,7 @@
     let estimate = null;
     estimateChip.addEventListener('click', () => { state.toAmount = A.toTyped(estimate); state.target = 'amount'; error.textContent = ''; showAmount(); });
     const feeValue = el('strong');
-    const feeButton = el('button', { type: 'button', class: 'fee-value', onclick: () => setTarget('fee') }, el('span', null, t('tx.fee'), A.ui.optTag()), feeValue);
+    const feeButton = el('button', { type: 'button', class: 'fee-value', onclick: () => setTarget('fee') }, el('span', null, t('tx.feeShort')), feeValue);
     const feeChips = el('div', { class: 'fee-chips' });
     const error = el('p', { class: 'form-error', role: 'alert' });
     const categoryGrid = el('div', { class: 'cat-grid', role: 'radiogroup', 'aria-label': t('tx.category') });

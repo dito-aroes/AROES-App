@@ -653,6 +653,7 @@
     'tx.amount': ['Nominal', 'Amount'],
     'tx.keyboard': ['Ketik angkanya lewat keyboard. Tekan Enter untuk menyimpan.', 'Type the numbers on your keyboard. Press Enter to save.'],
     'tx.fee': ['Biaya Admin/Lain', 'Admin/Other Fee'],
+    'tx.feeShort': ['Adm./Biaya Lain (ops.)', 'Adm./Other Fee (opt.)'],
     'tx.decimal': ['Koma Desimal', 'Decimal Comma'],
     'tx.feeNone': ['Tidak Ada', 'None'],
     'tx.feeClear': ['Kosongkan', 'Clear'],

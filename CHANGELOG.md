@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.35.2 (6 Des 2026), website saja
+- Tambah Sumber Dana: pilihan mata uang kini di samping kolom saldo (IDR [saldo]), bukan di samping tombol Tambah.
+- Tambah Transaksi: kotak biaya diringkas menjadi satu baris label ("Adm./Other Fee (opt.)") supaya tidak memakan tempat.
+- File berubah dibanding 1.35.1: halaman-dana.js, form-transaksi.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.1 (6 Des 2026), website saja
 - Dana dan Aset: padanan mata uang utama kini rata kanan, tepat di bawah nominal mata uang asing.
 - File berubah dibanding 1.35.0: halaman-dana.js, halaman-aset.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.

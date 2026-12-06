@@ -666,7 +666,7 @@
   /* ---------- Tambah sumber dana ---------- */
   /* Isian di bawah pilihan jenis mengikuti jenisnya. Semuanya boleh dikosongkan
      dan diisi belakangan dari panel sumbernya. */
-  function addFields(state) {
+  function addFields(state, currencyNode) {
     const t = A.t;
     const box = el('div', { class: 'add-fields' });
     let parts = {};
@@ -675,6 +675,13 @@
       const code = state.currency;
       parts = {};
       const nodes = [];
+      /* Mata uang di samping kolom nominal: IDR [kolom]. */
+      const withCurrency = (input) => {
+        if (!currencyNode) return input;
+        const row = el('div', { class: 'amount-with-cur' }, currencyNode, input);
+        row.labelTarget = input;
+        return row;
+      };
       const keep = (key, input) => {
         input.addEventListener('input', () => { state[key] = input.value; });
         parts[key] = input;
@@ -689,12 +696,12 @@
         const used = money('used', 'add-used');
         const left = money('left', 'add-left');
         eitherOne(used, left);
-        nodes.push(A.ui.field(t('credit.limitField', { code: code }), money('limit', 'add-limit'), t('credit.limitHint'), true),
+        nodes.push(A.ui.field(t('credit.limitField', { code: code }), withCurrency(money('limit', 'add-limit')), t('credit.limitHint'), true),
           A.ui.field(t('credit.usedField', { code: code }), used, t('credit.usedHint'), true),
           A.ui.field(t('credit.leftField', { code: code }), left, t('credit.leftHint'), true));
       } else if (kind) {
         const balance = money('balance', 'add-balance');
-        nodes.push(A.ui.field(t('acc.currentBalance') + ' (' + code + ')', balance, t('acc.currentHint'), true),
+        nodes.push(A.ui.field(t('acc.currentBalance') + ' (' + code + ')', withCurrency(balance), t('acc.currentHint'), true),
           el('button', {
             type: 'button', class: 'btn btn-quiet btn-block add-photo', onclick: () => A.openScan({
               kind: 'balance', currency: code, pick: (value) => { balance.setAmount(value); if (!value) balance.value = '0'; state.balance = balance.value; }
@@ -720,7 +727,9 @@
     const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', left: '', number: '', icon: '' };
     const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add') });
     const chooser = A.icons.chooser(state, () => A.kindIcon(state.kind || 'lainnya'));
-    const fields = addFields(state);
+    let fields = null;
+    const currency = A.currencyButton(state.currency, (code) => { state.currency = code; fields.draw(); }, t('acc.currency'));
+    fields = addFields(state, currency);
     const choose = (kind) => { if (kind !== state.kind) { state.kind = kind; fields.draw(); chooser.redraw(); } };
     /* Kartu e-money punya tombol sendiri di atas, jadi tidak diulang di sini. */
     const shown = A.ACCOUNT_KINDS.filter((k) => k !== 'emoney');
@@ -733,11 +742,10 @@
       choose(guess);
       chooser.redraw();
     });
-    const currency = A.currencyButton(state.currency, (code) => { state.currency = code; fields.draw(); }, t('acc.currency'));
     const autoNote = el('div', { class: 'add-auto-note' }, el('p', { class: 'field-hint' }, t('acc.autoNote')),
       el('button', { type: 'button', class: 'text-btn add-auto-faq', onclick: () => A.openFaq('names') }, t('acc.autoFaq')));
     const form = el('form', { class: 'add-source', novalidate: true }, el('div', { class: 'add-name-row' }, chooser, input), autoNote, kinds, fields.node,
-      el('div', { class: 'add-row' }, currency, el('button', { type: 'submit', class: 'btn btn-secondary' }, t('common.add'))));
+      el('div', { class: 'add-row' }, el('button', { type: 'submit', class: 'btn btn-secondary btn-block' }, t('common.add'))));
     const refuse = (message, node) => { A.ui.toast(message, 'error'); A.ui.shake(node); };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
