@@ -266,11 +266,9 @@
     const reminderRow = el('label', { class: 'chip rem-chip reminder-link icon-only' }, A.icon('navReminder'), reminderSelect);
     const reminderHint = el('p', { class: 'field-hint rem-hint' });
     /* Mengaitkan pengingat yang masih berjalan sekaligus menyelesaikannya. */
-    let completes = true;
-    const doneToggle = A.ui.toggle(t('tx.reminderDone'), '', true, (v) => { completes = v; paintReminder(); });
-    doneToggle.classList.add('rem-done-toggle');
+    const completes = true;
     const reminderDiff = A.liveDiff();
-    const reminderBox = el('div', { class: 'rem-link-box' }, doneToggle, reminderHint, reminderDiff);
+    const reminderBox = el('div', { class: 'rem-link-box' }, reminderHint, reminderDiff);
     const newLink = () => !editing || tx.reminderId !== state.reminderId;
     const linkedNow = () => S.data.reminders.find((r) => r.id === state.reminderId);
     /* Dipanggil juga setiap nominal berubah. */
@@ -291,8 +289,7 @@
       reminderRow.classList.toggle('on', !!state.reminderId);
       reminderBox.hidden = reminderRow.hidden || !state.reminderId;
       const open = !!linked && window.ArusReminder.isOpen(linked) && newLink();
-      doneToggle.hidden = !open;
-      A.setText(reminderHint, !open ? t('tx.reminderKept') : completes ? A.linkOutcome(linked, state.date) : t('tx.reminderHint'));
+      A.setText(reminderHint, !open ? t('tx.reminderKept') : A.linkOutcome(linked, state.date));
       paintDiff();
     }
     function showReminders() {

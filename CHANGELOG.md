@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.38.3 (6 Des 2026), website saja
+- Transaksi yang ditautkan ke pengingat langsung menyelesaikan pengingat itu (pengeluaran, pemasukan, dan pindah dana). Sakelar Tandai Pengingat Selesai dihapus; keterangan di bawah baris tanggal menjelaskan hasilnya (selesai, atau jadwal berikutnya).
+- File berubah dibanding 1.38.2: form-transaksi.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.38.2 (6 Des 2026), website dan Apps Script 1.33.2
 - Tambah Transaksi: Hari Ini, tanggal, Bagi, dan tombol pengingat kini satu baris yang rapi. Pengingat berupa ikon saja (sama dengan ikon Pengingat di navigasi); namanya tampil sebagai keterangan saat disentuh.
 - Tombol Kemarin dihapus (pakai ikon kalender untuk tanggal lain).
