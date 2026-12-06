@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.25.0';
+const ARUS_VERSION = '1.28.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1155,6 +1155,13 @@ function handleNotif_(body, created) {
     }
   }
 
+  /* Debit bank dan top up dompet digital dari uang yang sama: satu Pindah Dana. */
+  const merged = mergeTopUp_(parsed, settings, masked);
+  if (merged) {
+    logNotif_(parsed.source, 'diabaikan', 'digabung', parsed.amount, masked, merged.id);
+    return { ok: true, status: 'ignored', reason: 'digabung' };
+  }
+
   const now = new Date();
   const tx = {
     id: Utilities.getUuid(),
@@ -1248,6 +1255,59 @@ function completePair_(pair, parsed) {
   if (account && toAccount) pair.review = false;
   pair.updatedAt = nowIso_();
   writeRow_(SHEETS.tx, pair._row, pair);
+}
+
+/*
+ * Top up dari rekening bank sering memunculkan dua notifikasi: bank melaporkan
+ * debit (top up + biaya admin) dan dompetnya melaporkan nominal top up. Dalam
+ * beberapa menit, selisih 1.000 dianggap biaya admin. Selisih nol juga
+ * digabung, tetapi diminta dicek.
+ */
+const TOPUP_MERGE_MINUTES = 3;
+const TOPUP_FEES = [1000, 0];
+const BANK_ACCOUNTS = ['mybca', 'livin', 'brimo', 'jenius'];
+
+function mergeTopUp_(parsed, settings, text) {
+  const isTopUp = function (t) { return t.type === 'pindah' && t.category === 'topup' && !!t.toAccount && BANK_ACCOUNTS.indexOf(t.toAccount) < 0 && !t.fee; };
+  const isDebit = function (t) { return t.type === 'pengeluaran' && BANK_ACCOUNTS.indexOf(t.account) >= 0 && !t.fee; };
+  const topUpNow = isTopUp(parsed);
+  if (!parsed.amount || (!topUpNow && !isDebit(parsed))) return null;
+  const limit = Date.now() - TOPUP_MERGE_MINUTES * 60000;
+  const recent = readAll_(SHEETS.tx).slice(-40).filter(function (t) {
+    return entryKind_(t.source) === 'auto' && t.source !== parsed.source && (t.currency || 'IDR') === 'IDR' && !t.toAmount && !t.reminderId &&
+      Date.parse(t.createdAt) >= limit && (topUpNow ? isDebit(t) : isTopUp(t));
+  });
+  let found = null;
+  let fee = 0;
+  TOPUP_FEES.some(function (value) {
+    const fits = recent.filter(function (t) {
+      const debit = topUpNow ? t : parsed;
+      const topUp = topUpNow ? parsed : t;
+      return Math.abs(debit.amount - topUp.amount - value) < 0.001 && (!topUp.account || topUp.account === debit.account);
+    });
+    if (!fits.length) return false;
+    found = fits[fits.length - 1];
+    fee = value;
+    return true;
+  });
+  if (!found) return null;
+  const debit = topUpNow ? found : parsed;
+  const topUp = topUpNow ? parsed : found;
+  const amount = topUp.amount;
+  const account = debit.account;
+  const toAccount = topUp.toAccount;
+  found.type = 'pindah';
+  found.category = 'topup';
+  found.amount = amount;
+  found.fee = fee;
+  found.account = account;
+  found.toAccount = toAccount;
+  found.review = !fee;
+  found.reminderId = '';
+  found.raw = str_([found.raw, text].filter(function (v) { return v; }).join(' || '), 1000);
+  found.updatedAt = nowIso_();
+  writeRow_(SHEETS.tx, found._row, found);
+  return found;
 }
 
 /**

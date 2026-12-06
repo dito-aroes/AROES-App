@@ -194,6 +194,9 @@ myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber 
 "Installment spending" (cicilan) diabaikan. Catatan manual dan otomatis dengan sumber dan nominal sama dalam
 30 menit ditandai Perlu Dicek.
 
+Debit rekening bank dan top up dompet digital yang masuk dalam 3 menit dengan selisih Rp1.000 dicatat sebagai
+satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis, digabung dan ditandai Perlu Dicek.
+
 **Pengaturan → Log Notifikasi** (website 1.26.1): tiap notifikasi yang dibaca aplikasi bisa dikoreksi.
 Yang tercatat punya **Koreksi transaksi**; yang diabaikan punya **Tambah transaksi**, dengan form
 terisi dari teksnya untuk kamu sesuaikan. Ada juga **Tambah pengingat** (1.27.0), misalnya untuk

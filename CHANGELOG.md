@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.28.0 (6 Des 2026), website dan Apps Script
+- Baru: kalau debit rekening bank dan top up dompet digital masuk berdekatan (3 menit) dan selisihnya
+  Rp1.000, keduanya dicatat sebagai satu Pindah Dana dengan biaya admin Rp1.000. Contoh: myBCA terdebit
+  Rp1.500 dan GoPay top up Rp500. Urutan notifikasinya bebas.
+- Kalau nominalnya sama persis, keduanya juga digabung (biaya 0), tetapi diminta dicek.
+- Transaksi yang sudah tercatat sebelum server diperbarui tidak diubah.
+- File berubah dibanding 1.27.1: server/Code.gs; i18n.js, sw.js, util.js, panduan.js, PDF panduan. README.
+
 ## 1.27.1 (6 Des 2026), website saja
 - Ubah: di Log Notifikasi, tombolnya jadi "Tambah transaksi" dan "Tambah pengingat", berdampingan dalam satu
   baris (kiri dan kanan). Notifikasi yang transaksinya sudah ada menampilkan "Koreksi transaksi" di kiri.

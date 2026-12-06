@@ -1865,6 +1865,7 @@
     'reason.tanpa_nominal': ['tidak ada nominal', 'no amount'],
     'reason.tidak_dikenali': ['tidak dikenali', 'not recognised'],
     'reason.duplikat': ['duplikat', 'duplicate'],
+    'reason.digabung': ['digabung jadi satu Pindah Dana', 'merged into one Fund Transfer'],
     'reason.kosong': ['kosong', 'empty'],
     'reason.perlu_dicek': ['perlu dicek', 'needs review'],
     'reason.mata_uang': ['mata uang sumber dana bukan IDR', 'the source currency is not IDR'],
