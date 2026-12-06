@@ -91,7 +91,26 @@
 
   A.icon = function (name, className) {
     return A.svg('svg', { viewBox: '0 0 24 24', class: 'icon ' + (className || ''), 'aria-hidden': 'true', focusable: 'false' },
-      A.svg('path', { d: ICONS[name] || ICONS.tag }));
+      A.svg('path', { d: ICONS[name] || (A.iconPack && A.iconPack[name]) || ICONS.tag }));
+  };
+
+  /* Pilih ikon dari kumpulan ikon (Lucide) untuk kategori buatan sendiri. */
+  A.pickIcon = function (current, onPick) {
+    const t = A.t;
+    const el = A.el;
+    const names = ['tag'].concat(Object.keys(A.iconPack || {}));
+    const search = el('input', { type: 'text', placeholder: t('cat.icoSearch'), 'aria-label': t('cat.icoSearch'), autocapitalize: 'off', autocorrect: 'off' });
+    const grid = el('div', { class: 'icon-grid' });
+    let sheet = null;
+    const paint = () => {
+      const q = search.value.trim().toLowerCase();
+      const shown = names.filter((n) => !q || n.indexOf(q) >= 0);
+      grid.replaceChildren(...(shown.length ? shown.map((n) => el('button', { type: 'button', class: 'icon-cell' + (n === (current || 'tag') ? ' on' : ''), 'aria-label': n, title: n, onclick: () => { sheet.close(); onPick(n); } }, A.icon(n)))
+        : [el('p', { class: 'field-hint' }, t('cat.icoNone'))]));
+    };
+    search.addEventListener('input', paint);
+    paint();
+    sheet = A.ui.sheet({ title: t('cat.icoPick'), className: 'sheet-form sheet-pickicon', body: [search, grid] });
   };
 
   const BUILT_IN = {
@@ -265,7 +284,7 @@
     const base = (BUILT_IN[type] || []).map((c) => ({ id: c[0], icon: c[1], name: A.lang === 'en' ? c[3] : c[2] }));
     const custom = ((settings && settings.customCategories) || [])
       .filter((c) => c.type === type)
-      .map((c) => ({ id: c.id, icon: 'tag', name: c.name, custom: true }));
+      .map((c) => ({ id: c.id, icon: c.icon || 'tag', name: c.name, custom: true }));
     if (!custom.length) return base;
     const other = base.findIndex((c) => c.id === 'lainnya');
     base.splice(other < 0 ? base.length : other, 0, ...custom);

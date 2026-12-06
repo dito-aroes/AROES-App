@@ -35,9 +35,9 @@
   --expense-text: #ff9478;
   --category: #3f93e0;
   --warn: #f0c05a;
-  --amt-in: #5fd08a;
-  --amt-out: #e58a8a;
-  --amt-move: #ebc76b;
+  --amt-in: #47f2a0;
+  --amt-out: #ff7585;
+  --amt-move: #ffd54f;
   --danger: #ff7a7a;
   --glass: rgba(10, 18, 36, 0.76);
   --glass-line: rgba(180, 210, 255, 0.11);
@@ -503,7 +503,8 @@ input.invalid { border-color: var(--danger) !important; }
 .tx-amount.pemasukan { color: var(--amt-in); }
 .tx-amount.pengeluaran { color: var(--amt-out); }
 .tx-amount.pindah { color: var(--amt-move); }
-.tx-amount.pemasukan, .tx-amount.pengeluaran, .tx-amount.pindah { font-weight: 400; }
+.tx-amount.pemasukan, .tx-amount.pengeluaran, .tx-amount.pindah { font-weight: 600; text-shadow: 0 0 9px color-mix(in srgb, currentColor 45%, transparent); }
+:root[data-theme="light"] .tx-amount.pemasukan, :root[data-theme="light"] .tx-amount.pengeluaran, :root[data-theme="light"] .tx-amount.pindah { text-shadow: none; }
 .tx-fee { font-size: 12px; color: var(--faint); white-space: nowrap; }
 
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 22px; border: 1px dashed var(--line-strong); border-radius: 20px; }
@@ -1047,7 +1048,9 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .keypad { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; }
 .keypad .key { grid-column: span 4; display: grid; place-items: center; height: 42px; border-radius: 14px; background: var(--surface-2); font-family: var(--font-number); font-size: 22px; font-weight: 550; user-select: none; -webkit-user-select: none; }
 .keypad .key.quarter { grid-column: span 3; }
-.keypad .key:active { background: var(--surface-3); transform: scale(0.97); }
+.keypad .key { background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); border: 1px solid rgba(85, 170, 238, 0.5); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), 0 0 9px rgba(70, 160, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12); transition: transform 0.08s, box-shadow 0.12s, border-color 0.12s; }
+.keypad .key:active { background: var(--surface-2); border-color: #86ccff; transform: translateY(2px); box-shadow: 0 0 14px rgba(85, 170, 238, 0.55), inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+:root[data-theme="light"] .keypad .key { border-color: rgba(30, 110, 200, 0.45); box-shadow: 0 2px 0 rgba(16, 26, 48, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
 .sheet-tx .keypad .key { height: 40px; }
 .sheet.typing .keypad { display: none; }
 
@@ -1833,9 +1836,10 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .log-top .field-hint { margin: 0; }
 /* Nomor rekening: satu baris kecil. */
 .acct-line { padding: 4px 4px 4px 10px; border-radius: 10px; min-height: 0; }
-.acct-text { flex-direction: row; align-items: baseline; gap: 6px; }
-.acct-text small { font-size: 11px; }
-.acct-no { font-size: 12.5px; font-weight: 550; letter-spacing: 0.02em; color: var(--muted); }
+.acct-text { flex-direction: row; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; margin-right: 0; }
+.acct-text small { font-size: 11px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-no { font-size: 12.5px; font-weight: 550; letter-spacing: 0.01em; color: var(--muted); white-space: nowrap; flex: none; overflow-wrap: normal; margin-left: auto; }
+@media (max-width: 360px) { .acct-no { font-size: 11.5px; } }
 .acct-line .btn.copy { min-height: 30px; width: 34px; padding: 0; border-radius: 9px; }
 .acct-line .btn.copy .icon { width: 15px; height: 15px; }
 .list .acct-line { margin: 0 10px 10px 66px; }
@@ -1845,6 +1849,29 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .fold-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--faint); }
 .fold-meta .icon { width: 18px; height: 18px; transition: transform 0.18s; }
 .fold.closed .fold-meta .icon { transform: rotate(-90deg); }
-.fold.closed .fold-body { display: none; }
-.fold-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Lipatan bergerak mulus: tinggi dianimasikan lewat baris grid. */
+.fold-body { display: grid; grid-template-rows: 1fr; min-width: 0; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s; }
+.fold-in { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: 2px; margin: -2px; opacity: 1; transition: opacity 0.22s ease; }
+.fold.closed .fold-body { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s linear 0.32s; }
+.fold.closed .fold-in { opacity: 0; }
+.fx-fold .insight-fold-in { padding: 2px; margin: -2px; }
+.fx-fold { margin-top: 0; }
+/* <details> mulus. */
+.smooth > .dt-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s linear 0.32s; }
+.smooth.dt-open > .dt-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.32s cubic-bezier(0.25, 0.75, 0.25, 1), visibility 0s; }
+.dt-in { min-height: 0; min-width: 0; overflow: hidden; opacity: 0; transition: opacity 0.22s ease; }
+.smooth.dt-open > .dt-body > .dt-in { opacity: 1; }
+.filters.smooth:not(.dt-open) > summary::after { transform: rotate(45deg) translate(-2px, -2px); }
+.filters.smooth.dt-open > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.guide-section.smooth:not(.dt-open) > summary::after { transform: rotate(45deg); }
+.guide-section.smooth.dt-open > summary::after { transform: rotate(225deg); }
+.dev-fold.smooth:not(.dt-open) summary .icon { transform: rotate(90deg); }
+.dev-fold.smooth.dt-open summary .icon { transform: rotate(-90deg); }
+/* Pilih ikon. */
+.icon-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.icon-cell { display: grid; place-items: center; min-height: 48px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-3); color: var(--text); }
+.icon-cell .icon { width: 22px; height: 22px; }
+.icon-cell.on { border-color: rgba(98, 180, 241, 0.8); background: rgba(58, 150, 228, 0.24); }
+.icon-pick-btn { border: 1px solid var(--line-strong); background: var(--surface-3); color: var(--text); flex: none; }
+.removable .removable-text { flex: 1 1 auto; min-width: 0; }
 .fold-action { align-self: flex-end; }

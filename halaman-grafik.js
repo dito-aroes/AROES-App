@@ -14,11 +14,16 @@
 
   function tableToggle(key, build) {
     const t = A.t;
-    const holder = el('div');
+    const content = el('div', { class: 'insight-fold-in' });
+    const fold = el('div', { class: 'insight-fold' }, content);
+    const holder = el('div', null, null, fold);
     const button = A.linkButton('', () => { view.tables[key] = !view.tables[key]; draw(); });
+    holder.prepend(button);
+    let built = false;
     const draw = () => {
       button.textContent = t(view.tables[key] ? 'charts.hideTable' : 'charts.table');
-      holder.replaceChildren(button, view.tables[key] ? build() : '');
+      if (view.tables[key] && !built) { content.replaceChildren(build()); built = true; }
+      fold.classList.toggle('open', !!view.tables[key]);
     };
     draw();
     return holder;

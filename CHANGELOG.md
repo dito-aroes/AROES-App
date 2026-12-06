@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.34.0 (6 Des 2026), website dan Apps Script 1.32.0
+- Ikon kategori buatan sendiri: di Pengaturan, Kategori, pilih dari 267 ikon (Lucide, lisensi ISC), dengan pencarian.
+  Ikon tersimpan di server (Apps Script 1.32.0, file Code saja).
+- Keypad lebih berkedalaman dengan bingkai biru neon.
+- Animasi lipat mulus: bagian Dana dan Aset, Filter, Tampilkan Tabel, kotak Mata Uang Asing, dan semua "tampilkan semua".
+- Riwayat: nominal lebih bernuansa neon dan huruf lebih tebal sedikit (600).
+- Nomor rekening selalu satu baris; labelnya yang dipendekkan.
+- Dana: keterangan top up dompet digital kini bagian dari bagian Dompet Digital, jadi ikut tersembunyi saat dilipat.
+- File berubah dibanding 1.33.1: server/Code.gs, halaman-dana.js, ikonpak.js (baru), styles.css, kategori.js, halaman-atur.js,
+  halaman-beranda.js, halaman-grafik.js, form-transaksi.js, ui.js, app.js, i18n.js, index.html, sw.js, util.js, panduan.js, PDF panduan.
+  README.
+
 ## 1.33.1 (6 Des 2026), website saja
 - Riwayat: nominal berwarna sesuai jenisnya (pemasukan hijau, pengeluaran merah lembut, pindah dana kuning) dan hurufnya
   lebih tipis.

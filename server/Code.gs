@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.31.0';
+const ARUS_VERSION = '1.32.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1425,7 +1425,7 @@ function updateSettings_(patch) {
   if (patch.customCategories !== undefined) {
     s.customCategories = limitCustom_(s.customCategories, (Array.isArray(patch.customCategories) ? patch.customCategories : [])
       .filter(function (c) { return c && /^c_[a-z0-9]{4,20}$/.test(c.id) && TX_TYPES.indexOf(c.type) >= 0 && str_(c.name, 24); })
-      .map(function (c) { return { id: c.id, name: str_(c.name, 24), type: c.type }; }), function (c) { return CUSTOM_LIMIT[c.type]; });
+      .map(function (c) { return { id: c.id, name: str_(c.name, 24), type: c.type, icon: /^[a-z0-9-]{1,32}$/.test(String(c.icon || '')) ? String(c.icon) : '' }; }), function (c) { return CUSTOM_LIMIT[c.type]; });
   }
   if (patch.assetKinds !== undefined) {
     s.assetKinds = limitCustom_(s.assetKinds, (Array.isArray(patch.assetKinds) ? patch.assetKinds : [])

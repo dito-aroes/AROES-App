@@ -194,7 +194,7 @@
      rilis yang mengubah .gs dengan fitur baru menambah satu baris di sini. Rilis
      yang hanya perbaikan tidak perlu: teks bawaan yang tampil. */
   const WHATS_NEW = [
-    ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
+    ['1.32.0', 'new.catIcons'], ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
     ['1.24.0', 'new.spaylater'], ['1.23.0', 'new.cardBill'], ['1.21.0', 'new.order'], ['1.20.0', 'new.weekly']
   ];
   const WHATS_NEW_SHOWN = 4;
@@ -248,7 +248,7 @@
   /* Pembaruan website: sekali per versi baru, berisi yang baru per halaman. Rilis
      yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
   const WEB_NEW = [
-    ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts']
+    ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts'], ['1.34.0', 'add', 'web.keypad'], ['1.34.0', 'add', 'web.catIcons']
   ];
   function promptWeb() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;
@@ -741,6 +741,7 @@
 
   function start() {
     buildShell();
+    A.ui.smoothDetails();
     A.refresh();
     updateDevice();
     openPending();

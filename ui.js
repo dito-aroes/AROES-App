@@ -299,6 +299,34 @@
     return ok;
   };
 
+  /* Semua <details> membuka dan menutup dengan mulus: isinya dibungkus lalu dianimasikan. */
+  function smooth(d) {
+    if (d.classList.contains('smooth')) return;
+    const summary = Array.from(d.children).find((c) => c.tagName === 'SUMMARY');
+    if (!summary) return;
+    d.classList.add('smooth');
+    const kids = Array.from(d.childNodes).filter((n) => n !== summary);
+    const inner = el('div', { class: 'dt-in' });
+    inner.append(...kids);
+    d.append(el('div', { class: 'dt-body' }, inner));
+    if (d.open) d.classList.add('dt-open');
+    summary.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (d.classList.contains('dt-open')) {
+        d.classList.remove('dt-open');
+        setTimeout(() => { if (!d.classList.contains('dt-open')) d.removeAttribute('open'); }, 330);
+      } else {
+        d.setAttribute('open', '');
+        requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('dt-open')));
+      }
+    });
+  }
+  UI.smoothDetails = function () {
+    const scan = (root) => { if (root.querySelectorAll) { if (root.matches && root.matches('details')) smooth(root); root.querySelectorAll('details').forEach(smooth); } };
+    scan(document);
+    new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) scan(n); }))).observe(document.body, { childList: true, subtree: true });
+  };
+
   UI.numberLine = function (account) {
     return el('div', { class: 'acct-line' },
       el('span', { class: 'acct-text' }, el('small', null, A.numberLabel(account.id)), el('span', { class: 'acct-no' }, account.number)),

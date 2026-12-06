@@ -116,7 +116,7 @@
       A.savePrefs();
     });
     section.append(el('div', { class: 'section-head' }, el('h2', null, head)),
-      el('div', { class: 'fold-body' }, action ? el('div', { class: 'fold-action' }, action) : null, content));
+      el('div', { class: 'fold-body' }, el('div', { class: 'fold-in' }, action ? el('div', { class: 'fold-action' }, action) : null, content)));
     return section;
   };
   A.linkButton = (label, onClick) => el('button', { type: 'button', class: 'text-btn', onclick: onClick }, label);

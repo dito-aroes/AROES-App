@@ -201,6 +201,9 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
+**Ikon kategori** (website 1.34.0, Apps Script 1.32.0): Pengaturan, Kategori, ketuk ikon di samping nama untuk memilih dari
+267 ikon. Ikon berasal dari Lucide (https://lucide.dev), lisensi ISC, hak cipta Lucide Icons and Contributors.
+
 **Warna nominal di Riwayat** (website 1.33.1): pemasukan hijau, pengeluaran merah lembut, pindah dana kuning.
 
 **Biaya cepat tambahan** (website 1.33.0): Pengaturan, Pencatatan, isi biaya admin lain (paling banyak 4, di perangkat ini).

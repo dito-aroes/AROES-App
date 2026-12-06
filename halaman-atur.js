@@ -39,8 +39,9 @@
   const block = (title, hint, ...content) => el('div', { class: 'row-block' },
     title ? el('span', { class: 'row-title' }, title) : null, hint ? el('span', { class: 'row-hint' }, hint) : null, content);
   const button = (label, onClick, style, icon) => el('button', { type: 'button', class: 'btn ' + (style || 'btn-secondary'), onclick: onClick }, icon ? A.icon(icon) : null, label);
-  const removable = (label, sub, onRemove) => el('li', { class: 'removable' },
-    el('span', null, label, sub ? el('small', null, sub) : null),
+  const removable = (label, sub, onRemove, lead) => el('li', { class: 'removable' },
+    lead || null,
+    el('span', { class: 'removable-text' }, label, sub ? el('small', null, sub) : null),
     el('button', { type: 'button', class: 'icon-btn', 'aria-label': A.t('common.remove') + ' ' + label, onclick: onRemove }, A.icon('close')));
 
   function addRow(controls, onAdd) {
@@ -87,6 +88,14 @@
     tabs.classList.add('choice-tabs');
     const name = el('input', { type: 'text', maxlength: '18', class: 'choice-name', placeholder: t('choice.name'), 'aria-label': t('choice.name'), value: draft.catName });
     name.addEventListener('input', () => { draft.catName = name.value; });
+    /* Ikon kategori buatan sendiri; disimpan di server mulai Apps Script 1.32.0. */
+    const iconButton = (name, onPick) => el('button', {
+      type: 'button', class: 'icon-btn icon-pick-btn', 'aria-label': t('cat.icoPick'),
+      onclick: () => {
+        if (A.serverTooOld(A.store.data.version, A.SERVER_CATICON)) return A.ui.toast(t('cat.icoOld'), 'error', 6000);
+        A.pickIcon(name, onPick);
+      }
+    }, A.icon(name || 'tag'));
     return [
       el('p', { class: 'row-hint' }, t('choice.hint')),
       tabs,
@@ -96,8 +105,8 @@
         if (used) return A.ui.toast(t('choice.assetUsed', { n: used }), 'error', 6000);
         const yes = await A.ui.confirm({ title: t('set.catDeleteTitle', { name: c.name }), text: t(asset ? 'choice.assetDeleteText' : 'set.catDeleteText') });
         if (yes) store(latest().filter((x) => x.id !== c.id));
-      }))) : null,
-      list.length >= limit ? el('p', { class: 'field-hint choice-full' }, t('choice.full')) : addRow([name], () => {
+      }, asset ? null : iconButton(c.icon, (n) => store(latest().map((x) => (x.id === c.id ? Object.assign({}, x, { icon: n }) : x))))))) : null,
+      list.length >= limit ? el('p', { class: 'field-hint choice-full' }, t('choice.full')) : addRow(asset ? [name] : [iconButton(draft.catIcon, (n) => { draft.catIcon = n; A.refresh(); }), name], () => {
         const value = name.value.trim();
         if (!value) { A.ui.toast(t('choice.err'), 'error'); return A.ui.shake(name); }
         const taken = (asset ? A.assetKinds().map(A.assetKindName) : A.categoryList(kind, A.store.data.settings).map((c) => c.name));
@@ -105,7 +114,9 @@
         const id = (asset ? 'k_' : 'c_') + A.uid().replace(/[^a-z0-9]/g, '').slice(0, 12);
         draft.catName = '';
         name.blur();
-        store(latest().concat({ id: id, name: value, type: kind }));
+        const icon = asset || !draft.catIcon || draft.catIcon === 'tag' ? '' : draft.catIcon;
+        draft.catIcon = '';
+        store(latest().concat(icon ? { id: id, name: value, type: kind, icon: icon } : { id: id, name: value, type: kind }));
       })
     ];
   }

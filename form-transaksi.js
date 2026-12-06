@@ -358,7 +358,8 @@
         showAmount();
       }
     }, t('fx.toggle'));
-    const fxBox = el('div', { class: 'fx-box' }, fxToggle, fxFields);
+    const fxWrap = el('div', { class: 'insight-fold fx-fold' }, el('div', { class: 'insight-fold-in' }, fxFields));
+    const fxBox = el('div', { class: 'fx-box' }, fxToggle, fxWrap);
     /* Nominal asing diisi: nominal sumber dana mengikuti kurs, ditandai otomatis. */
     function fxFromForeign() {
       const foreign = fxInput.amount();
@@ -374,7 +375,7 @@
     fxInput.addEventListener('blur', () => setTimeout(() => sheet.panel.classList.remove('typing'), 150));
     function paintFx() {
       fxBox.hidden = state.type === 'pindah';
-      fxFields.hidden = !state.fx.on;
+      fxWrap.classList.toggle('open', !!state.fx.on);
       fxToggle.classList.toggle('on', state.fx.on);
       fxToggle.setAttribute('aria-pressed', state.fx.on ? 'true' : 'false');
       if (!state.fx.on) return;

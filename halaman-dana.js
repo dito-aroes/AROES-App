@@ -867,7 +867,7 @@
               el('p', { class: 'field-hint' }, t('credit.excluded'))) : null;
           }
           const own = rows.map((r, i) => (sectionOf(r.account) === x.key ? accountRow(data, r.account, r.balance, widths[i], today) : null)).filter(Boolean);
-          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, el('ul', { class: 'list' }, own)) : null;
+          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, el('ul', { class: 'list' }, own), x.key === 'ewallet' ? el('p', { class: 'footnote' }, t('acc.walletNote')) : null) : null;
         })
       ];
       const side = [
@@ -878,7 +878,7 @@
             el('button', { type: 'button', class: 'fund off', dataset: { account: a.id }, onclick: () => A.openAccountSheet(a.id) },
               A.icons.node(A.icons.account(a.id), a.icon),
               el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, a.name))))))) : null,
-        el('p', { class: 'footnote' }, t('acc.walletNote'))
+        rows.some((r) => sectionOf(r.account) === 'ewallet') ? null : el('p', { class: 'footnote' }, t('acc.walletNote'))
       ];
       root.replaceChildren(...top.concat(A.columns(main, side)));
     }
