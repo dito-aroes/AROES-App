@@ -37,6 +37,12 @@
     }, c)));
   }
 
+  /* Pilihan mata uang dan Atur Urutan berbagi satu baris. */
+  function toolbar(chips, sort) {
+    if (!chips && !sort) return null;
+    return el('div', { class: 'chart-toolbar' }, chips, sort);
+  }
+
   function pageTabs() {
     const t = A.t;
     const tabs = A.ui.segmented([{ value: 'dana', label: t('asset.tabFunds') }, { value: 'aset', label: t('asset.tabAssets') }],
@@ -545,10 +551,9 @@
 
       root.replaceChildren(...[
         pageTabs(),
-        currencyChips(codes, code),
         ...A.columns([
           A.periodBar(() => { view.mode = ''; A.refresh(); }),
-          sortBar,
+          toolbar(currencyChips(codes, code), sortBar),
           ...ordered.slice(0, Math.ceil(ordered.length / 2)).map((x) => x.node)
         ], ordered.slice(Math.ceil(ordered.length / 2)).map((x) => x.node))
       ].filter(Boolean));

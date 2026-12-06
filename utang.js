@@ -215,6 +215,7 @@
 
   /* ---------- Kartu di Beranda ---------- */
   A.friendsCard = function () {
+    watchOwed();
     const open = A.openDebts('they');
     if (!open.length) return null;
     const code = open[0].currency;
@@ -408,11 +409,29 @@
     saveAsked(asked);
     A.store.enqueueMany(ops);
   };
+  /* Talangan teman versi lama dipindahkan satu kali menjadi satu utang "Talangan lama" per mata uang
+     di Teman yang Berutang. Catatan lamanya tetap di Riwayat, jadi saldo dan total dana tidak berubah. */
+  const migrated = new Set();
+  A.migrateOwed = function () {
+    const S = A.store;
+    if (!S.data || A.isDemo || A.serverTooOld(S.data.version, '1.33.0')) return;
+    const found = A.insights.owed(S.data.transactions || [], A.accountInfo('talangan', S.data.settings)).filter((x) => x.balance > 0);
+    const now = new Date().toISOString();
+    const ops = [];
+    found.forEach((x) => {
+      const billId = 'legacy_' + x.currency;
+      if (migrated.has(billId) || (S.data.debts || []).some((d) => d.billId === billId)) return;
+      migrated.add(billId);
+      ops.push({ type: 'debtAdd', debt: { id: A.uid(), billId: billId, txId: '', title: t('owed.legacy'), date: A.today(), friend: t('owed.legacy'), direction: 'they', amount: x.balance, paid: 0, payments: [], currency: x.currency, status: 'open', createdAt: now, updatedAt: now } });
+    });
+    if (ops.length) S.enqueueMany(ops);
+  };
   let watching = false;
   const watchOwed = () => {
     if (watching) return;
     watching = true;
-    A.store.subscribe(() => { setTimeout(() => { try { A.flagOwedMatches(); } catch (e) { /* tidak mengganggu aplikasi */ } }, 0); });
+    A.store.subscribe(() => { setTimeout(() => { try { A.flagOwedMatches(); A.migrateOwed(); } catch (e) { /* tidak mengganggu aplikasi */ } }, 0); });
+    setTimeout(() => { try { A.migrateOwed(); } catch (e) { /* tidak mengganggu aplikasi */ } }, 0);
   };
   A.unlinkPayment = function (txId) {
     const ops = (A.store.data.debts || []).filter((x) => x.payments.some((p) => p.txId === txId))

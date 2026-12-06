@@ -50,7 +50,7 @@
   /* Dari nota yang sudah diperiksa menjadi daftar perubahan. */
   A.receiptOps = function (s, existing, time) {
     const mine = A.receiptShare(s);
-    const others = s.payAll ? Math.max(0, A.cents(A.receiptTotal(s) - mine)) : 0;
+    const others = 0;
     const now = new Date().toISOString();
     const currency = s.currency || A.BASE;
     const note = s.items.filter((i) => i.mine && i.name.trim())
@@ -65,17 +65,6 @@
       };
     delete expense.attachments;
     const ops = [{ type: existing ? 'txUpdate' : 'txAdd', tx: expense }];
-    if (others > 0) {
-      /* Waktu catat disamakan dengan pengeluarannya, supaya aturan saldo awal sama. */
-      ops.push({
-        type: 'txAdd',
-        tx: {
-          id: A.uid(), date: expense.date, time: expense.time || '', type: 'pindah', amount: others, fee: 0, category: 'antar_rekening',
-          account: s.account, toAccount: 'talangan', currency: currency, note: A.t('scan.owedNote', { name: expense.merchant || A.t('scan.receipt') }),
-          source: 'foto', merchant: '', review: false, createdAt: expense.createdAt || now, updatedAt: now, raw: ''
-        }
-      });
-    }
     return { ops: ops, expense: expense, others: others };
   };
 
@@ -198,10 +187,10 @@
     const read = ctx.result.receipt;
     const s = ctx.state.receipt || (ctx.state.receipt = {
       merchant: read.merchant || '', date: ctx.result.date,
-      items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, mine: false, units: 1, portion: 1 })),
+      items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, mine: true, units: i.qty > 1 ? i.qty : 1, portion: 1 })),
       tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
       total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
-      account: defaultAccount(ctx.account || ctx.result.account), payAll: true, keep: !!ctx.image, duplicate: 'update',
+      account: defaultAccount(ctx.account || ctx.result.account), payAll: false, keep: !!ctx.image, duplicate: 'update',
       split: { on: false, members: [], payer: 'me', due: '', dueTouched: false, serial: 1 }
     });
     s.currency = currencyFor(s.account);
@@ -251,9 +240,7 @@
       const own = el('strong', { class: 'item-own' });
       const extra = el('div', { class: 'item-extra' }, counter, el('div', { class: 'item-share' }, portion, own));
       const sync = () => {
-        row.classList.toggle('mine', item.mine);
-        extra.hidden = !item.mine;
-        counter.hidden = item.qty < 2;
+                counter.hidden = item.qty < 2;
         units.textContent = String(item.units);
         ofQty.textContent = t('scan.ofQty', { n: item.qty });
         fewer.disabled = item.units <= 1;
@@ -275,11 +262,10 @@
       if (who) unit.addEventListener('input', () => { item.amount = rounded(s, unit.amount() * item.qty); amount.setAmount(item.amount); update(); who.refresh(); });
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
       row.append(...[
-        s.split.on ? null : checkbox(item.mine, t('scan.mine', { name: label() }), (v) => { item.mine = v; sync(); update(); }),
         name,
         el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
         el('div', { class: 'item-line' }, ...(s.split.on ? [qty, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '×'), unit, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '='), amount] : [qty, unit, amount])),
-        who || extra].filter(Boolean));
+        who].filter(Boolean));
       sync();
       return row;
     }
@@ -299,7 +285,7 @@
     const splitTotals = el('div', { class: 'split-totals' });
     const splitBox = el('div', { class: 'tx-block split-box' }, el('div', { class: 'section-head' }, el('h3', null, t('split.members'))), el('p', { class: 'field-hint' }, t('split.membersHint')),
       membersRow, payerBox, dueField, splitHint, splitTotals);
-    const pickTitle = el('h3', null, t('scan.pickMine'));
+    const pickTitle = el('h3', null, t('scan.itemsHead'));
     const normalOnly = [];
     const defaultDue = () => (A.isDate(s.date) ? A.addDays(s.date, 7) : '');
 
@@ -382,7 +368,7 @@
       normalOnly.forEach((node) => { node.hidden = sp.on; });
       accountRow.hidden = sp.on && sp.payer !== 'me';
       dueField.hidden = !(sp.on && sp.payer !== 'me');
-      pickTitle.textContent = sp.on ? t('split.assign') : t('scan.pickMine');
+      pickTitle.textContent = sp.on ? t('split.assign') : t('scan.itemsHead');
       membersRow.replaceChildren(...[
         el('div', { class: 'split-member me' }, face('me'), el('small', null, t('shared.you'))),
         ...sp.members.map((m) => el('button', { type: 'button', class: 'split-member', 'aria-label': t('split.editMember') + ': ' + m.name, onclick: () => editMember(m) }, A.friendAvatar(m.name), el('small', null, m.name))),
@@ -426,7 +412,7 @@
       totalInput.placeholder = A.groupDigits(counted);
       mismatch.hidden = !(s.items.length && s.total && Math.abs(counted - s.total) > 1);
       A.setText(mismatch, t('scan.mismatch', { sum: fmt(counted), total: fmt(s.total) }));
-      payBox.hidden = sp.on || !(mine > 0 && all > mine);
+      payBox.hidden = true;
       A.setText(payHint, s.payAll ? t('scan.payAllOn', { amount: fmt(Math.max(0, all - mine)) }) : t('scan.payAllOff'));
       A.setText(foot.submit, sp.on ? t('split.save') : mine > 0 ? t('scan.saveShare', { amount: fmt(mine) }) : t('common.save'));
       foot.error.textContent = '';
@@ -447,7 +433,6 @@
     const category = el('select', { value: s.category }, categories.map((c) => el('option', { value: c.id }, c.name)));
     category.addEventListener('change', () => { s.category = category.value; });
     const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = currencyFor(id); draw(); });
-    const tickAll = (value) => { s.items.forEach((i) => { i.mine = value; i.units = value ? i.qty : 1; i.portion = 1; }); draw(); };
 
     function saveSplit() {
       if (!s.items.length) return foot.fail(t('scan.noItems'), list);
@@ -492,10 +477,6 @@
         A.serverTooOld(S.data.version, '1.33.0') ? null : el('div', { class: 'chip-row split-switch' }, toggleChip),
         splitBox,
         el('div', { class: 'section-head' }, pickTitle),
-        s.items.length ? tagged(el('p', { class: 'field-hint' }, t('scan.pickHint'))) : null,
-        s.items.length > 1 ? tagged(el('div', { class: 'chip-row' },
-          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(true) }, t('scan.allMine')),
-          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(false) }, t('scan.noneMine')))) : null,
         empty, list,
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),
         el('div', { class: 'sum-rows' },

@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.39.0 (6 Des 2026), website saja
+- Utang teman disatukan di Teman yang Berutang (Beranda). Bagian Talangan Teman di Dana dan pilihan Talangan teman di Pindah Dana dihapus. Saldo Talangan lama dipindahkan satu kali menjadi satu utang bernama Talangan lama per mata uang; catatan lamanya tetap di Riwayat, jadi saldo dan total dana tidak berubah.
+- Catat dari Foto tanpa Split Bill: seluruh nota adalah pengeluaranmu. Kotak centang milikku, pengatur jumlah dan patungan, serta Aku yang Bayar Seluruh Nota dihapus; untuk berbagi pakai Split Bill.
+- Charts: pilihan mata uang berbagi satu baris dengan Atur Urutan, tanpa baris kosong.
+- Perbaikan: Bantuan dan FAQ kosong di 1.38.4 dan 1.38.5 karena faq.js tertimpa isi i18n.js; datanya dipulihkan, dan teks FAQ Split Bill diperbarui.
+- File berubah dibanding 1.38.5: foto.js, utang.js, halaman-dana.js, halaman-grafik.js, form-transaksi.js, demo.js, faq.js, i18n.js, styles.css, app.js, panduan.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.38.5 (6 Des 2026), website saja
 - Tombol X untuk menghapus item di Catat dari Foto kini berwarna merah (warna bahaya yang sama dengan bagian lain aplikasi).
 - File berubah dibanding 1.38.4: styles.css, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.

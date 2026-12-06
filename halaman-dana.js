@@ -3,7 +3,7 @@
  * File   : halaman-dana.js
  * Fungsi : Menu Dana: total semua sumber dana, rincian per sumber, mata
  *          uang tiap sumber, isi saldo saat ini (ketik atau dari
- *          screenshot), pindah dana, talangan teman dari split bill, dan
+ *          screenshot), pindah dana, dan
  *          tambah sumber dana. Cek saldo dan top up kartu e-money ada di
  *          kartu.js.
  * ===================================================================== */
@@ -21,88 +21,6 @@
   const isUsed = (id) => A.store.data.transactions.some((t) => A.insights.involves(t, id));
   const nameTaken = (name, exceptId) => A.accountList(A.store.data.settings)
     .some((a) => a.id !== exceptId && (a.name.toLowerCase() === name.toLowerCase() || a.short.toLowerCase() === name.toLowerCase()));
-
-  /* ---------- Talangan teman ---------- */
-  /* Per mata uang; "pending" hanya yang masih harus dibayar teman. */
-  const owedList = () => A.insights.owed(A.store.data.transactions, A.accountInfo('talangan', A.store.data.settings));
-  const owedPending = () => owedList().filter((x) => x.balance > 0);
-  const owedIn = (code) => (owedList().find((x) => x.currency === code) || { balance: 0 }).balance;
-  const owedText = (list) => list.map((x) => A.money(x.balance, x.currency)).join(', ');
-
-  /* Uang dari teman: sebesar talangan menjadi pindah dana, kelebihannya
-     tetap pemasukan. */
-  A.owedRepayment = function (income, owed) {
-    const received = A.cents(income.amount - (income.fee || 0));
-    const back = Math.min(received, owed);
-    const base = Object.assign({}, income, { fee: 0, review: false, toAmount: 0, toCurrency: '', updatedAt: new Date().toISOString() });
-    delete base.attachments;
-    const ops = [{ type: 'txUpdate', tx: Object.assign({}, base, { type: 'pindah', category: 'antar_rekening', account: 'talangan', toAccount: income.account, amount: back }) }];
-    if (received > back) ops.push({ type: 'txAdd', tx: Object.assign({}, base, { id: A.uid(), amount: A.cents(received - back), raw: '' }) });
-    return ops;
-  };
-
-  function openOwed() {
-    const t = A.t;
-    const S = A.store;
-    let sheet = null;
-    const numbers = el('div', { class: 'acc-summary' });
-    const picker = el('div', { class: 'owed-pick', hidden: true });
-    const paidBack = el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: () => { picker.hidden = false; paidBack.hidden = true; drawPicker(); } }, t('owed.received'));
-
-    function showNumbers() {
-      const pending = owedPending();
-      numbers.replaceChildren(el('div', null,
-        el('div', { class: 'hero-label' }, A.eyeLabel(t(pending.length ? 'owed.pending' : 'owed.settled'))),
-        pending.length ? pending.map((x) => A.bigMoney(x.balance, x.currency)) : A.bigMoney(0, A.mainCurrency()),
-        el('p', { class: 'field-hint' }, t('owed.explain'))));
-      paidBack.hidden = !pending.length || !picker.hidden;
-    }
-
-    async function mark(income) {
-      const code = A.currencyOf(income);
-      const owed = owedIn(code);
-      if (!(owed > 0)) return;
-      const info = A.categoryInfo(income.category, income.type, S.data.settings);
-      const desc = [income.merchant || income.note || info.name, A.fmtMoney(income.amount, code), A.fmtDate(income.date)].join(', ');
-      const received = income.amount - (income.fee || 0);
-      const yes = await A.ui.confirm({
-        title: t('owed.confirmTitle'), confirmLabel: t('owed.confirm'), danger: false,
-        text: received > owed ? t('owed.confirmSplit', { desc: desc, owed: A.fmtMoney(owed, code), rest: A.fmtMoney(received - owed, code) }) : t('owed.confirmText', { desc: desc })
-      });
-      if (!yes) return;
-      sheet.close();
-      A.ui.saveFeedback(S.enqueueMany(A.owedRepayment(income, owed)), t('owed.done'));
-    }
-
-    function drawPicker() {
-      const since = A.addDays(A.today(), -45);
-      const incomes = A.insights.sortRecent(S.data.transactions)
-        .filter((x) => x.type === 'pemasukan' && x.account && A.isMoneyAccount(x.account) && x.date >= since && x.amount > (x.fee || 0) && owedIn(A.currencyOf(x)) > 0)
-        .slice(0, 15);
-      picker.replaceChildren(
-        el('h3', null, t('owed.pick')),
-        incomes.length ? el('ul', { class: 'list' }, incomes.map((x) => {
-          const info = A.categoryInfo(x.category, x.type, S.data.settings);
-          return el('li', null, el('button', { type: 'button', class: 'tx', onclick: () => mark(x) },
-            el('span', { class: 'tx-icon pemasukan' }, A.icon(info.icon)),
-            el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, x.merchant || x.note || info.name),
-              el('span', { class: 'tx-sub' }, el('span', null, A.accountRoute(x, S.data.settings) + ', ' + A.fmtDate(x.date, { day: 'numeric', month: 'short' })))),
-            el('span', { class: 'tx-amount pemasukan' }, A.money(x.amount, A.currencyOf(x)))));
-        })) : el('p', { class: 'muted' }, t('owed.noIncome')),
-        el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { sheet.close(); A.openTxForm({ preset: { type: 'pindah', account: 'talangan', currency: owedPending().length ? owedPending()[0].currency : '' } }); } }, t('owed.manual')));
-    }
-
-    const onPrivacy = () => { showNumbers(); if (!picker.hidden) drawPicker(); };
-    document.addEventListener('arus-privacy', onPrivacy);
-    showNumbers();
-    sheet = A.ui.sheet({
-      title: t('owed.title'),
-      className: 'sheet-form',
-      onClose: () => document.removeEventListener('arus-privacy', onPrivacy),
-      body: [numbers, paidBack, picker,
-        el('button', { type: 'button', class: 'btn btn-secondary btn-block', onclick: () => { sheet.close(); A.showHistory({ account: 'talangan' }); } }, A.icon('navList'), t('acc.seeTx'))]
-    });
-  }
 
   /* ---------- Kartu kredit dan paylater ---------- */
   /* Batang limit: terpakai dibanding limit. Tanpa limit tidak ada batang. */
@@ -353,7 +271,6 @@
   };
 
   A.openAccountSheet = function (id) {
-    if (id === 'talangan') return openOwed();
     const t = A.t;
     const S = A.store;
     A.inbox.readRef('acc', id);
@@ -536,7 +453,6 @@
     const t = A.t;
     const main = A.mainCurrency();
     const all = A.insights.summarize(A.insights.inCurrency(data.transactions, main), month(today));
-    const pending = owedPending();
     return el('section', { class: 'hero' },
       el('div', { class: 'hero-balance' },
         el('div', { class: 'hero-label' }, A.eyeLabel(t('acc.total')), el('span', { class: 'hero-range' }, t('acc.count', { n: accounts.filter(A.insights.holds).length }))),
@@ -545,7 +461,6 @@
         A.otherBalances(A.insights.balances(data.transactions, accounts), main),
         A.creditSummary(data, accounts),
         el('p', { class: 'fee-note' }, t('acc.monthFlow', { in: A.money(all.income, main), out: A.money(all.expense, main) })),
-        pending.length ? el('p', { class: 'fee-note' }, t('owed.total', { amount: owedText(pending) })) : null,
         el('div', { class: 'fund-actions' },
           el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-transfer', onclick: () => A.openTxForm({ preset: { type: 'pindah' } }) }, A.icon('swap'), t('acc.transfer')),
           el('button', { type: 'button', class: 'btn btn-small btn-secondary fund-import', onclick: () => A.statement.open('') }, A.icon('inbox'), t('stm.short')))));
@@ -615,18 +530,6 @@
       el('small', null, t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'))),
     el('span', { class: 'fund-bar', 'aria-hidden': 'true' }, fill)),
     account.number ? A.ui.numberLine(account) : null);
-  }
-
-  function owedSection(data) {
-    const t = A.t;
-    if (!A.insights.usesOwed(data.transactions)) return null;
-    const pending = owedPending();
-    const rows = pending.length ? pending : [{ currency: A.mainCurrency(), balance: 0 }];
-    return A.section(t('owed.title'), null, el('ul', { class: 'list' }, rows.map((x) => el('li', null,
-      el('button', { type: 'button', class: 'fund owed', dataset: { account: 'talangan' }, onclick: () => A.openAccountSheet('talangan') },
-        el('span', { class: 'tx-icon' }, A.icon('people')),
-        el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, t(pending.length ? 'owed.pending' : 'owed.settled'))),
-        el('span', { class: 'tx-amount' }, A.money(x.balance, x.currency)))))));
   }
 
   /* Pilihan jenis dengan ikonnya. picker.set(jenis) menandai tanpa memanggil onPick. */
@@ -895,7 +798,6 @@
         })
       ];
       const side = [
-        owedSection(data),
         inactive.length ? el('details', { class: 'filters' },
           el('summary', null, t('acc.inactive', { n: inactive.length })),
           el('ul', { class: 'list' }, inactive.map((a) => el('li', null,

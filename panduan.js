@@ -267,9 +267,9 @@
         item(['Aset', 'Assets'], [
           'Saham, kripto, reksa dana, emas, obligasi, dan lainnya, beserta pantauan harga. Nilainya dicatat sekali sehari untuk grafik.',
           'Stocks, crypto, mutual funds, gold, bonds and others, plus a price watchlist. Values are recorded once a day for the charts.']),
-        item(['Talangan teman', 'Friends owe me'], [
-          'Bagian tagihan yang kamu talangi bisa dipisahkan dan dipantau sampai dibayar.',
-          'Split off the part of a bill you paid for others and track it until it is repaid.'])
+        item(['Utang teman', 'Friends who owe you'], [
+          'Bagian tagihan yang kamu talangi dicatat per teman di Teman yang Berutang di Beranda dan dipantau sampai dibayar. Talangan Teman versi lama tidak ada lagi di Dana: sisa lamanya menjadi satu utang bernama Talangan lama (1.39.0).',
+          'The part of a bill you paid for others is recorded per friend in Friends Who Owe You on Home and tracked until it is repaid. The old Friends Owe Me section is gone from Funds: any old balance became one debt named Earlier owed (1.39.0).'])
       ]
     },
     {

@@ -44,7 +44,7 @@
   }
 
   /* Sumber dana yang dipakai, yang paling sering muncul di depan.
-     "Talangan teman" hanya ditawarkan untuk pindah dana, paling belakang. */
+     "Talangan teman" (lama) hanya muncul bila transaksi yang dibuka masih memakainya. */
   function orderedAccounts(settings, keep, moving) {
     const count = new Map();
     A.insights.sortRecent(A.store.data.transactions).slice(0, 150)
@@ -55,7 +55,7 @@
       .map((a, i) => ({ a: a, i: i }))
       .sort((x, y) => (count.get(y.a.id) || 0) - (count.get(x.a.id) || 0) || x.i - y.i)
       .map((x) => x.a);
-    return own.concat(list.filter((a) => !A.isMoneyAccount(a.id) && (moving || keep.includes(a.id))));
+    return own.concat(list.filter((a) => !A.isMoneyAccount(a.id) && keep.includes(a.id)));
   }
   A.orderedAccounts = orderedAccounts;
   A.orderedCategories = orderedCategories;
@@ -572,17 +572,14 @@
       remember = el('label', { class: 'check', for: 'remember' }, box, el('span', null, t('tx.remember', { merchant: tx.merchant })));
     }
 
-    /* Uang masuk yang ternyata pindahan: sumbernya menjadi tujuan, dan bila
-       teman masih berutang, asalnya diisi "Talangan teman". */
+    /* Uang masuk yang ternyata pindahan: sumbernya menjadi tujuan. */
     function switchType(next) {
       const before = state.type;
       state.type = next;
       state.toAmount = '';
       if (before === 'pemasukan' && next === 'pindah' && state.account && !state.toAccount) {
-        const owed = A.insights.owed(S.data.transactions, A.accountInfo('talangan', S.data.settings))
-          .find((x) => x.currency === state.currency);
         state.toAccount = state.account;
-        state.account = owed && owed.balance > 0 ? 'talangan' : '';
+        state.account = '';
       } else if (before === 'pindah' && next === 'pemasukan' && state.toAccount) {
         state.account = state.toAccount;
         if (holdsMoney(state.account)) state.currency = A.accountCurrency(state.account);

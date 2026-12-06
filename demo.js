@@ -50,7 +50,6 @@
     account('gopay', { opening: 650000 });
     account('dana', { opening: 300000 });
     account('tunai', { opening: 900000 });
-    account('talangan', {});
     account('a_demokartu', { name: 'Kartu Kredit Demo', kind: 'kartu', opening: 0, limit: 10000000, number: '4421' });
     account('a_demodepo', { name: 'Deposito Demo', kind: 'deposito', opening: 15000000 });
     /* Sumber tambahan supaya halaman Dana terisi penuh. */
@@ -132,7 +131,6 @@
     tx(thisMonth(1), 'pengeluaran', 689000, 'belanja', { account: 'a_demokartu', merchant: 'TOKO CONTOH' });
     tx(thisMonth(1), 'pengeluaran', 185000, 'c_demohewan', { note: 'Makanan kucing', account: 'dana' });
     tx(thisMonth(1), 'pindah', 500000, 'tarik_tunai', { toAccount: 'tunai' });
-    tx(thisMonth(1), 'pindah', 300000, 'antar_rekening', { toAccount: 'talangan', note: 'Talangin Budi (contoh)' });
     tx(thisMonth(0), 'pengeluaran', 12.5, 'hiburan', { account: 'a_demousd', currency: 'USD', note: 'Langganan musik' });
     const review = tx(thisMonth(0), 'pengeluaran', 48000, 'makan', { merchant: 'KOPI SENJA', source: 'myBCA', review: true, raw: 'Pembayaran Rp48.000 ke KOPI SENJA berhasil. (contoh)' });
 

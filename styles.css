@@ -2032,3 +2032,9 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .item.split .item-line .item-qty { padding-left: 4px; padding-right: 4px; }
 .item-sep { text-align: center; color: var(--faint); font-size: 14px; }
 .item .item-unit-input { text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }
+
+/* 1.39.0 Charts: mata uang dan Atur Urutan satu baris. */
+.chart-toolbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chart-toolbar .currency-chips { flex: 1; min-width: 0; margin: 0; padding: 2px 0; }
+.chart-toolbar > :last-child:not(.currency-chips) { margin-left: auto; flex: none; }
+.chart-toolbar .sort-bar { height: auto; margin: 0; }
