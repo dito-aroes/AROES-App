@@ -199,7 +199,7 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 
 **Pembaruan server:** jendela Update Apps Script menampilkan fitur utama di versi terbaru (website 1.30.1).
 
-**Ikon sendiri** (server 1.30.0): buka satu sumber dana (menu Dana) atau satu aset, lalu **Unggah ikon** di paling bawah.
+**Ikon sendiri** (server 1.30.0): buka satu sumber dana (menu Dana) atau satu aset, lalu **Unggah ikon** di paling bawah. PNG transparan tetap transparan, tanpa bingkai.
 Gambar pilihanmu diperkecil dan disimpan di spreadsheet-mu.
 
 **Kartu kredit dan paylater** (website 1.29.0): selain limit, isi salah satu dari **limit terpakai** atau

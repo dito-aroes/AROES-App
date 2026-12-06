@@ -1885,7 +1885,7 @@
     'ico.pick': ['Unggah ikon', 'Upload icon'],
     'ico.change': ['Ganti ikon', 'Change icon'],
     'ico.remove': ['Hapus ikon', 'Remove icon'],
-    'ico.hint': ['Gambar pilihanmu, diperkecil lalu disimpan di spreadsheet-mu. Gambar persegi paling pas.', 'Your own picture, shrunk and kept in your spreadsheet. Square pictures fit best.'],
+    'ico.hint': ['Gambar pilihanmu, diperkecil lalu disimpan di spreadsheet-mu. PNG berlatar transparan dan persegi paling pas.', 'Your own picture, shrunk and kept in your spreadsheet. A square PNG with a transparent background fits best.'],
     'ico.saved': ['Ikon disimpan.', 'Icon saved.'],
     'ico.removed': ['Ikon dihapus.', 'Icon removed.'],
     'ico.bad': ['Gambar itu tidak bisa dipakai. Coba PNG atau JPG lain.', 'That picture cannot be used. Try another PNG or JPG.'],

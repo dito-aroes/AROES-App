@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.30.3 (6 Des 2026), website saja
+- Ubah: ikon unggahan tampil tanpa bingkai putih; PNG transparan tetap transparan.
+- PNG yang terlalu besar sekarang diperkecil ukurannya, bukan diubah menjadi JPEG berlatar putih.
+- File berubah dibanding 1.30.2: ikon.js, styles.css, i18n.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.30.0.
+
 ## 1.30.2 (6 Des 2026), website saja
 - Ubah: bagian ikon (Unggah, Ganti, dan Hapus ikon) dipindah ke paling bawah di layar sumber dana dan aset.
 - File berubah dibanding 1.30.1: halaman-dana.js, halaman-aset.js, sw.js, util.js, panduan.js, PDF panduan.

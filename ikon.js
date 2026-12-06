@@ -18,7 +18,9 @@
     return data ? el('span', { class: 'tx-icon custom' }, el('img', { src: data, alt: '' })) : el('span', { class: 'tx-icon' }, A.icon(fallback));
   };
 
-  /* Gambar dimuat utuh ke kotak kecil (tidak dipotong). */
+  /* Gambar dimuat utuh (tidak dipotong, tanpa bidang tambahan). PNG selalu tetap
+     PNG supaya latar transparannya terjaga; kalau terlalu besar, ukurannya
+     diturunkan. Hanya foto JPEG yang boleh disimpan sebagai JPEG. */
   I.shrink = function (file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -28,24 +30,26 @@
       image.onload = () => {
         done();
         if (!image.width || !image.height) return reject(new Error('image'));
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = SIDE;
-        const pen = canvas.getContext('2d');
-        const scale = Math.min(SIDE / image.width, SIDE / image.height);
-        const w = image.width * scale;
-        const h = image.height * scale;
-        const draw = () => pen.drawImage(image, (SIDE - w) / 2, (SIDE - h) / 2, w, h);
-        draw();
-        let data = canvas.toDataURL('image/png');
-        /* Foto terlalu besar sebagai PNG: simpan sebagai JPEG berlatar putih. */
-        for (let quality = 0.85; data.length > MAX && quality > 0.3; quality -= 0.2) {
-          pen.fillStyle = '#fff';
-          pen.fillRect(0, 0, SIDE, SIDE);
-          draw();
-          data = canvas.toDataURL('image/jpeg', quality);
+        const draw = (side) => {
+          const scale = side / Math.max(image.width, image.height);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          return canvas;
+        };
+        const photo = file.type === 'image/jpeg';
+        const sizes = photo ? [SIDE] : [SIDE, 80, 64, 48];
+        let data = '';
+        for (const side of sizes) {
+          data = draw(side).toDataURL('image/png');
+          if (data.length <= MAX) return resolve(data);
         }
-        if (data.length > MAX) return reject(new Error('image'));
-        resolve(data);
+        for (let quality = 0.85; photo && quality > 0.3; quality -= 0.2) {
+          data = draw(SIDE).toDataURL('image/jpeg', quality);
+          if (data.length <= MAX) return resolve(data);
+        }
+        reject(new Error('image'));
       };
       image.src = url;
     });
