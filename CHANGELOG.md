@@ -1,5 +1,20 @@
 # Changelog AROES
 
+## 1.38.0 (6 Des 2026), website dan Apps Script 1.33.1
+- Split Bill per item di Catat dari Foto atau PDF (Nota): aktifkan Split Bill, ketuk + untuk menambah anggota dan ketuk avatar untuk mengubah namanya
+  (avatar acak dan seragam). Tiap item: Tidak Dibagi, Semua, atau ketuk avatar anggota yang ikut (misalnya pizza berdua belas, tiap orang seperduabelas).
+  Pajak, service, biaya lain, dan diskon dibagi sesuai porsi; sisa pembulatan masuk ke porsi pertama.
+- Yang membayar: Saya atau Anggota Lain. Saya membayar: pengeluaran dicatat penuh dan porsi tiap anggota menjadi utang teman. Anggota lain membayar:
+  porsiku menjadi utangku, pengingat dibuat otomatis (jatuh tempo 7 hari setelah tagihan, bisa diubah per tagihan), dan pengeluaranku dicatat saat melunasi.
+- Kartu Utangmu di Beranda dan daftarnya: Bayar, lalu Catat Pembayaran Baru (form pengeluaran) atau Dari Transaksi. Lunas menyelesaikan pengingatnya. Utang bisa dihapus dari daftar.
+- Form pengeluaran: tombol Untuk Membayar Utang? (disarankan bila nominal sama dengan utangmu, di luar biaya admin). Transfer keluar otomatis dengan nominal sama ditandai
+  Perlu Dicek dan ditanya sekali apakah itu pembayaran utang.
+- Pembaca struk (Apps Script 1.33.1): baris dasar pajak seperti "Sales excl. tax", "Before Rounding", dan "ITEMS" tidak dihitung lagi sebagai pajak; SC dan Biaya Layanan terbaca
+  sebagai service; biaya kirim, shipping, tip, dan sejenisnya sebagai Biaya Lain; kolom jumlah di tengah (nama, jumlah, harga) terbaca; "Rounding -5" terbaca;
+  bila angka bergeser satu baris pada foto miring, selisih ke total dicari otomatis dan dinamai pajak, service, atau pembulatan. Ramen, sushi, burger, dan sejenisnya masuk Makan.
+- File berubah dibanding 1.37.4: foto.js, utang.js, form-transaksi.js, halaman-beranda.js, demo.js, faq.js, i18n.js, styles.css, app.js, sw.js, util.js, panduan.js, PDF panduan;
+  server: Code.gs (versi), Foto.gs, Parser.gs. Tempel Code.gs, Foto.gs, Parser.gs, lalu Deploy, New version.
+
 ## 1.37.4 (6 Des 2026), website saja
 - Tagihan bersama: teman yang dicentang sudah membayar kini dicatat sebagai pemasukan Perlu Dicek tanpa sumber dana. Buka pemasukannya untuk memilih sumber yang menerima uangnya. Utang teman itu lunas lewat pemasukan tersebut; menghapus pemasukannya membuka lagi utangnya.
 - File berubah dibanding 1.37.3: utang.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.

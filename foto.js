@@ -79,6 +79,66 @@
     return { ops: ops, expense: expense, others: others };
   };
 
+  /* ---------- Split Bill: porsi tiap anggota per item ---------- */
+  /* Item tanpa pilihan = milikku sendiri. Pajak, service, dan biaya lain ikut porsi masing-masing;
+     sisa pembulatan masuk ke porsi pertama yang punya bagian (aku lebih dulu). */
+  const whoOf = (s, i) => {
+    const valid = new Set(['me'].concat(s.split.members.map((m) => m.id)));
+    const who = (i.who || ['me']).filter((id) => valid.has(id));
+    return who.length ? who : ['me'];
+  };
+  A.splitShares = function (s) {
+    const ids = ['me'].concat(s.split.members.map((m) => m.id));
+    const sums = {};
+    ids.forEach((id) => { sums[id] = 0; });
+    s.items.forEach((i) => { const who = whoOf(s, i); who.forEach((id) => { sums[id] += i.amount / who.length; }); });
+    const all = itemSum(s);
+    const total = A.receiptTotal(s);
+    const out = {};
+    ids.forEach((id) => { out[id] = all ? rounded(s, total * sums[id] / all) : 0; });
+    const diff = A.cents(total - A.sum(ids, (id) => out[id]));
+    const first = ids.find((id) => out[id] > 0);
+    if (first && diff) out[first] = A.cents(out[first] + diff);
+    return out;
+  };
+  A.splitWho = whoOf;
+
+  /* Dari tagihan yang sudah diperiksa menjadi daftar perubahan. Aku yang bayar: pengeluaran penuh dan utang
+     teman. Anggota lain yang bayar: utangku kepadanya dan pengingat; pengeluaran dicatat saat aku melunasi. */
+  A.splitOps = function (s, time) {
+    const shares = A.splitShares(s);
+    const now = new Date().toISOString();
+    const currency = s.currency || A.BASE;
+    const billId = A.uid();
+    const title = (s.merchant.trim() || A.t('scan.receipt')).slice(0, 60);
+    const me = s.split.payer === 'me';
+    const ops = [];
+    let expense = null;
+    const debt = (friend, direction, amount, txId) => ({
+      type: 'debtAdd',
+      debt: { id: A.uid(), billId: billId, txId: txId, title: title, date: s.date, friend: friend.trim().slice(0, 40), direction: direction, amount: amount, paid: 0, payments: [], currency: currency, status: 'open', createdAt: now, updatedAt: now }
+    });
+    if (me) {
+      const full = Object.assign({}, s, { payAll: false, items: s.items.map((i) => Object.assign({}, i, { mine: true, units: qtyOf(i), portion: 1 })) });
+      const built = A.receiptOps(full, null, time);
+      expense = built.expense;
+      built.ops.forEach((op) => ops.push(op));
+      s.split.members.forEach((m) => { if (shares[m.id] > 0) ops.push(debt(m.name, 'they', shares[m.id], expense.id)); });
+    } else {
+      const payer = s.split.members.find((m) => m.id === s.split.payer);
+      ops.push(debt(payer.name, 'me', shares.me, ''));
+      ops.push({
+        type: 'remAdd',
+        reminder: {
+          id: 'rm_' + billId, title: A.t('split.reminderTitle', { name: payer.name.trim(), title: title }).slice(0, 80), dueDate: s.split.due, category: 'tagihan', scope: '',
+          estCost: shares.me, currency: currency, repeatEvery: 0, repeatUnit: '', offsets: (S.data.settings.notify.defaultOffsets || [3, 1]).slice(), notifyTime: '', duration: '',
+          autoNext: false, autoDebit: false, debitAccount: '', debitHold: '', anchor: '', location: '', link: '', phone: '', note: '', status: 'aktif', createdAt: now, updatedAt: now
+        }
+      });
+    }
+    return { ops: ops, expense: expense, shares: shares, billId: billId, owed: !me };
+  };
+
   /* Transaksi yang tampaknya sudah tercatat (nominal sama, tanggal berdekatan). */
   A.findRecorded = function (amount, date, types, account, used, currency) {
     return A.insights.sortRecent(S.data.transactions).find((x) => (!used || !used.has(x.id)) && (!currency || A.currencyOf(x) === currency) &&
@@ -141,7 +201,8 @@
       items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, mine: false, units: 1, portion: 1 })),
       tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
       total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
-      account: defaultAccount(ctx.account || ctx.result.account), payAll: true, keep: !!ctx.image, duplicate: 'update'
+      account: defaultAccount(ctx.account || ctx.result.account), payAll: true, keep: !!ctx.image, duplicate: 'update',
+      split: { on: false, members: [], payer: 'me', due: '', dueTouched: false, serial: 1 }
     });
     s.currency = currencyFor(s.account);
     const fmt = (n) => A.fmtMoney(n, s.currency);
@@ -168,7 +229,7 @@
     };
 
     function itemRow(item) {
-      const row = el('li', { class: 'item' });
+      const row = el('li', { class: 'item' + (s.split.on ? ' split' : '') });
       const label = () => item.name || t('scan.item');
       const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName') + ' (' + t('common.optional') + ')', 'aria-label': t('scan.itemName') });
       const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
@@ -211,14 +272,139 @@
       qty.addEventListener('blur', () => { qty.value = String(item.qty); });
       amount.addEventListener('input', () => { item.amount = amount.amount(); sync(); update(); });
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
-      row.append(
-        checkbox(item.mine, t('scan.mine', { name: label() }), (v) => { item.mine = v; sync(); update(); }),
+      row.append(...[
+        s.split.on ? null : checkbox(item.mine, t('scan.mine', { name: label() }), (v) => { item.mine = v; sync(); update(); }),
         name,
         el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
         el('div', { class: 'item-line' }, qty, unit, amount),
-        extra);
+        s.split.on ? whoBox(item) : extra].filter(Boolean));
       sync();
       return row;
+    }
+
+    /* ---------- Split Bill ---------- */
+    const sp = s.split;
+    const everyone = () => ['me'].concat(sp.members.map((m) => m.id));
+    const nameOf = (id) => (id === 'me' ? t('shared.you') : (sp.members.find((m) => m.id === id) || { name: '?' }).name);
+    const face = (id, small) => A.friendAvatar(nameOf(id), small ? 'small' : '');
+    const toggleChip = el('button', { type: 'button', class: 'chip split-toggle', 'aria-pressed': 'false', onclick: () => toggleSplit() }, A.icon('users'), t('split.toggle'));
+    const membersRow = el('div', { class: 'split-members' });
+    const payerBox = el('div', { class: 'split-payer' });
+    const dueInput = el('input', { type: 'date', value: sp.due });
+    dueInput.addEventListener('change', () => { if (A.isDate(dueInput.value)) { sp.due = dueInput.value; sp.dueTouched = true; } });
+    const dueField = A.ui.field(t('split.due'), dueInput, t('split.dueHint'));
+    const splitHint = el('p', { class: 'field-hint' });
+    const splitTotals = el('div', { class: 'split-totals' });
+    const splitBox = el('div', { class: 'tx-block split-box' }, el('div', { class: 'section-head' }, el('h3', null, t('split.members'))), el('p', { class: 'field-hint' }, t('split.membersHint')),
+      membersRow, payerBox, dueField, splitHint, splitTotals);
+    const pickTitle = el('h3', null, t('scan.pickMine'));
+    const normalOnly = [];
+    const defaultDue = () => (A.isDate(s.date) ? A.addDays(s.date, 7) : '');
+
+    function toggleSplit() {
+      sp.on = !sp.on;
+      if (sp.on && !sp.members.length) addMember(true);
+      if (sp.on && !sp.dueTouched) sp.due = defaultDue();
+      dueInput.value = sp.due;
+      paintSplit();
+      draw();
+    }
+    function addMember(quiet) {
+      sp.serial += 1;
+      const m = { id: 'm' + sp.serial, name: t('split.member', { n: sp.members.length + 2 }) };
+      sp.members.push(m);
+      if (!quiet) { paintSplit(); draw(); editMember(m); }
+    }
+    function editMember(m) {
+      let sheet = null;
+      const input = el('input', { type: 'text', maxlength: '40', value: m.name, 'aria-label': t('split.memberName'), list: 'friend-names' });
+      const datalist = el('datalist', { id: 'friend-names' }, A.friendNames().map((n) => el('option', { value: n })));
+      const error = el('p', { class: 'form-error', role: 'alert' });
+      const done = () => {
+        const next = input.value.trim();
+        const taken = sp.members.some((x) => x !== m && x.name.trim().toLowerCase() === next.toLowerCase()) || next.toLowerCase() === t('shared.you').toLowerCase();
+        if (!next) { error.textContent = t('shared.errName'); return; }
+        if (taken) { error.textContent = t('shared.errSame'); return; }
+        m.name = next.slice(0, 40);
+        sheet.close();
+        paintSplit();
+        draw();
+      };
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } });
+      sheet = A.ui.sheet({
+        title: t('split.editMember'), className: 'sheet-choice',
+        body: el('div', { class: 'choice-body' }, el('div', { class: 'split-edit-face' }, A.friendAvatar(m.name)), A.ui.field(t('split.memberName'), input), datalist, error),
+        footer: [
+          el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: done }, t('common.save')),
+          el('button', { type: 'button', class: 'btn btn-block', onclick: () => {
+            sp.members = sp.members.filter((x) => x !== m);
+            s.items.forEach((i) => { if (i.who) i.who = i.who.filter((id) => id !== m.id); });
+            if (sp.payer === m.id) sp.payer = 'me';
+            sheet.close();
+            paintSplit();
+            draw();
+          } }, t('split.remove'))
+        ].filter(Boolean)
+      });
+    }
+    function whoBox(item) {
+      const box = el('div', { class: 'split-who' });
+      const paint = () => {
+        const who = A.splitWho(s, item);
+        const all = everyone();
+        const alone = who.length === 1 && who[0] === 'me';
+        const full = who.length === all.length;
+        const set = (list) => { item.who = list; paint(); update(); };
+        const picks = all.map((id) => {
+          const on = who.indexOf(id) >= 0;
+          const mark = on ? A.icon('check') : null;
+          return el('button', {
+            type: 'button', class: 'split-pick' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'aria-label': nameOf(id),
+            onclick: () => { const next = on ? who.filter((x) => x !== id) : who.concat(id); set(next.length ? next : ['me']); }
+          }, face(id, true), mark ? el('span', { class: 'split-tick' }, mark) : null);
+        });
+        const each = who.length > 1 ? t('split.sharedBy', { n: who.length }) + ' · ' + fmt(rounded(s, item.amount / who.length)) : '';
+        box.replaceChildren(
+          el('div', { class: 'chip-row' },
+            el('button', { type: 'button', class: 'chip' + (alone ? ' on' : ''), 'aria-pressed': alone ? 'true' : 'false', onclick: () => set(['me']) }, t('split.notShared')),
+            el('button', { type: 'button', class: 'chip' + (full ? ' on' : ''), 'aria-pressed': full ? 'true' : 'false', onclick: () => set(all) }, t('split.everyone', { n: all.length }))),
+          ...[el('div', { class: 'split-picks' }, picks), each ? el('span', { class: 'field-hint' }, each) : null].filter(Boolean));
+      };
+      paint();
+      return box;
+    }
+    function paintSplit() {
+      toggleChip.classList.toggle('on', sp.on);
+      toggleChip.setAttribute('aria-pressed', sp.on ? 'true' : 'false');
+      splitBox.hidden = !sp.on;
+      normalOnly.forEach((node) => { node.hidden = sp.on; });
+      accountRow.hidden = sp.on && sp.payer !== 'me';
+      dueField.hidden = !(sp.on && sp.payer !== 'me');
+      pickTitle.textContent = sp.on ? t('split.assign') : t('scan.pickMine');
+      membersRow.replaceChildren(...[
+        el('div', { class: 'split-member me' }, face('me'), el('small', null, t('shared.you'))),
+        ...sp.members.map((m) => el('button', { type: 'button', class: 'split-member', 'aria-label': t('split.editMember') + ': ' + m.name, onclick: () => editMember(m) }, A.friendAvatar(m.name), el('small', null, m.name))),
+        sp.members.length < 19 ? el('button', { type: 'button', class: 'split-member add', 'aria-label': t('split.add'), onclick: () => addMember() }, el('span', { class: 'friend-avatar add-face' }, '+'), el('small', null, t('split.addShort'))) : null].filter(Boolean));
+      const other = sp.payer !== 'me';
+      payerBox.replaceChildren(...[
+        el('span', { class: 'acc-label' }, t('split.payer')),
+        A.ui.segmented([{ value: 'me', label: t('split.payerMe') }, { value: 'other', label: t('split.payerOther') }], other ? 'other' : 'me', (v) => {
+          sp.payer = v === 'me' ? 'me' : (sp.members[0] || { id: 'me' }).id;
+          paintSplit();
+          update();
+        }, t('split.payer')),
+        other ? el('div', { class: 'split-payer-pick' }, el('span', { class: 'field-hint' }, t('split.pickPayer')),
+          el('div', { class: 'split-picks' }, sp.members.map((m) => el('button', {
+            type: 'button', class: 'split-pick' + (sp.payer === m.id ? ' on' : ''), 'aria-pressed': sp.payer === m.id ? 'true' : 'false', 'aria-label': m.name,
+            onclick: () => { sp.payer = m.id; paintSplit(); update(); }
+          }, A.friendAvatar(m.name, 'small'), sp.payer === m.id ? el('span', { class: 'split-tick' }, A.icon('check')) : null)))) : null].filter(Boolean));
+    }
+    function paintSplitTotals() {
+      const shares = A.splitShares(s);
+      const payerId = sp.payer;
+      splitTotals.replaceChildren(el('span', { class: 'acc-label' }, t('split.perPerson')), ...everyone().map((id) => el('div', { class: 'split-total-row' },
+        ...[face(id, true), el('span', { class: 'split-total-name' }, nameOf(id)), el('strong', null, fmt(shares[id] || 0)), id === payerId ? el('small', { class: 'field-hint' }, t('split.paidTag')) : null].filter(Boolean))));
+      A.setText(splitHint, sp.payer === 'me' ? t('split.hintMe') : t('split.hintOther', { name: nameOf(sp.payer) }));
     }
 
     function draw() {
@@ -229,7 +415,8 @@
     }
 
     function update() {
-      const mine = A.receiptShare(s);
+      const mine = sp.on ? A.splitShares(s).me : A.receiptShare(s);
+      if (sp.on) paintSplitTotals();
       const all = A.receiptTotal(s);
       const counted = Math.max(0, A.cents(itemSum(s) + extraSum(s)));
       A.setText(shareValue, fmt(mine));
@@ -238,11 +425,11 @@
       totalInput.placeholder = A.groupDigits(counted);
       mismatch.hidden = !(s.items.length && s.total && Math.abs(counted - s.total) > 1);
       A.setText(mismatch, t('scan.mismatch', { sum: fmt(counted), total: fmt(s.total) }));
-      payBox.hidden = !(mine > 0 && all > mine);
+      payBox.hidden = sp.on || !(mine > 0 && all > mine);
       A.setText(payHint, s.payAll ? t('scan.payAllOn', { amount: fmt(Math.max(0, all - mine)) }) : t('scan.payAllOff'));
-      A.setText(foot.submit, mine > 0 ? t('scan.saveShare', { amount: fmt(mine) }) : t('common.save'));
+      A.setText(foot.submit, sp.on ? t('split.save') : mine > 0 ? t('scan.saveShare', { amount: fmt(mine) }) : t('common.save'));
       foot.error.textContent = '';
-      const x = recorded();
+      const x = sp.on ? null : recorded();
       dupBox.hidden = !x;
       if (x) {
         dupBox.replaceChildren(el('p', null, t('scan.dupExpense', { desc: describe(x) })),
@@ -253,7 +440,7 @@
     const merchant = el('input', { type: 'text', maxlength: '60', value: s.merchant });
     merchant.addEventListener('input', () => { s.merchant = merchant.value; });
     const date = el('input', { type: 'date', value: s.date });
-    date.addEventListener('change', () => { if (A.isDate(date.value)) { s.date = date.value; update(); } });
+    date.addEventListener('change', () => { if (A.isDate(date.value)) { s.date = date.value; if (!sp.dueTouched) { sp.due = defaultDue(); dueInput.value = sp.due; } update(); } });
     const categories = A.orderedCategories('pengeluaran', S.data.settings);
     if (!categories.some((c) => c.id === s.category)) s.category = 'lainnya';
     const category = el('select', { value: s.category }, categories.map((c) => el('option', { value: c.id }, c.name)));
@@ -261,7 +448,25 @@
     const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = currencyFor(id); draw(); });
     const tickAll = (value) => { s.items.forEach((i) => { i.mine = value; i.units = value ? i.qty : 1; i.portion = 1; }); draw(); };
 
+    function saveSplit() {
+      if (!s.items.length) return foot.fail(t('scan.noItems'), list);
+      if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
+      const other = sp.payer !== 'me';
+      if (other && !sp.members.some((m) => m.id === sp.payer)) return foot.fail(t('split.errPayer'), payerBox);
+      if (!(A.receiptTotal(s) > 0)) return foot.fail(t('tx.errAmount'), shareBox);
+      if (!A.isDate(s.date)) return foot.fail(t('tx.errDate'), date);
+      if (other && !(A.splitShares(s).me > 0)) return foot.fail(t('split.errNoShare'), list);
+      if (!other && !s.account) return foot.fail(t('acc.errFrom'), accountRow);
+      if (other && !A.isDate(sp.due)) return foot.fail(t('tx.errDate'), dueInput);
+      const built = A.splitOps(s, ctx.result.time);
+      const photo = s.keep && built.expense ? ctx.image : null;
+      close();
+      A.ui.saveFeedback(S.enqueueMany(built.ops), t(built.owed ? 'split.savedOwed' : 'split.saved'));
+      if (photo) A.attachments.queue(built.expense.id, photo);
+    }
+
     function save() {
+      if (sp.on) return saveSplit();
       const mine = A.receiptShare(s);
       if (s.items.length && !s.items.some((i) => i.mine)) return foot.fail(t('scan.errMine'), list);
       if (!(mine > 0)) return foot.fail(t('tx.errAmount'), shareBox);
@@ -275,16 +480,20 @@
       if (photo) A.attachments.queue(built.expense.id, photo);
     }
 
+    function tagged(node) { normalOnly.push(node); return node; }
+    paintSplit();
     draw();
     return {
       body: [
         el('p', { class: 'field-hint' }, t('scan.check')),
         el('div', { class: 'two-cols' }, A.ui.field(t('scan.merchant'), merchant, null, true), A.ui.field(t('tx.date'), date)),
-        el('div', { class: 'section-head' }, el('h3', null, t('scan.pickMine'))),
-        s.items.length ? el('p', { class: 'field-hint' }, t('scan.pickHint')) : null,
-        s.items.length > 1 ? el('div', { class: 'chip-row' },
+        A.serverTooOld(S.data.version, '1.33.0') ? null : el('div', { class: 'chip-row split-switch' }, toggleChip),
+        splitBox,
+        el('div', { class: 'section-head' }, pickTitle),
+        s.items.length ? tagged(el('p', { class: 'field-hint' }, t('scan.pickHint'))) : null,
+        s.items.length > 1 ? tagged(el('div', { class: 'chip-row' },
           el('button', { type: 'button', class: 'chip', onclick: () => tickAll(true) }, t('scan.allMine')),
-          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(false) }, t('scan.noneMine'))) : null,
+          el('button', { type: 'button', class: 'chip', onclick: () => tickAll(false) }, t('scan.noneMine')))) : null,
         empty, list,
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),
         el('div', { class: 'sum-rows' },
@@ -293,7 +502,7 @@
           s.rounding ? el('p', { class: 'field-hint' }, t('scan.rounding', { amount: fmt(s.rounding) })) : null,
           el('label', { class: 'sum-row total' }, el('span', null, t('scan.total')), totalInput),
           read.taxIncluded ? el('p', { class: 'field-hint' }, t('scan.taxIncluded', { amount: fmt(read.taxIncluded) })) : null),
-        mismatch, shareBox, el('p', { class: 'field-hint' }, t('scan.shareHint')), payBox,
+        mismatch, tagged(shareBox), tagged(el('p', { class: 'field-hint' }, t('scan.shareHint'))), payBox,
         accountRow, A.ui.field(t('tx.category'), category), dupBox,
         ctx.image ? A.ui.toggle(t('scan.keep'), t('scan.keepHint'), s.keep, (v) => { s.keep = v; }) : null
       ],

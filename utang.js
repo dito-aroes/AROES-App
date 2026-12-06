@@ -285,23 +285,134 @@
   function pickTransaction(d) {
     const used = new Set();
     (A.store.data.debts || []).forEach((x) => x.payments.forEach((p) => used.add(p.txId)));
+    const owed = d.direction === 'me';
     const cutoff = A.addDays(d.date, -3);
     const items = A.store.data.transactions
-      .filter((x) => x.type === 'pemasukan' && A.currencyOf(x) === d.currency && !used.has(x.id) && x.date >= cutoff)
+      .filter((x) => x.type === (owed ? 'pengeluaran' : 'pemasukan') && A.currencyOf(x) === d.currency && !used.has(x.id) && x.date >= cutoff)
       .sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
     let sheet = null;
     const rows = items.length ? items.map((x) => el('button', {
       type: 'button', class: 'friend-pick', onclick: () => { sheet.close(); A.applyPayment(d, x); }
     }, el('span', null, (x.note || A.categoryInfo(x.category, x.type, A.store.data.settings).name)), el('span', { class: 'field-hint' }, A.fmtDate(x.date, { day: 'numeric', month: 'short' })), el('strong', null, A.fmtMoney(x.amount, d.currency))))
-      : [A.ui.empty('inbox', t('friends.noIncomeTitle'), t('friends.noIncomeText'))];
-    sheet = A.ui.sheet({ title: t('friends.fromTx'), body: el('div', { class: 'friend-picks' }, el('p', { class: 'field-hint' }, d.friend + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency)), ...rows) });
+      : [owed ? A.ui.empty('inbox', t('iowe.noExpenseTitle'), t('iowe.noExpenseText')) : A.ui.empty('inbox', t('friends.noIncomeTitle'), t('friends.noIncomeText'))];
+    sheet = A.ui.sheet({ title: t(owed ? 'iowe.fromTx' : 'friends.fromTx'), body: el('div', { class: 'friend-picks' }, el('p', { class: 'field-hint' }, d.friend + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency)), ...rows) });
   }
 
   /* Menautkan pemasukan ke utang; selisih kurang berarti sisa utang tetap. */
   A.applyPayment = function (debt, tx, amount) {
     const current = (A.store.data.debts || []).find((x) => x.id === debt.id) || debt;
-    const payments = current.payments.filter((p) => p.txId !== tx.id).concat({ txId: tx.id, amount: cents(amount || tx.amount), date: tx.date });
-    A.ui.saveFeedback(A.store.enqueue({ type: 'debtUpdate', debt: A.debtWith(current, payments) }), t('friends.paidSaved'));
+    A.ui.saveFeedback(A.store.enqueueMany(A.paymentOps(current, tx, amount)), t(current.direction === 'me' ? 'iowe.paidSaved' : 'friends.paidSaved'));
+  };
+  /* Perubahan untuk satu pembayaran. Utang yang kulunasi menyelesaikan pengingat otomatisnya. */
+  A.paymentOps = function (debt, tx, amount) {
+    const payments = debt.payments.filter((p) => p.txId !== tx.id).concat({ txId: tx.id, amount: cents(amount || tx.amount), date: tx.date });
+    const next = A.debtWith(debt, payments);
+    const ops = [{ type: 'debtUpdate', debt: next }];
+    const rem = debt.direction === 'me' ? (A.store.data.reminders || []).find((r) => r.id === 'rm_' + debt.billId) : null;
+    if (rem && next.status === 'paid' && window.ArusReminder && window.ArusReminder.isOpen(rem)) {
+      ops.push(A.linkCompletion(rem, { date: tx.date, cost: tx.amount, fee: tx.fee || 0, currency: A.currencyOf(tx), txId: tx.id }));
+    }
+    return ops;
+  };
+
+  /* ---------- Utangmu: kartu, daftar, pelunasan ---------- */
+  A.owedCard = function () {
+    watchOwed();
+    const open = A.openDebts('me');
+    if (!open.length) return null;
+    const code = open[0].currency;
+    const same = open.filter((d) => d.currency === code);
+    const total = cents(same.reduce((sum, d) => sum + A.debtLeft(d), 0));
+    const bills = new Set(open.map((d) => d.billId)).size;
+    const people = new Set(open.map((d) => d.friend.toLowerCase())).size;
+    return el('button', { type: 'button', class: 'safe-card friends-card owed-card', onclick: () => A.openOwed() },
+      el('span', { class: 'safe-label' }, el('span', { class: 'friends-title' }, A.icon('users'), t('iowe.title')), el('span', { class: 'safe-more' }, t('safe.detail'))),
+      el('strong', { class: 'safe-amount' }, A.money(total, code)),
+      el('span', { class: 'safe-sub' }, t('iowe.summary', { bills: bills, friends: people })));
+  };
+
+  A.openOwed = function () {
+    let sheet = null;
+    const body = el('div', { class: 'friends-body' });
+    const dueOf = (d) => { const r = (A.store.data.reminders || []).find((x) => x.id === 'rm_' + d.billId); return r && window.ArusReminder.isOpen(r) ? r.dueDate : ''; };
+    const render = () => {
+      const open = A.openDebts('me').sort((a, b) => (a.date < b.date ? 1 : -1));
+      if (!open.length) { body.replaceChildren(A.ui.empty('users', t('iowe.emptyTitle'), t('iowe.emptyText'))); return; }
+      body.replaceChildren(...open.map((d) => {
+        const due = dueOf(d);
+        return el('section', { class: 'friends-bill' },
+          el('div', { class: 'friends-bill-head' }, el('strong', null, d.title), el('span', { class: 'field-hint' }, A.fmtDate(d.date, { day: 'numeric', month: 'short' }))),
+          el('div', { class: 'friend-row' },
+            A.friendAvatar(d.friend),
+            el('div', { class: 'friend-info' }, el('span', null, d.friend),
+              el('span', { class: 'field-hint' }, d.paid > 0 ? t('friends.partial', { paid: A.fmtMoney(d.paid, d.currency) }) : due ? t('iowe.due', { date: A.fmtDate(due, { day: 'numeric', month: 'short' }) }) : t('friends.notPaid'))),
+            el('strong', { class: 'friend-left' }, A.fmtMoney(A.debtLeft(d), d.currency)),
+            el('button', { type: 'button', class: 'chip', onclick: () => pay(d) }, t('iowe.pay'))),
+          el('button', { type: 'button', class: 'text-btn', onclick: () => remove(d) }, t('iowe.remove')));
+      }));
+    };
+    const pay = async (d) => {
+      const choice = await A.chooseSheet({
+        title: t('iowe.payTitle'), text: d.friend + ' · ' + A.fmtMoney(A.debtLeft(d), d.currency),
+        items: [
+          { label: t('iowe.new'), sub: t('iowe.newHint'), value: 'new' },
+          { label: t('iowe.fromTx'), sub: t('iowe.fromTxHint'), value: 'tx' }
+        ]
+      });
+      if (choice === 'tx') pickTransaction(d);
+      else if (choice === 'new') A.openTxForm({ preset: { type: 'pengeluaran', amount: A.debtLeft(d), currency: d.currency, note: t('iowe.linked', { name: d.friend, title: d.title }), settle: d.id } });
+    };
+    const remove = async (d) => {
+      const yes = await A.ui.confirm({ title: t('iowe.remove'), text: t('iowe.removeText', { name: d.friend, title: d.title }), confirmLabel: t('iowe.remove'), danger: true });
+      if (yes) A.ui.saveFeedback(A.store.enqueue({ type: 'debtDelete', id: d.id }), t('iowe.removed'));
+    };
+    let stop = null;
+    sheet = A.ui.sheet({ title: t('iowe.title'), className: 'sheet-friends', body: body, onClose: () => { if (stop) stop(); } });
+    stop = A.store.subscribe(render);
+    render();
+  };
+
+  /* Pengeluaran yang nominalnya sama dengan sisa utangku (di luar biaya admin). */
+  const paidIds = () => { const used = new Set(); (A.store.data.debts || []).forEach((x) => x.payments.forEach((p) => used.add(p.txId))); return used; };
+  A.matchOwed = function (tx, amount) {
+    if (!tx && !amount) return null;
+    const value = cents(amount != null ? amount : tx.amount);
+    const code = tx ? A.currencyOf(tx) : null;
+    const date = tx ? tx.date : '';
+    if (tx && (tx.type !== 'pengeluaran' || paidIds().has(tx.id))) return null;
+    return A.openDebts('me').find((d) => (!code || d.currency === code) && cents(A.debtLeft(d)) === value && (!date || date >= d.date)) || null;
+  };
+
+  /* Transfer keluar otomatis yang cocok ditandai Perlu Dicek, sekali per transaksi. */
+  const ASKED = 'aroes.owedAsked';
+  const readAsked = () => { try { return new Set(JSON.parse(localStorage.getItem(ASKED) || '[]')); } catch (e) { return new Set(); } };
+  const saveAsked = (set) => { try { localStorage.setItem(ASKED, JSON.stringify(Array.from(set).slice(-300))); } catch (e) { /* tanpa penyimpanan */ } };
+  A.askedOwed = (id) => readAsked().has(id);
+  A.flagOwedMatches = function () {
+    const debts = A.openDebts('me');
+    if (!debts.length) return;
+    const asked = readAsked();
+    const used = paidIds();
+    const taken = new Set();
+    const ops = [];
+    const now = new Date().toISOString();
+    A.store.data.transactions.forEach((x) => {
+      if (x.type !== 'pengeluaran' || x.review || !x.source || x.source === 'manual' || x.source === 'foto' || asked.has(x.id) || used.has(x.id)) return;
+      const hit = debts.find((d) => !taken.has(d.id) && d.currency === A.currencyOf(x) && cents(A.debtLeft(d)) === cents(x.amount) && x.date >= d.date);
+      if (!hit) return;
+      taken.add(hit.id);
+      asked.add(x.id);
+      ops.push({ type: 'txUpdate', tx: Object.assign({}, x, { review: true, updatedAt: now }) });
+    });
+    if (!ops.length) return;
+    saveAsked(asked);
+    A.store.enqueueMany(ops);
+  };
+  let watching = false;
+  const watchOwed = () => {
+    if (watching) return;
+    watching = true;
+    A.store.subscribe(() => { setTimeout(() => { try { A.flagOwedMatches(); } catch (e) { /* tidak mengganggu aplikasi */ } }, 0); });
   };
   A.unlinkPayment = function (txId) {
     const ops = (A.store.data.debts || []).filter((x) => x.payments.some((p) => p.txId === txId))

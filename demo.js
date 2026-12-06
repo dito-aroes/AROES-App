@@ -173,14 +173,17 @@
     const dinner = tx(dayAgo(2), 'pengeluaran', 480000, 'makan', { note: 'Makan malam bareng' });
     const trip = tx(dayAgo(9), 'pengeluaran', 900000, 'transportasi', { note: 'Sewa mobil akhir pekan' });
     const paidIn = tx(dayAgo(5), 'pemasukan', 150000, 'transfer_masuk', { note: 'Dari Rina: Sewa mobil akhir pekan' });
-    const debt = (id, bill, txId, title, date, friend, amount, payments) => put({ type: 'debtAdd', debt: {
-      id: id, billId: bill, txId: txId, title: title, date: date, friend: friend, direction: 'they', amount: amount, currency: 'IDR',
+    const debt = (id, bill, txId, title, date, friend, amount, payments, direction) => put({ type: 'debtAdd', debt: {
+      id: id, billId: bill, txId: txId, title: title, date: date, friend: friend, direction: direction || 'they', amount: amount, currency: 'IDR',
       paid: payments.reduce((x, p) => x + p.amount, 0), payments: payments, status: payments.reduce((x, p) => x + p.amount, 0) >= amount ? 'paid' : 'open', createdAt: stamp(1), updatedAt: stamp(1)
     } });
     debt('demo-utang-1', 'demo-bill-1', dinner, 'Makan malam bareng', dayAgo(2), 'Budi', 160000, []);
     debt('demo-utang-2', 'demo-bill-1', dinner, 'Makan malam bareng', dayAgo(2), 'Sari', 160000, []);
     debt('demo-utang-3', 'demo-bill-2', trip, 'Sewa mobil akhir pekan', dayAgo(9), 'Rina', 300000, [{ txId: paidIn, amount: 150000, date: dayAgo(5) }]);
     debt('demo-utang-4', 'demo-bill-2', trip, 'Sewa mobil akhir pekan', dayAgo(9), 'Andi', 300000, []);
+
+    debt('demo-utang-5', 'demo-bill-3', '', 'Makan siang kantor', dayAgo(2), 'Dewi', 85000, [], 'me');
+    reminder('rm_demo-bill-3', 'Bayar utang ke Dewi: Makan siang kantor', 5, { estCost: 85000 });
 
     d.weekly = [sampleWeek()];
     d.inbox = [

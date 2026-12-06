@@ -96,8 +96,9 @@
       debtId: ''
     };
     let sheet = null;
-    if (tx && tx.type === 'pemasukan') { const hit = (S.data.debts || []).find((x) => x.payments.some((p) => p.txId === tx.id)); if (hit) state.debtId = hit.id; }
+    if (tx && (tx.type === 'pemasukan' || tx.type === 'pengeluaran')) { const hit = (S.data.debts || []).find((x) => x.payments.some((p) => p.txId === tx.id)); if (hit) state.debtId = hit.id; }
     let asking = false;
+    let debtReady = false;
 
     const amountValue = el('output', { class: 'amount-value' });
     const feeSummary = el('span', { class: 'fee-summary' });
@@ -172,6 +173,7 @@
       toButton.classList.toggle('target', state.target === 'toAmount');
       feeSummary.hidden = !fee;
       paintFx();
+      if (debtReady) paintDebt();
       if (fee) {
         A.setText(feeSummary, state.type === 'pemasukan'
           ? t('tx.netIn', { amount: A.fmtMoney(Math.max(0, amount - fee), code) })
@@ -361,18 +363,30 @@
     const debtLabel = el('span', null);
     const debtBox = el('button', { type: 'button', class: 'chip debt-link', onclick: chooseDebt }, A.icon('users'), debtLabel);
     function linkedDebt() { return (S.data.debts || []).find((x) => x.id === state.debtId) || null; }
+    /* Pemasukan melunasi utang teman ('they'); pengeluaran melunasi utangku ('me'). */
+    const debtSide = () => (state.type === 'pemasukan' ? 'they' : state.type === 'pengeluaran' ? 'me' : '');
+    function suggestedDebt() {
+      if (state.type !== 'pengeluaran' || state.debtId || state.settle) return null;
+      const value = A.typedValue(state.amount);
+      return value > 0 ? A.matchOwed(null, value) : null;
+    }
     function paintDebt() {
-      const mine = state.type === 'pemasukan' && !state.settle && (state.debtId || A.openDebts('they').length);
+      const side = debtSide();
+      const linked = linkedDebt();
+      const hint = suggestedDebt();
+      const mine = side && !state.settle && (state.debtId || A.openDebts(side).length);
       debtBox.hidden = !mine;
-      const d = linkedDebt();
-      debtLabel.textContent = d ? t('friends.linked', { name: d.friend, title: d.title }) : t('friends.isPayment');
-      debtBox.classList.toggle('on', !!d);
+      debtLabel.textContent = linked ? t(linked.direction === 'me' ? 'iowe.linked' : 'friends.linked', { name: linked.friend, title: linked.title })
+        : hint ? t('iowe.suggest', { name: hint.friend }) : t(side === 'me' ? 'iowe.isPayment' : 'friends.isPayment');
+      debtBox.classList.toggle('on', !!linked);
+      debtBox.classList.toggle('suggest', !linked && !!hint);
     }
     async function chooseDebt() {
-      const open = A.openDebts('they').filter((d) => d.currency === state.currency || d.id === state.debtId);
+      const side = debtSide();
+      const open = A.openDebts(side).filter((d) => d.currency === state.currency || d.id === state.debtId);
       const items = open.map((d) => ({ label: d.friend, sub: d.title, right: A.fmtMoney(A.debtLeft(d), d.currency), value: d.id }));
       if (state.debtId) items.push({ label: t('friends.unlink'), value: '' });
-      const choice = await A.chooseSheet({ title: t('friends.isPayment'), text: t('friends.pickDebt'), items: items });
+      const choice = await A.chooseSheet({ title: t(side === 'me' ? 'iowe.isPayment' : 'friends.isPayment'), text: t(side === 'me' ? 'iowe.pickDebt' : 'friends.pickDebt'), items: items });
       if (choice === null) return;
       state.debtId = choice;
       paintDebt();
@@ -491,13 +505,14 @@
       const finishing = !!(linked && completes && newLink() && window.ArusReminder.isOpen(linked));
       const ops = [editing ? { type: 'txUpdate', tx: record, remember: state.remember } : { type: 'txAdd', tx: record }];
       /* Pelunasan utang teman: dari tombol Input Manual atau dari pilihan di pemasukan. */
-      const settleId = record.type === 'pemasukan' ? state.settle || state.debtId : '';
+      const settleId = record.type === 'pemasukan' || record.type === 'pengeluaran' ? state.settle || state.debtId : '';
       if (editing) {
         const before = (S.data.debts || []).filter((x) => x.payments.some((p) => p.txId === record.id));
         before.filter((x) => x.id !== settleId).forEach((x) => ops.push({ type: 'debtUpdate', debt: A.debtWith(x, x.payments.filter((p) => p.txId !== record.id)) }));
       }
-      const target = settleId ? (S.data.debts || []).find((x) => x.id === settleId) : null;
-      if (target) ops.push({ type: 'debtUpdate', debt: A.debtWith(target, target.payments.filter((p) => p.txId !== record.id).concat({ txId: record.id, amount: record.amount, date: record.date })) });
+      const found = settleId ? (S.data.debts || []).find((x) => x.id === settleId) : null;
+      const target = found && found.direction === (record.type === 'pemasukan' ? 'they' : 'me') ? found : null;
+      if (target) A.paymentOps(target, record, record.amount).forEach((op) => { if (!(op.type === 'remComplete' && ops.some((x) => x.type === 'remComplete' && x.id === op.id))) ops.push(op); });
       if (state.shared && canShare()) {
         return A.openSharedBill({ record: record, onDone: (debtOps) => {
           sheet.close();
@@ -633,7 +648,18 @@
     showDates();
     paintSave();
     paintDebt();
+    debtReady = true;
     showAmount();
     revealAccounts();
+    /* Transfer otomatis yang nominalnya sama dengan utangku: tanyakan sekali. */
+    if (editing && tx.review && !state.debtId && tx.type === 'pengeluaran') {
+      const match = A.matchOwed(tx);
+      if (match) {
+        A.ui.dialog({
+          title: t('iowe.isPayment'), text: t('iowe.ask', { amount: A.fmtMoney(tx.amount, A.currencyOf(tx)), name: match.friend, title: match.title }),
+          actions: [{ label: t('iowe.askNo'), value: false }, { label: t('iowe.askYes'), value: true, style: 'btn-primary' }]
+        }).then((yes) => { if (yes === true) { state.debtId = match.id; paintDebt(); } });
+      }
+    }
   };
 })();

@@ -338,7 +338,7 @@ function walletMentioned_(lower) {
 }
 
 const PARSER_EXPENSE_CATEGORIES = [
-  ['makan', /\b(warung|resto|restoran|restaurant|cafe|kafe|kopi|coffee|starbucks|mcd|mcdonald'?s?|kfc|pizza|bakso|mie|ayam|sate|nasi|martabak|gofood|grabfood|shopeefood|food|bakery|roti|jco|dunkin|chatime|hokben|solaria|janji\s+jiwa|kenangan|mixue|warteg|kedai)\b/],
+  ['makan', /\b(ramen|udon|sushi|noodles?|burger|steak|dimsum|soto|geprek|boba|warung|resto|restoran|restaurant|cafe|kafe|kopi|coffee|starbucks|mcd|mcdonald'?s?|kfc|pizza|bakso|mie|ayam|sate|nasi|martabak|gofood|grabfood|shopeefood|food|bakery|roti|jco|dunkin|chatime|hokben|solaria|janji\s+jiwa|kenangan|mixue|warteg|kedai)\b/],
   ['transportasi', /\b(gojek|goride|gocar|grab(?!food)|grabbike|grabcar|maxim|transjakarta|mrt|lrt|krl|commuter|kai|kereta|tol|jasa\s?marga|parkir|pertamina|shell|bp\s+akr|spbu|bensin|bbm|blue\s?bird|taksi|taxi|damri|travel|garuda|lion\s+air|citilink|airasia|traveloka|tiket\.com|e-?toll|flazz|bengkel)\b/],
   ['tagihan', /\b(pln|listrik|token|pdam|telkom|indihome|biznet|first\s+media|myrepublic|pulsa|paket\s+data|telkomsel|xl|indosat|smartfren|tri|bpjs|asuransi|cicilan|angsuran|pajak|samsat|internet|iuran|tagihan)\b/],
   ['hiburan', /\b(netflix|spotify|youtube|disney|vidio|prime\s+video|steam|playstation|google\s+play|app\s+store|apple\.com|cinema|xxi|cgv|cinepolis|bioskop|game|diamond)\b/],

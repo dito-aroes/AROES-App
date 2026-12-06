@@ -32,7 +32,13 @@
             'When you add an expense, turn on Shared and tap Next. Set the number of people, choose Split Evenly or type each amount, and enter your friends’ names. The expense is recorded in full. Shares that are not paid yet go to Friends Who Owe You on Home.']),
         q(['Bagaimana menandai teman sudah membayar?', 'How do I mark a friend as paid?'],
           ['Buka kartu Teman yang Berutang, ketuk Tandai Lunas, lalu pilih Dari Transaksi untuk memakai pemasukan yang sudah ada, atau Input Manual untuk mencatat uang masuknya. Bisa juga dari Riwayat: buka pemasukan, lalu pilih Pembayaran Utang Teman?.',
-            'Open the Friends Who Owe You card, tap Mark as Paid, then choose From a Transaction to use an existing income entry, or Enter Manually to record the money. You can also do it from History: open the income entry and choose Is This a Friend’s Payment?.'])
+            'Open the Friends Who Owe You card, tap Mark as Paid, then choose From a Transaction to use an existing income entry, or Enter Manually to record the money. You can also do it from History: open the income entry and choose Is This a Friend’s Payment?.']),
+        q(['Bagaimana Split Bill per item?', 'How does Split Bill work per item?'],
+          ['Foto atau unggah struk, lalu aktifkan Split Bill. Ketuk + untuk menambah anggota dan ketuk avatar untuk mengubah namanya. Pada tiap item pilih Tidak Dibagi, Semua, atau ketuk avatar anggota yang ikut. Pajak, service, dan biaya lain dibagi sesuai porsi masing-masing. Pilih yang membayar: Saya atau Anggota Lain.',
+            'Take or upload a receipt, then turn on Split Bill. Tap + to add a member and tap an avatar to edit its name. On each item choose Not Shared, Everyone, or tap the members who share it. Tax, service, and other fees are split by each share. Choose who paid: Me or Another Member.']),
+        q(['Apa yang terjadi bila teman yang membayar?', 'What happens when a friend paid?'],
+          ['Porsimu menjadi utang di kartu Utangmu di Beranda, dan pengingat dibuat otomatis (7 hari setelah tagihan, bisa diubah). Pengeluaranmu dicatat saat kamu melunasinya: ketuk Bayar, lalu Catat Pembayaran Baru atau Dari Transaksi. Bila nominal pengeluaran atau transfer otomatis sama dengan utangmu, Aroes menanyakan apakah itu untuk membayar utang.',
+            'Your share becomes a debt on the Debts You Owe card on Home, and a reminder is created automatically (7 days after the bill, editable). Your expense is recorded when you settle it: tap Pay, then Record a New Payment or From a Transaction. When an expense or automatic transfer matches your debt amount, Aroes asks whether it pays that debt.'])
       ]
     },
     {

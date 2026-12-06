@@ -210,7 +210,9 @@
       : A.serverTooOld(S.data.version, '1.16.1') ? ['Code', 'Parser', 'Aset', 'Pengingat', 'Push', 'Mingguan', 'Pasang']
         : A.serverTooOld(S.data.version, '1.20.0') ? ['Code', 'Parser', 'Pengingat', 'Push', 'Mingguan']
           : A.serverTooOld(S.data.version, '1.23.0') ? ['Code', 'Parser', 'Push']
-          : A.serverTooOld(S.data.version, '1.31.0') ? ['Code', 'Parser'] : ['Code'];
+          : A.serverTooOld(S.data.version, '1.31.0') ? ['Code', 'Parser']
+            : A.serverTooOld(S.data.version, '1.33.0') ? ['Code', 'Parser', 'Foto', 'Utang']
+              : A.serverTooOld(S.data.version, '1.33.1') ? ['Code', 'Parser', 'Foto'] : ['Code'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),
@@ -249,7 +251,7 @@
      yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
   const WEB_NEW = [
     ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts'], ['1.34.0', 'add', 'web.keypad'], ['1.34.0', 'add', 'web.catIcons']
-    , ['1.35.0', 'funds', 'web.sourceIcon'], ['1.35.0', 'funds', 'web.cardCheck'], ['1.35.0', 'funds', 'web.mainEqual'], ['1.35.0', 'settings', 'web.faq']
+    , ['1.35.0', 'funds', 'web.sourceIcon'], ['1.35.0', 'funds', 'web.cardCheck'], ['1.35.0', 'funds', 'web.mainEqual'], ['1.35.0', 'settings', 'web.faq'], ['1.38.0', 'add', 'web.split'], ['1.38.0', 'home', 'web.iowe']
   ];
   function promptWeb() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;

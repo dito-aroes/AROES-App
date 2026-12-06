@@ -166,11 +166,16 @@ function qtyOf_(line) {
 const PHOTO_LINE_KINDS = [
   ['total', /\btotal\b.*\b(incl|include[ds]?|termasuk)\b/],
   ['subtotal', /\bsub\s*[-.]?\s*total\b/],
+  /* Baris dasar pajak, mis. "(Sales excl. tax 10%  288.000)" atau "Harga belum termasuk pajak": bukan pajak. */
+  ['base', /\b(sales|dpp|base|basis|harga|amount)\b.*\b(excl|excluding|exclusive|before|sebelum|belum|tanpa)\b|\b(excl|excluding|exclusive|before|sebelum|belum)\b.*\b(tax|pajak|ppn|pb\s*-?\s*1)\b/],
+  /* Alamat, nomor telepon, akun media sosial, dan jumlah item bukan barang. */
+  ['noise', /(\+62|\b0\d{2,3}[\s-]\d{3,4}[\s-]\d{3,4}\b|\|\s*@|^\s*@\w|\b\d+\s*items?\b|\bitems?\s*:|\bdine\s*-?in\b|\btake\s*-?away\b)/],
+  ['base', /\b(before\s*rounding|sebelum\s*pembulatan)\b/],
   ['discount', /\b(disc|discount|diskon|potongan|promo|voucher|hemat)\b/],
   ['tax', /\b(pb\s*-?\s*1|pbjt|ppn|pajak|tax|vat)\b/],
-  ['service', /\b(service(\s*charge)?|serv\.?\s*chg|svc(\s*chg)?)\b/],
+  ['service', /\b(service(\s*(charge|fee))?|sc|s\/c|serv\.?\s*chg|svc(\s*chg)?|biaya\s*(layanan|servis|service|jasa)|jasa\s*layanan|ser\s*chg)\b/],
   ['rounding', /\b(pembulatan|rounding)\b/],
-  ['extra', /\b(ongkir|ongkos\s*kirim|delivery(\s*fee)?|packaging|biaya\s*(kemasan|bungkus|layanan|penanganan|pengiriman|platform|aplikasi|admin)|handling\s*fee|platform\s*fee)\b/],
+  ['extra', /\b(ongkir|ongkos\s*kirim|delivery(\s*fee)?|shipping(\s*fee)?|biaya\s*kirim|biaya\s*lain(nya)?|other\s*(fee|charges?)|admin\s*fee|booking\s*fee|small\s*order(\s*fee)?|tip|packaging|biaya\s*(kemasan|bungkus|layanan|penanganan|pengiriman|platform|aplikasi|admin)|handling\s*fee|platform\s*fee)\b/],
   ['noise', /\b(total|jumlah)\s*(item|qty|barang|menu|produk|pcs)\b/],
   ['total', /\b(grand\s*total|total|jumlah(\s*(bayar|total|tagihan))?|amount\s*due)\b/],
   ['payment', /\b(tunai|cash|kembali(an)?|change|qris|debit|debet|kredit|credit|visa|master(card)?|dibayar|bayar|payment|kartu|non\s*tunai|e-?money|e-?wallet|gopay|ovo|shopee\s*pay|dana)\b/],
@@ -325,12 +330,28 @@ function parseReceipt_(lines) {
     amounts = [];
   };
 
-  lines.forEach(function (line, index) {
-    const tokens = moneyTokens_(line);
+  /* Nota dengan kolom jumlah di tengah: "NAMA  2  92,728". Dipakai bila minimal tiga baris berpola itu. */
+  const TAIL = /\s(\d{1,2})(\s+(?:(?:rp|idr)\.?\s*)?\d[\d.,]*\s*)$/i;
+  const columnQty = lines.filter(function (l) { return TAIL.test(l) && /[A-Za-z)*]\s+\d{1,2}\s+\S+\s*$/.test(l) && !/\d\s*[x×]/i.test(l) && lineKind_(l.toLowerCase()) === 'item'; }).length >= 3;
+
+  lines.forEach(function (rawLine, index) {
+    let line = rawLine;
+    let tailQty = 0;
+    if (columnQty && lineKind_(rawLine.toLowerCase()) === 'item') {
+      if (/\s\d{1,2}\s+0\s*$/.test(rawLine)) { flush(); return; }
+      const m = TAIL.exec(rawLine);
+      if (m) { tailQty = Number(m[1]); line = rawLine.slice(0, m.index) + m[2]; }
+    }
+    let tokens = moneyTokens_(line);
     const kind = lineKind_(line.toLowerCase());
+    /* Pembulatan kecil seperti "Rounding -5" tidak dikenali sebagai uang biasa. */
+    if (kind === 'rounding' && !tokens.length) {
+      const small = /([-−+]?)\s*(\d{1,3})\s*$/.exec(line);
+      if (small) tokens = [{ value: Number(small[2]), negative: /[-−]/.test(small[1]), positive: small[1] === '+', start: small.index, end: line.length }];
+    }
     const name = cleanName_(stripMoney_(line, tokens));
     const worded = hasWords_(name);
-    let qty = qtyOf_(line);
+    let qty = qtyOf_(line) || tailQty;
 
     if (!tokens.length) {
       flush();
@@ -394,9 +415,75 @@ function parseReceipt_(lines) {
   } else {
     r.total = Math.max(0, cents_(sum + r.tax + r.service + r.other + r.rounding - r.discount));
   }
+  reconcileReceipt_(r, lines, sum);
   r.category = guessCategory_('pengeluaran', r.merchant,
     (r.merchant + ' ' + r.items.map(function (i) { return i.name; }).join(' ')).toLowerCase());
   return r;
+}
+
+/**
+ * Bila hasil baca tidak cocok dengan totalnya (label dan angka sering bergeser satu baris pada foto
+ * yang miring), cari kombinasi angka di nota yang menjelaskan selisihnya: pajak, service, biaya lain,
+ * dan sisa kecil sebagai pembulatan. Diskon yang sudah terbaca dipertahankan.
+ */
+function reconcileReceipt_(r, lines, sum) {
+  if (!r.items.length || !r.totalFound || r.taxIncluded) return;
+  const counted = cents_(sum + r.tax + r.service + r.other + r.rounding - r.discount);
+  if (Math.abs(counted - r.total) <= 1) return;
+  const target = cents_(r.total - sum + r.discount);
+  if (!(target > 0)) return;
+  const skip = {};
+  r.items.forEach(function (item) { skip[item.amount] = true; });
+  skip[sum] = true;
+  skip[r.total] = true;
+  skip[r.subtotal] = true;
+  const pool = [];
+  const seen = {};
+  lines.forEach(function (line) {
+    if (lineKind_(line.toLowerCase()) === 'item' && QTY_LEAD.test(line)) return;
+    moneyTokens_(line).forEach(function (token) {
+      const v = token.value;
+      if (token.negative || skip[v] || seen[v] || v > target + 500 || v < 1) return;
+      seen[v] = true;
+      pool.push({ value: v, line: line });
+    });
+  });
+  let best = null;
+  const consider = function (picked) {
+    const residual = cents_(target - picked.reduce(function (total, p) { return total + p.value; }, 0));
+    if (Math.abs(residual) > 500) return;
+    const key = Math.abs(residual) * 10 + picked.length;
+    if (!best || key < best.key) best = { key: key, picked: picked, residual: residual };
+  };
+  for (let a = 0; a < pool.length; a++) {
+    consider([pool[a]]);
+    for (let b = a + 1; b < pool.length; b++) {
+      consider([pool[a], pool[b]]);
+      for (let c = b + 1; c < pool.length; c++) consider([pool[a], pool[b], pool[c]]);
+    }
+  }
+  if (!best || best.picked.length === 0) return;
+  /* Persen yang tertulis di label: dipakai untuk menamai angkanya. */
+  const percents = [];
+  lines.forEach(function (line) {
+    const kind = lineKind_(line.toLowerCase());
+    const m = /(\d+(?:[.,]\d+)?)\s*%/.exec(line);
+    if (m && (kind === 'tax' || kind === 'service')) percents.push({ kind: kind, rate: Number(m[1].replace(',', '.')) / 100 });
+  });
+  const base = sum - r.discount;
+  const out = { tax: 0, service: 0, other: 0 };
+  best.picked.forEach(function (p) {
+    let kind = '';
+    percents.forEach(function (x) {
+      [base, sum, base + out.service].forEach(function (b) { if (!kind && Math.abs(b * x.rate - p.value) <= 1.5) kind = x.kind; });
+    });
+    if (!kind) { const own = lineKind_(p.line.toLowerCase()); kind = own === 'service' || own === 'extra' ? (own === 'extra' ? 'other' : 'service') : 'tax'; }
+    out[kind] = cents_(out[kind] + p.value);
+  });
+  r.tax = out.tax;
+  r.service = out.service;
+  r.other = out.other;
+  r.rounding = cents_(best.residual);
 }
 
 const PHOTO_APPS = [
