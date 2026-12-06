@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.36.0 (6 Des 2026), website saja
+- Tambah Transaksi tampil lebih lembut dan rapi: panel membulat tanpa garis neon, kolom nominal besar berbingkai halus,
+  tombol angka dan kategori datar dengan bayangan tipis, pilihan aktif diberi cahaya biru, tombol Simpan lebih besar.
+  Susunan tetap muat satu layar.
+- File berubah dibanding 1.35.5: styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.5 (6 Des 2026), website saja
 - Beranda, Dana, dan Aset: tulisan "Kurs per ..." (atau "Memakai kurs yang kamu isi sendiri") kini menempel tepat di bawah
   perkiraan gabungan mata uang di kartu total, dengan jarak rapat. Tidak ada lagi tulisan terpisah yang memakan tempat,
