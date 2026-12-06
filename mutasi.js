@@ -459,7 +459,10 @@
     }
 
     async function read(files) {
-      body.replaceChildren(el('p', { class: 'notice info', role: 'status' }, t('stm.reading')));
+      setFoot();
+      const shown = files.find((f) => /^image\//.test(f.type || '')) || files[0];
+      const anim = A.scanAnim(shown, ['scan.stage.read', 'scan.stage.kind', 'stm.stage.rows']);
+      body.replaceChildren(anim.node);
       try {
         const parts = [];
         for (const file of files) {
@@ -473,6 +476,8 @@
           bank: parts[0].bank, rows: parts.flatMap((p) => p.rows), opening: parts[0].opening, closing: parts[parts.length - 1].closing, to: parts[parts.length - 1].to,
           history: parts.every((p) => p.history), skipped: A.sum(parts, (p) => p.skipped || 0)
         });
+        if (!sheet.wrap.isConnected) return anim.stop();
+        await anim.finish();
         if (!sheet.wrap.isConnected) return;
         result = merged;
         if (!chosen) {
@@ -482,6 +487,7 @@
         mark();
         review();
       } catch (err) {
+        anim.stop();
         if (!sheet.wrap.isConnected) return;
         const code = err && err.code;
         pick(code === 'statement_locked' ? t('stm.locked') : !code || code === 'statement_unreadable' ? t('stm.unreadable') : A.errorText(code), err && err.read);

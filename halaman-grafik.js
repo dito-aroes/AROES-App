@@ -530,7 +530,7 @@
 
       const chartKeys = [
         { key: 'cat', name: t('charts.byCategory'), node: A.section(t('charts.byCategory'), null, categoryContent) },
-        { key: 'budget', name: t('budget.title', { month: A.fmtDate(range.start, { month: 'long' }) }), node: A.budgetSection(code) },
+        { key: 'budget', name: t('budget.title', { month: A.fmtDate(A.startOfMonth(A.today()), { month: 'long' }) }), node: A.budgetSection(code) },
         { key: 'trend', name: t('charts.trend'), node:
         A.section(t('charts.trend'), null, trendControls, padded ? el('p', { class: 'muted' }, t('charts.padded')) : null, trendHost,
           tableToggle('trend', () => A.charts.table([t(mode === 'daily' ? 'charts.date' : 'charts.month'), metricName],

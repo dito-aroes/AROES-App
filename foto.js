@@ -17,6 +17,49 @@
   const SCAN_SIDE = 2400;
   const SCAN_CHARS = 2600000;
 
+  /* Animasi membaca, dipakai semua fitur unggah dan analisis (nota, saldo, mutasi):
+     foto asli dengan garis pindai, tahap yang berganti, bilah progres, lalu Selesai.
+     Kembalian: node (dipasang di layar), finish() (Promise sesudah tahap Selesai), stop(). */
+  A.scanAnim = function (file, stages) {
+    const t = A.t;
+    const isImage = file && /^image\//.test(file.type || '');
+    const url = isImage ? URL.createObjectURL(file) : '';
+    const paper = el('div', { class: 'scan-paper', 'aria-hidden': 'true' }, ['m', 'l', 's', 'l', 'm', 'l', 's', 'm', 'l', 'm'].map((w) => el('i', { class: w })));
+    const preview = url ? el('img', { class: 'scan-photo', src: url, alt: '' }) : paper;
+    const check = el('div', { class: 'scan-check', 'aria-hidden': 'true' }, A.icon('check'));
+    const card = el('div', { class: 'scan-card' }, preview, el('div', { class: 'scan-dim' }),
+      ...[0, 1, 2, 3, 4].map((n) => { const hl = el('i', { class: 'scan-hl' }); hl.style.setProperty('--n', n); return hl; }),
+      el('i', { class: 'scan-corner tl' }), el('i', { class: 'scan-corner tr' }), el('i', { class: 'scan-corner bl' }), el('i', { class: 'scan-corner br' }),
+      el('div', { class: 'scan-line' }), check);
+    const stage = el('p', { class: 'scan-stage' }, t(stages[0]));
+    const fill = el('b');
+    const bar = el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, fill);
+    const dots = stages.map(() => el('span'));
+    const wrap = el('div', { class: 'scan-wait scan-anim', role: 'status', 'aria-live': 'polite' }, card, stage, el('p', { class: 'field-hint scan-hint' }, t('scan.readingHint')), bar, el('div', { class: 'scan-dots', 'aria-hidden': 'true' }, dots));
+    const state = { wrap: wrap, progress: 6, tick: 0, timer: 0 };
+    const draw = () => {
+      const at = Math.min(stages.length - 1, Math.floor(state.tick / 7));
+      A.setText(stage, t(stages[at]));
+      dots.forEach((d, i) => d.classList.toggle('on', i <= at));
+      fill.style.width = state.progress + '%';
+    };
+    state.timer = setInterval(() => { state.tick += 1; state.progress += (90 - state.progress) * 0.06; draw(); }, 220);
+    draw();
+    const stop = () => { clearInterval(state.timer); if (url) URL.revokeObjectURL(url); };
+    return {
+      node: wrap,
+      stop: stop,
+      finish: () => {
+        clearInterval(state.timer);
+        wrap.classList.add('done');
+        A.setText(stage, t('scan.done'));
+        fill.style.width = '100%';
+        dots.forEach((d) => d.classList.add('on'));
+        return new Promise((resolve) => setTimeout(resolve, 650));
+      }
+    };
+  };
+
   /* ---------- Hitungan nota (fungsi murni, mudah diuji) ---------- */
   const itemSum = (s) => A.cents(A.sum(s.items, (i) => i.amount));
   const extraSum = (s) => A.cents(s.tax + s.service + s.other - s.discount + s.rounding);
@@ -195,7 +238,7 @@
       merchant: read.merchant || '', date: ctx.result.date,
       items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, sub: !!i.sub, mine: true, units: i.qty > 1 ? i.qty : 1, portion: 1 })),
       tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
-      total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
+      total: read.totalFound ? read.total : 0, readTotal: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
       account: defaultAccount(ctx.account || ctx.result.account), payAll: false, keep: !!ctx.image, duplicate: 'update',
       split: { on: false, members: [], payer: 'me', due: '', dueTouched: false, serial: 1 }
     });
@@ -466,7 +509,19 @@
     category.addEventListener('change', () => { s.category = category.value; });
     const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = currencyFor(id); draw(); });
 
-    function saveSplit() {
+    /* Total sesudah diedit berbeda dari yang terbaca: tampilkan selisihnya, pilih lanjut atau cek ulang. */
+    async function totalOk() {
+      const was = s.readTotal || 0, now = A.receiptTotal(s);
+      if (!(was > 0) || Math.abs(now - was) <= 1) return true;
+      const pick = await A.ui.dialog({
+        title: t('scan.diffTitle'),
+        text: t('scan.diffText', { was: fmt(was), now: fmt(now), diff: (now > was ? '+' : '-') + fmt(Math.abs(now - was)) }),
+        actions: [{ label: t('scan.recheck'), value: false }, { label: t('scan.proceed'), value: true, style: 'btn-primary' }]
+      });
+      return pick === true;
+    }
+
+    async function saveSplit() {
       if (!s.items.length) return foot.fail(t('scan.noItems'), list);
       if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
       if (s.items.some((i) => i.amount > 0 && !whoOf(s, i).length)) return foot.fail(t('split.errUnassigned'), list);
@@ -477,6 +532,7 @@
       if (other && !(A.splitShares(s).me > 0)) return foot.fail(t('split.errNoShare'), list);
       if (!other && !s.account) return foot.fail(t('acc.errFrom'), accountRow);
       if (other && !A.isDate(sp.due)) return foot.fail(t('tx.errDate'), dueInput);
+      if (!(await totalOk())) return;
       const built = A.splitOps(s, ctx.result.time);
       const photo = s.keep && built.expense ? ctx.image : null;
       close();
@@ -484,13 +540,14 @@
       if (photo) A.attachments.queue(built.expense.id, photo);
     }
 
-    function save() {
+    async function save() {
       if (sp.on) return saveSplit();
       const mine = A.receiptShare(s);
       if (s.items.length && !s.items.some((i) => i.mine)) return foot.fail(t('scan.errMine'), list);
       if (!(mine > 0)) return foot.fail(t('tx.errAmount'), shareBox);
       if (!s.account) return foot.fail(t('acc.errFrom'), accountRow);
       if (!A.isDate(s.date)) return foot.fail(t('tx.errDate'), date);
+      if (!(await totalOk())) return;
       const existing = s.duplicate === 'update' ? recorded() : null;
       const built = A.receiptOps(s, existing, ctx.result.time);
       const photo = s.keep ? ctx.image : null;
@@ -778,60 +835,24 @@
       ]);
     }
 
-    /* Animasi membaca: foto asli dengan garis pindai, tahap yang berganti, dan bilah progres. */
+    /* Animasi membaca (A.scanAnim) menggantikan tampilan tunggu. */
     let loading = null;
     function stopLoading() {
       if (!loading) return;
-      clearInterval(loading.timer);
-      if (loading.url) URL.revokeObjectURL(loading.url);
+      loading.stop();
       loading = null;
     }
     function loadingView(file) {
       if (loading && !file) return;
       stopLoading();
-      const isImage = file && /^image\//.test(file.type || '');
-      const url = isImage ? URL.createObjectURL(file) : '';
-      const stages = opts.kind === 'balance' ? ['scan.stage.read', 'scan.stage.balance'] : ['scan.stage.read', 'scan.stage.kind', 'scan.stage.match'];
-      const paper = el('div', { class: 'scan-paper', 'aria-hidden': 'true' }, ['m', 'l', 's', 'l', 'm', 'l', 's', 'm', 'l', 'm'].map((w) => el('i', { class: w })));
-      const preview = url ? el('img', { class: 'scan-photo', src: url, alt: '' }) : paper;
-      const check = el('div', { class: 'scan-check', 'aria-hidden': 'true' }, A.icon('check'));
-      const card = el('div', { class: 'scan-card' }, preview, el('div', { class: 'scan-dim' }),
-        ...[0, 1, 2, 3, 4].map((n) => el('i', { class: 'scan-hl', style: '--n:' + n })),
-        el('i', { class: 'scan-corner tl' }), el('i', { class: 'scan-corner tr' }), el('i', { class: 'scan-corner bl' }), el('i', { class: 'scan-corner br' }),
-        el('div', { class: 'scan-line' }), check);
-      const stage = el('p', { class: 'scan-stage' }, t(stages[0]));
-      const fill = el('b');
-      const bar = el('div', { class: 'scan-bar', 'aria-hidden': 'true' }, fill);
-      const dots = stages.map(() => el('span'));
-      const wrap = el('div', { class: 'scan-wait scan-anim', role: 'status', 'aria-live': 'polite' }, card, stage, el('p', { class: 'field-hint scan-hint' }, t('scan.readingHint')), bar, el('div', { class: 'scan-dots', 'aria-hidden': 'true' }, dots));
-      const state = { url: url, wrap: wrap, progress: 6, tick: 0, timer: 0 };
-      const draw = () => {
-        const at = Math.min(stages.length - 1, Math.floor(state.tick / 7));
-        A.setText(stage, t(stages[at]));
-        dots.forEach((d, i) => d.classList.toggle('on', i <= at));
-        fill.style.width = state.progress + '%';
-      };
-      state.timer = setInterval(() => { state.tick += 1; state.progress += (90 - state.progress) * 0.06; draw(); }, 220);
-      state.draw = draw;
-      state.stage = stage;
-      state.fill = fill;
-      state.dots = dots;
-      draw();
-      loading = state;
-      const body = [wrap];
+      loading = A.scanAnim(file, opts.kind === 'balance' ? ['scan.stage.read', 'scan.stage.balance'] : ['scan.stage.read', 'scan.stage.kind', 'scan.stage.match']);
+      const body = [loading.node];
       body.loading = true;
       paint(body);
     }
     /* Tahap Selesai sebentar sebelum hasil ditampilkan. */
     function finishLoading() {
-      const now = loading;
-      if (!now) return Promise.resolve();
-      clearInterval(now.timer);
-      now.wrap.classList.add('done');
-      A.setText(now.stage, t('scan.done'));
-      now.fill.style.width = '100%';
-      now.dots.forEach((d) => d.classList.add('on'));
-      return new Promise((resolve) => setTimeout(resolve, 650));
+      return loading ? loading.finish() : Promise.resolve();
     }
 
     const alive = (mine) => mine === ticket && sheet.wrap.isConnected;

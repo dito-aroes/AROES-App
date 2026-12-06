@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.40.0 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
+- Catat dari Foto, dengan atau tanpa Split Bill: bila total saat Simpan berbeda dari total yang dibaca sistem (setelah item atau total diedit), muncul pengingat berisi total terbaca, total sekarang, dan selisihnya, dengan tombol Cek Ulang (kembali ke daftar) dan Tetap Proses (menyimpan).
+- Animasi membaca kini juga dipakai di Impor Mutasi Bank (foto, screenshot, PDF); sebelumnya hanya teks "Membaca mutasi...". Satu komponen dipakai bersama semua fitur unggah dan analisis.
+- Perbaikan: baris sorot pada animasi memakai atribut style yang diblokir kebijakan keamanan (CSP); diganti.
+- Kartu total di Beranda dan Dana: saldo mata uang asing yang disembunyikan memakai titik lebih pendek, supaya jumlah barisnya tidak lebih banyak daripada saat ditampilkan.
+- Perbaikan: di Charts, Atur Urutan menulis "January Budget" padahal bagiannya "December Budget"; kini memakai bulan berjalan yang sama.
+- File berubah dibanding 1.39.9: website foto.js, mutasi.js, halaman-beranda.js, halaman-grafik.js, i18n.js, panduan.js, util.js, sw.js, PDF panduan.
+
 ## 1.39.9 (6 Des 2026), website saja (Apps Script tetap 1.33.4)
 - Catat dari Foto: Total di Nota kini mengikuti item dan biaya yang kamu edit (hapus item, ubah jumlah atau harga). Bila kamu mengetik totalnya sendiri, total itu dipertahankan dan tidak berubah lagi.
 - Panduan Claude Docs (Indonesia dan Inggris) diperbarui sampai versi ini.
