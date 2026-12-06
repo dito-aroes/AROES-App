@@ -46,57 +46,74 @@
     return node;
   };
 
-  const debtOps = (bill, extra) => {
-    const now = new Date().toISOString();
-    return bill.people.filter((p) => !p.me && p.amount > 0).map((p) => ({
-      type: 'debtAdd',
-      debt: {
-        id: A.uid(), billId: bill.id, txId: bill.txId, title: bill.title, date: bill.date, friend: p.name.trim(), direction: 'they',
-        amount: p.amount, paid: 0, payments: [], currency: bill.currency, status: 'open', createdAt: now, updatedAt: now
-      }
-    })).concat(extra || []);
-  };
-
   /* ---------- Halaman Shared Bill ---------- */
-  /* record: transaksi pengeluaran yang akan disimpan. onDone(ops): ops utang yang ikut disimpan. */
+  /* record: transaksi pengeluaran yang akan disimpan. onDone(ops): ops utang yang ikut disimpan.
+     Dua kartu: nominal transaksi dan biaya admin, masing-masing punya jumlah orang dan Bagi Rata sendiri. */
   A.openSharedBill = function (options) {
     const record = options.record;
-    const total = record.amount;
+    const food = record.amount;
+    const fee = record.fee || 0;
     const code = record.currency || A.BASE;
-    const state = { count: 2, even: true, error: '' };
-    const people = [{ me: true, name: t('shared.you'), amount: 0, paid: true, input: null }, { me: false, name: '', amount: 0, paid: false, input: null }];
+    const title = record.note || A.categoryInfo(record.category, 'pengeluaran', A.store.data.settings).name;
+    const state = { count: 2, feeCount: 2, even: true, feeEven: true };
+    const people = [{ me: true, name: t('shared.you'), food: 0, fee: 0, paid: false }, { me: false, name: '', food: 0, fee: 0, paid: false }];
     let sheet = null;
     const list = el('div', { class: 'shared-list' });
     const hint = el('p', { class: 'field-hint shared-sum', role: 'status' });
     const error = el('p', { class: 'form-error', role: 'alert' });
     const count = el('output', { class: 'shared-count' });
-    const names = A.friendNames();
-    const datalist = el('datalist', { id: 'friend-names' }, names.map((n) => el('option', { value: n })));
+    const feeCount = el('output', { class: 'shared-count' });
+    const datalist = el('datalist', { id: 'friend-names' }, A.friendNames().map((n) => el('option', { value: n })));
 
-    const setCount = (n) => {
+    const cents2 = (n) => cents(n || 0);
+    const sumOf = (key) => cents(people.reduce((s, p) => s + (p[key] || 0), 0));
+    function share() {
+      if (state.even) A.splitEvenly(food, people.length).forEach((v, i) => { people[i].food = v; });
+      if (fee > 0 && state.feeEven) {
+        const n = Math.min(state.feeCount, people.length);
+        const parts = A.splitEvenly(fee, n);
+        people.forEach((p, i) => { p.fee = i < n ? parts[i] : 0; });
+      }
+    }
+    function setCount(n) {
       state.count = Math.max(2, Math.min(20, n));
-      while (people.length < state.count) people.push({ me: false, name: '', amount: 0, paid: false, input: null });
+      while (people.length < state.count) people.push({ me: false, name: '', food: 0, fee: 0, paid: false });
       people.length = state.count;
-      if (state.even) share();
+      state.feeCount = Math.min(state.feeCount, state.count);
+      share();
       paint();
-    };
-    const share = () => { A.splitEvenly(total, people.length).forEach((v, i) => { people[i].amount = v; }); };
-    const sumOf = () => cents(people.reduce((s, p) => s + (p.amount || 0), 0));
-    const paintSum = () => {
-      const diff = cents(total - sumOf());
-      hint.textContent = diff === 0 ? t('shared.sumOk') : t(diff > 0 ? 'shared.sumLeft' : 'shared.sumOver', { amount: A.fmtMoney(Math.abs(diff), code) });
-      hint.classList.toggle('warn', diff !== 0);
-    };
+    }
+    function setFeeCount(n) {
+      state.feeCount = Math.max(2, Math.min(state.count, n));
+      share();
+      paint();
+    }
+    function paintSum() {
+      const line = (label, total, key) => {
+        const diff = cents(total - sumOf(key));
+        return diff === 0 ? '' : label + ': ' + t(diff > 0 ? 'shared.sumLeft' : 'shared.sumOver', { amount: A.fmtMoney(Math.abs(diff), code) });
+      };
+      const text = [line(title, food, 'food'), fee > 0 ? line(t('shared.feeTitle'), fee, 'fee') : ''].filter(Boolean).join(' ');
+      hint.textContent = text || t('shared.sumOk');
+      hint.classList.toggle('warn', !!text);
+    }
+    function amountCell(p) {
+      const parts = [{ key: 'food', label: title, even: state.even }];
+      if (fee > 0) parts.push({ key: 'fee', label: t('shared.feeTitle'), even: state.feeEven });
+      if (parts.every((x) => x.even)) return el('strong', { class: 'shared-amount' }, A.fmtMoney(cents2(p.food) + cents2(p.fee), code));
+      return el('div', { class: 'shared-amounts' }, parts.map((x) => {
+        if (!x.even) {
+          const input = A.ui.moneyInput(p[x.key] || '', { class: 'shared-input', 'aria-label': x.label });
+          input.addEventListener('input', () => { p[x.key] = input.amount(); paintSum(); });
+          return el('label', { class: 'shared-part' }, parts.length > 1 ? el('small', null, x.label) : null, input);
+        }
+        return el('div', { class: 'shared-part' }, el('small', null, x.label), el('span', { class: 'shared-fixed' }, A.fmtMoney(p[x.key] || 0, code)));
+      }));
+    }
     function paint() {
       count.textContent = String(people.length);
+      feeCount.textContent = String(state.feeCount);
       list.replaceChildren(...people.map((p, i) => {
-        let amountNode;
-        if (state.even) amountNode = el('strong', { class: 'shared-amount' }, A.fmtMoney(p.amount, code));
-        else {
-          p.input = A.ui.moneyInput(p.amount || '', { class: 'shared-input', 'aria-label': t('shared.amount') });
-          p.input.addEventListener('input', () => { p.amount = p.input.amount(); paintSum(); });
-          amountNode = p.input;
-        }
         const nameNode = p.me ? el('span', { class: 'shared-name me' }, p.name)
           : el('input', { type: 'text', class: 'shared-name-input', maxlength: '40', list: 'friend-names', placeholder: t('shared.name', { n: i }), value: p.name, 'aria-label': t('shared.name', { n: i }) });
         let face = A.friendAvatar(p.name || (p.me ? t('shared.you') : '?'));
@@ -112,61 +129,52 @@
           type: 'button', class: 'shared-check' + (p.paid ? ' on' : ''), role: 'checkbox', 'aria-checked': p.paid ? 'true' : 'false', 'aria-label': t('shared.paid'),
           onclick: () => { p.paid = !p.paid; paint(); }
         }, p.paid ? A.icon('check') : null);
-        return el('div', { class: 'shared-row' }, face, nameNode, amountNode, paid);
+        return el('div', { class: 'shared-row' }, face, nameNode, amountCell(p), paid);
       }));
+      feeStepper.hidden = !state.feeEven;
       paintSum();
     }
 
     function save() {
       error.textContent = '';
       const fail = (m) => { error.textContent = m; };
-      if (sumOf() !== cents(total)) return fail(t('shared.errSum'));
+      if (sumOf('food') !== cents(food) || (fee > 0 && sumOf('fee') !== cents(fee))) return fail(t('shared.errSum'));
       const others = people.filter((p) => !p.me);
       if (others.some((p) => !p.name.trim())) return fail(t('shared.errName'));
-      if (others.some((p) => !(p.amount > 0))) return fail(t('shared.errAmount'));
+      const shareOf = (p) => cents(cents2(p.food) + cents2(p.fee));
+      if (others.some((p) => !(shareOf(p) > 0))) return fail(t('shared.errAmount'));
       const lower = others.map((p) => p.name.trim().toLowerCase());
       if (new Set(lower).size !== lower.length) return fail(t('shared.errSame'));
-      const bill = { id: A.uid(), txId: record.id, title: record.note || A.categoryInfo(record.category, 'pengeluaran', A.store.data.settings).name, date: record.date, currency: code, people: people.map((p) => ({ me: p.me, name: p.name, amount: p.amount })) };
-      /* Yang sudah membayar langsung dicatat sebagai pemasukan dan melunasi utangnya. */
-      const ops = [];
+      /* Yang dicentang sudah membayar di luar aplikasi: tercatat lunas, tanpa transaksi pemasukan. */
       const now = new Date().toISOString();
-      others.forEach((p) => {
-        if (!p.paid) return;
-        const incomeId = A.uid();
-        const debtId = A.uid();
-        ops.push({
-          type: 'txAdd',
-          tx: {
-            id: incomeId, date: record.date, time: record.time || '', type: 'pemasukan', amount: p.amount, fee: 0, category: 'transfer_masuk', account: record.account, toAccount: '',
-            currency: code, toAmount: 0, toCurrency: '', note: t('shared.paidNote', { name: p.name.trim(), title: bill.title }), source: 'manual', merchant: '', review: false, fxCurrency: '', fxAmount: 0, fxAuto: false,
-            createdAt: now, updatedAt: now, raw: '', reminderId: ''
-          }
-        });
-        ops.push({
+      const billId = A.uid();
+      const ops = others.map((p) => {
+        const amount = shareOf(p);
+        return {
           type: 'debtAdd',
           debt: {
-            id: debtId, billId: bill.id, txId: bill.txId, title: bill.title, date: bill.date, friend: p.name.trim(), direction: 'they', amount: p.amount, paid: p.amount,
-            payments: [{ txId: incomeId, amount: p.amount, date: record.date }], currency: code, status: 'paid', createdAt: now, updatedAt: now
+            id: A.uid(), billId: billId, txId: record.id, title: title, date: record.date, friend: p.name.trim(), direction: 'they', amount: amount,
+            paid: p.paid ? amount : 0, payments: p.paid ? [{ txId: '', amount: amount, date: record.date }] : [], currency: code, status: p.paid ? 'paid' : 'open', createdAt: now, updatedAt: now
           }
-        });
+        };
       });
-      const open = Object.assign({}, bill, { people: bill.people.map((p, i) => Object.assign({}, p, { amount: others.includes(people[i]) && people[i].paid ? 0 : p.amount })) });
       sheet.close();
-      options.onDone(debtOps(open, ops));
+      options.onDone(ops);
     }
 
+    const stepper = (output, onMinus, onPlus) => el('div', { class: 'shared-stepper' },
+      el('button', { type: 'button', class: 'chip', 'aria-label': '−', onclick: onMinus }, '−'), output,
+      el('button', { type: 'button', class: 'chip', 'aria-label': '+', onclick: onPlus }, '+'));
+    const feeStepper = stepper(feeCount, () => setFeeCount(state.feeCount - 1), () => setFeeCount(state.feeCount + 1));
+    const card = (name, total, counter, evenOn, onEven) => el('div', { class: 'tx-block shared-card' },
+      el('div', { class: 'shared-head' }, el('span', null, name), el('strong', null, A.fmtMoney(total, code))),
+      el('div', { class: 'shared-line' }, el('span', null, t('shared.people')), counter),
+      A.ui.toggle(t('shared.even'), '', evenOn, onEven));
     share();
-    paint();
     const body = el('div', { class: 'shared-body' },
-      el('div', { class: 'tx-block' },
-        el('div', { class: 'shared-head' }, el('span', null, record.note || A.categoryInfo(record.category, 'pengeluaran', A.store.data.settings).name), el('strong', null, A.fmtMoney(total, code))),
-        el('div', { class: 'shared-line' }, el('span', null, t('shared.people')),
-          el('div', { class: 'shared-stepper' },
-            el('button', { type: 'button', class: 'chip', 'aria-label': '−', onclick: () => setCount(state.count - 1) }, '−'),
-            count,
-            el('button', { type: 'button', class: 'chip', 'aria-label': '+', onclick: () => setCount(state.count + 1) }, '+'))),
-        A.ui.toggle(t('shared.even'), '', true, (on) => { state.even = on; if (on) share(); paint(); })),
-      el('div', { class: 'tx-block' }, list, hint, el('p', { class: 'field-hint' }, t('shared.paidHint'))),
+      card(title, food, stepper(count, () => setCount(state.count - 1), () => setCount(state.count + 1)), true, (on) => { state.even = on; share(); paint(); }),
+      fee > 0 ? card(t('shared.feeTitle'), fee, feeStepper, true, (on) => { state.feeEven = on; share(); paint(); }) : null,
+      el('div', { class: 'tx-block' }, list, hint, el('p', { class: 'field-hint' }, t('shared.paidHint')), fee > 0 ? el('p', { class: 'field-hint' }, t('shared.feeHint')) : null),
       datalist, error);
     sheet = A.ui.sheet({
       title: t('shared.title'), className: 'sheet-shared', body: body,

@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.37.1 (6 Des 2026), website saja
+- Tagihan bersama: Biaya Admin/Lainnya kini punya kartu sendiri (jumlah orang dan Bagi Rata sendiri) dan ikut dibagi ke teman.
+- Tampilan saat tidak Bagi Rata dirapikan (kolom nominal tidak lagi melebar keluar layar).
+- Teman yang dicentang sudah membayar tidak lagi membuat transaksi pemasukan palsu: utangnya tercatat lunas tanpa mengubah saldo.
+- Mengubah transaksi tidak lagi menampilkan tulisan "null" di baris tanggal.
+- File berubah dibanding 1.37.0: utang.js, form-transaksi.js, i18n.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. Apps Script tetap 1.33.0.
+
 ## 1.37.0 (6 Des 2026), website dan Apps Script 1.33.0
 - Tagihan bersama: di Tambah Transaksi (pengeluaran) ada tombol kecil Bagi. Bila aktif, tombol Simpan menjadi Lanjut dan membuka halaman
   pembagian: jumlah orang, Bagi Rata atau nominal sendiri, nama teman (avatar acak dari nama), dan centang yang sudah membayar.

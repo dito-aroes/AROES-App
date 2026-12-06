@@ -344,10 +344,10 @@
         el('button', { type: 'button', class: 'chip' + (state.date === today ? ' on' : ''), onclick: () => { state.date = today; showDates(); } }, t('common.today')),
         el('button', { type: 'button', class: 'chip' + (state.date === yesterday ? ' on' : ''), onclick: () => { state.date = yesterday; showDates(); } }, t('common.yesterday')),
         el('label', { class: 'chip date-chip' + (other ? ' on' : ' icon-only') }, A.icon('calendar'), other ? el('span', null, A.fmtDate(state.date, { day: 'numeric', month: 'short' })) : null, picker),
-        canShare() ? el('button', {
+        !canShare() ? '' : el('button', {
           type: 'button', class: 'chip shared-chip' + (state.shared ? ' on' : ''), 'aria-pressed': state.shared ? 'true' : 'false',
           onclick: () => { state.shared = !state.shared; showDates(); paintSave(); }
-        }, A.icon('users'), t('shared.chip')) : null,
+        }, A.icon('users'), t('shared.chip')),
         reminderRow);
     }
 
