@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.35.4 (6 Des 2026), website saja
+- Dana dan Aset: tulisan "Kurs per ..." kini muncul satu kali di bagian atas halaman (di bawah kartu total), bukan di tiap
+  bagian, dan hanya bila ada data mata uang asing.
+- File berubah dibanding 1.35.3: halaman-dana.js, halaman-aset.js, styles.css, sw.js, util.js, panduan.js, PDF panduan. README. Apps Script tetap 1.32.0.
+
 ## 1.35.3 (6 Des 2026), website saja
 - Dana dan Aset: bagian yang berisi mata uang asing menampilkan tulisan kecil "Kurs per ..." di bawah judulnya, supaya
   terlihat kapan kurs terakhir diperbarui. Kalau kursnya kamu isi sendiri, tertulis "Memakai kurs yang kamu isi sendiri".

@@ -874,6 +874,7 @@
       const waiting = Number(today.slice(8)) <= 7 ? A.syncPending().length : 0;
       const main = [
         totalCard(data, accounts, today),
+        A.rateNote(rows.map((r) => r.account.currency).concat(credits.map((a) => a.currency))),
         waiting ? el('button', { type: 'button', class: 'notice warn sync-notice', onclick: A.openSyncList },
           el('span', null, t('adj.waiting', { n: waiting })), el('strong', null, t('adj.waitingDo'))) : null,
         A.cards.draftNotice(),
@@ -887,12 +888,11 @@
           if (x.key === 'emoney') return A.cards.fundSection();
           if (x.key === 'credit') {
             return credits.length ? A.foldSection('credit', t(x.title), credits.length, null,
-              A.rateNote(credits.map((a) => a.currency)),
               el('ul', { class: 'list' }, credits.map((a) => creditRow(data, a))),
               el('p', { class: 'field-hint' }, t('credit.excluded'))) : null;
           }
           const own = rows.map((r, i) => (sectionOf(r.account) === x.key ? accountRow(data, r.account, r.balance, widths[i], today) : null)).filter(Boolean);
-          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, A.rateNote(rows.filter((r) => sectionOf(r.account) === x.key).map((r) => r.account.currency)), el('ul', { class: 'list' }, own)) : null;
+          return own.length ? A.foldSection(x.key, t(x.title), own.length, null, el('ul', { class: 'list' }, own)) : null;
         })
       ];
       const side = [

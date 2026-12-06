@@ -600,10 +600,11 @@
        dipindah ke atas, tampil di antara kelompok aset. */
     const sections = sectionOrder(groups);
     const watchLast = !assets.length || sections[sections.length - 1] === 'watch';
-    const kindSection = (kind) => { const own = assets.filter((a) => a.kind === kind); return A.foldSection('ast-' + kind, A.assetKindName(kind), own.length, null, A.rateNote(own.map((a) => a.currency)), el('ul', { class: 'list' }, own.map(assetRow))); };
+    const kindSection = (kind) => { const own = assets.filter((a) => a.kind === kind); return A.foldSection('ast-' + kind, A.assetKindName(kind), own.length, null, el('ul', { class: 'list' }, own.map(assetRow))); };
     return {
       main: [
         assets.length ? totalCard(assets) : null,
+        assets.length ? A.rateNote(assets.map((a) => a.currency)) : null,
         priceBar(),
         sortButton(),
         assets.length
