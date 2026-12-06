@@ -514,12 +514,12 @@
         A.isMoneyAccount(id) && account.active && A.currencyOf(account) === 'IDR'
           ? el('button', { type: 'button', class: 'btn btn-secondary btn-block stm-open', onclick: () => { sheet.close(); A.statement.open(id); } }, A.icon('inbox'), t('stm.title')) : null,
         numberBox,
-        A.icons.editor(A.icons.account(id), account.icon),
         adjustHistory(id),
         account.active ? quietBox(id, account) : null,
         account.active ? A.ui.toggle(t('adj.join'), t('adj.joinHint'), !account.noSync, (v) => save({ account: { id: id, noSync: !v } })) : null,
         A.ui.toggle(t('acc.use'), t('acc.useHint'), account.active, (v) => save({ account: { id: id, active: v } })),
-        own
+        own,
+        A.icons.editor(A.icons.account(id), account.icon)
       ]
     });
   };

@@ -1,5 +1,10 @@
 # Changelog AROES
 
+## 1.30.2 (6 Des 2026), website saja
+- Ubah: bagian ikon (Unggah, Ganti, dan Hapus ikon) dipindah ke paling bawah di layar sumber dana dan aset.
+- File berubah dibanding 1.30.1: halaman-dana.js, halaman-aset.js, sw.js, util.js, panduan.js, PDF panduan.
+  README. Apps Script tetap 1.30.0.
+
 ## 1.30.1 (6 Des 2026), website saja
 - Baru: jendela Update Apps Script menampilkan "Yang baru di versi ...": sampai 4 fitur utama yang belum ada
   di server pengguna. Kalau tidak ada fitur baru, tampil "Perbaikan bug dan peningkatan."

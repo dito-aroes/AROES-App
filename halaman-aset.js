@@ -334,7 +334,7 @@
       title: t(editing ? 'asset.edit' : 'asset.add'),
       className: 'sheet-form sheet-asset',
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('common.save'))],
-      body: [kinds, fields, linkBox, editing ? A.icons.editor(A.icons.asset(asset), icon(asset.kind)) : null, editing ? el('button', {
+      body: [kinds, fields, linkBox, editing ? el('button', {
         type: 'button', class: 'btn btn-link-danger', onclick: async () => {
           const yes = await A.ui.confirm({ title: t('asset.deleteTitle', { name: asset.symbol ? label(asset.kind, asset.symbol) : asset.name }), text: t('asset.deleteText') });
           if (!yes) return;
@@ -342,7 +342,7 @@
           A.ui.saveFeedback(S.enqueue({ type: 'assetDelete', id: asset.id }), t('asset.deleted'));
           A.refresh();
         }
-      }, A.icon('trash'), t('asset.delete')) : null]
+      }, A.icon('trash'), t('asset.delete')) : null, editing ? A.icons.editor(A.icons.asset(asset), icon(asset.kind)) : null]
     });
   };
 
