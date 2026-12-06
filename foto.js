@@ -53,8 +53,14 @@
     const others = 0;
     const now = new Date().toISOString();
     const currency = s.currency || A.BASE;
-    const note = s.items.filter((i) => i.mine && i.name.trim())
-      .map((i) => i.name.trim() + (qtyOf(i) > 1 ? ' x' + unitsOf(i) : '') + (i.portion > 1 ? ' (1/' + i.portion + ')' : '')).join(', ').slice(0, 500);
+    /* Sub-menu ikut nama induknya: "Ramen x4 (NORMAL)". */
+    const noted = [];
+    s.items.forEach((i) => {
+      if (!i.name.trim()) return;
+      if (i.sub && noted.length) { noted[noted.length - 1].subs.push(i.name.trim()); return; }
+      if (i.mine) noted.push({ text: i.name.trim() + (qtyOf(i) > 1 ? ' x' + unitsOf(i) : '') + (i.portion > 1 ? ' (1/' + i.portion + ')' : ''), subs: [] });
+    });
+    const note = noted.map((x) => x.text + (x.subs.length ? ' (' + x.subs.join(', ') + ')' : '')).join(', ').slice(0, 500);
     const merchant = s.merchant.trim().slice(0, 60);
     const expense = existing
       ? Object.assign({}, existing, { amount: mine, category: s.category, note: note || existing.note, account: s.account, currency: currency, merchant: existing.merchant || merchant, review: false, updatedAt: now })
@@ -187,7 +193,7 @@
     const read = ctx.result.receipt;
     const s = ctx.state.receipt || (ctx.state.receipt = {
       merchant: read.merchant || '', date: ctx.result.date,
-      items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, mine: true, units: i.qty > 1 ? i.qty : 1, portion: 1 })),
+      items: read.items.map((i) => ({ name: i.name, qty: i.qty > 1 ? i.qty : 1, amount: i.amount, sub: !!i.sub, mine: true, units: i.qty > 1 ? i.qty : 1, portion: 1 })),
       tax: read.tax, service: read.service, other: read.other, discount: read.discount, rounding: read.rounding,
       total: read.totalFound ? read.total : 0, category: read.category || 'lainnya',
       account: defaultAccount(ctx.account || ctx.result.account), payAll: false, keep: !!ctx.image, duplicate: 'update',
@@ -218,12 +224,12 @@
     };
 
     function itemRow(item) {
-      const row = el('li', { class: 'item' + (s.split.on ? ' split' : '') });
+      const row = el(item.sub ? 'div' : 'li', { class: 'item' + (s.split.on ? ' split' : '') + (item.sub ? ' sub' : '') });
       const label = () => item.name || t('scan.item');
       const name = el('input', { type: 'text', class: 'item-name', maxlength: '60', value: item.name, placeholder: t('scan.itemName') + ' (' + t('common.optional') + ')', 'aria-label': t('scan.itemName') });
       const qty = el('input', { type: 'text', class: 'item-qty', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: String(item.qty), 'aria-label': t('scan.qtyOf', { name: label() }) });
       const unit = A.ui.moneyInput(item.amount / item.qty, { class: 'item-unit-input', 'aria-label': t('split.unitPrice', { name: label() }) });
-      const who = s.split.on ? whoBox(item) : null;
+      const who = s.split.on && !item.sub ? whoBox(item) : null;
       const amount = A.ui.moneyInput(item.amount, { class: 'item-amount', 'aria-label': t('scan.lineTotal', { name: label() }) });
       const units = el('output', { class: 'step-value' });
       const ofQty = el('span', null);
@@ -267,7 +273,7 @@
       portion.addEventListener('change', () => { item.portion = Number(portion.value); sync(); update(); });
       row.append(...[
         name,
-        el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { s.items.splice(s.items.indexOf(item), 1); draw(); } }, A.icon('close')),
+        el('button', { type: 'button', class: 'icon-btn item-del', 'aria-label': t('scan.removeItem', { name: label() }), onclick: () => { const at = s.items.indexOf(item); let n = 1; if (!item.sub) while (s.items[at + n] && s.items[at + n].sub) n++; s.items.splice(at, n); draw(); } }, A.icon('close')),
         el('div', { class: 'item-line' }, qty, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '×'), unit, el('span', { class: 'item-sep', 'aria-hidden': 'true' }, '='), amount),
         who].filter(Boolean));
       sync();
@@ -405,7 +411,16 @@
     }
 
     function draw() {
-      list.replaceChildren(...s.items.map(itemRow));
+      /* Sub-menu (mis. NORMAL) tampil di bawah item induknya, sebelum pilihan orang. */
+      const rows = [];
+      let parent = null;
+      s.items.forEach((item) => {
+        if (item.sub && !parent) item.sub = false;
+        const row = itemRow(item);
+        if (item.sub) { const who = parent.querySelector('.split-who'); if (who) parent.insertBefore(row, who); else parent.append(row); }
+        else { rows.push(row); parent = row; }
+      });
+      list.replaceChildren(...rows);
       list.hidden = !s.items.length;
       empty.hidden = !!s.items.length;
       update();

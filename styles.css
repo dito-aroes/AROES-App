@@ -1090,7 +1090,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .item-del .icon { width: 17px; height: 17px; }
 .item-del { color: var(--danger); }
 .item-del:hover, .item-del:focus-visible { background: color-mix(in srgb, var(--danger) 16%, transparent); }
-.item-line { grid-column: 1 / -1; display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(96px, 124px); align-items: center; gap: 8px; }
+.item-line { grid-column: 1; display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(96px, 124px); align-items: center; gap: 8px; }
 .item .item-qty { text-align: center; font-variant-numeric: tabular-nums; }
 .item-unit { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .item-extra { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
@@ -2007,7 +2007,8 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .split-total-row .friend-avatar { flex: none; }
 .split-total-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .item.split { grid-template-columns: minmax(0, 1fr) 32px; }
-.item .item-line, .item.split .split-who { grid-column: 1 / -1; }
+.item .item-line { grid-column: 1; }
+.item.split .split-who { grid-column: 1 / -1; }
 .split-edit-face { display: flex; justify-content: center; margin-bottom: 6px; }
 .split-edit-face .friend-avatar { width: 56px; height: 56px; font-size: 22px; }
 .owed-card .friends-title .icon { opacity: 0.9; }
@@ -2038,3 +2039,9 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .chart-toolbar .currency-chips { flex: 1; min-width: 0; margin: 0; padding: 2px 0; }
 .chart-toolbar > :last-child:not(.currency-chips) { margin-left: auto; flex: none; }
 .chart-toolbar .sort-bar { height: auto; margin: 0; }
+
+/* 1.39.6 Sub-menu di bawah item induknya; semua kotak berakhir sejajar di kiri tombol X. */
+.item.sub { grid-column: 1 / -1; margin: 6px 0 0 18px; padding: 0 0 0 10px; border-left: 2px solid var(--line-strong); background: none; }
+.item.sub .item-name { font-size: 14px; min-height: 36px; }
+.item.sub .item-line input { height: 34px; min-height: 34px; font-size: 13px; }
+.item.sub .item-qty { padding-left: 2px; padding-right: 2px; }

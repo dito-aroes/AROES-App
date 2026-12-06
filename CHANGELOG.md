@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.39.6 (6 Des 2026), website dan Apps Script 1.33.4
+- Struk dengan sub-menu (mis. NORMAL, TARE di bawah item induknya) kini tampil bersarang di bawah induknya, seperti di GoPay. Sub-menu dikenali dari harga 0, tidak ada jumlah yang tercetak di kolom kanan, dan qty sama dengan induknya; bila ragu dianggap item biasa. SET CONDIMENT RAMEN tetap item sendiri.
+- Di Split Bill, sub-menu ikut orang yang dipilih di item induknya. Menghapus item induk ikut menghapus sub-menunya, dan catatan transaksi menulis "Ramen x4 (NORMAL)".
+- Daftar item: semua kotak (nama, jumlah, harga, total) berakhir sejajar di kiri tombol X; tidak ada lagi kotak yang memanjang di bawah X.
+- File berubah dibanding 1.39.5: server Foto.gs dan Code.gs (tempel keduanya, lalu Deploy, New version); website foto.js, styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.39.5 (6 Des 2026), website dan Apps Script 1.33.3
 - Pembaca struk kasir (nama barang, lalu baris `4x @85.000`) ditulis ulang untuk teks OCR yang kacau: baris `2x` dan `@25.000` yang terpecah disatukan, dan jumlah tiap barang dihitung dari qty x harga, jadi angka kolom kanan yang bergeser tidak dipakai. NORMAL 4x @0 tidak lagi terbaca 340.000, BEEF ROLL dan SET CONDIMENT RAMEN ikut terbaca.
 - Tambahan harga 0 (NORMAL, TARE, SET CONDIMENT) tampil sebagai item bernilai 0. Di Split Bill, item bernilai 0 tidak wajib dipilih orangnya.

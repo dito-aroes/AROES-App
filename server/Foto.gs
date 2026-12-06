@@ -324,7 +324,17 @@ function parsePos_(rawLines) {
       if (name) {
         const qty = /\d/.test(m[1]) ? Number(m[1]) : 1;
         const price = /^\d{1,3}([.,]\d{3})+$/.test(m[2]) || /^\d+$/.test(m[2]) ? Number(m[2].replace(/[.,]/g, '')) : parseRupiahNumber(m[2]);
-        if (isFinite(price)) items.push({ name: name, qty: qty, amount: cents_(qty * price) });
+        if (isFinite(price)) {
+          const item = { name: name, qty: qty, amount: cents_(qty * price) };
+          /* Sub-menu (mis. NORMAL, TARE): harga 0, tidak mencetak jumlah di kolom kanan, dan qty sama dengan
+             item induknya. Bila ragu, dianggap item biasa supaya tidak ada barang yang hilang. */
+          const parent = items.filter(function (x) { return !x.sub; }).pop();
+          const rest = line.slice(m[0].length);
+          const next = i + 1 < lines.length ? lines[i + 1] : '';
+          const printed = /\S/.test(rest) || /^\s*[\d.,]+\s*$/.test(next);
+          if (price === 0 && parent && !printed && parent.qty === qty) item.sub = true;
+          items.push(item);
+        }
       }
       name = '';
       continue;
