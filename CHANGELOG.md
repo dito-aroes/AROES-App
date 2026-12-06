@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.39.2 (6 Des 2026), website saja
+- Tambah dan Ubah Anggota di Split Bill: avatar di bagian atas sheet mengikuti nama yang diketik (inisial dan warna berubah langsung); lingkaran + selama nama masih kosong.
+- File berubah dibanding 1.39.1: foto.js, sw.js, util.js, PDF panduan. Apps Script tetap 1.33.2.
+
 ## 1.39.1 (6 Des 2026), website saja
 - Split Bill: tidak ada lagi Anggota 2 otomatis. Menyalakan Split Bill langsung membuka Tambah Anggota dengan nama kosong. Nama wajib diisi dan tidak boleh sama; menutup tanpa nama membatalkan Split Bill.
 - Split Bill wajib punya minimal 1 orang selain kamu: petunjuk tampil di kotak Anggota, dan Simpan Tagihan ditolak bila belum ada.

@@ -307,6 +307,11 @@
       const input = el('input', { type: 'text', maxlength: '40', value: m.name, placeholder: t('split.memberName'), 'aria-label': t('split.memberName'), list: 'friend-names' });
       const datalist = el('datalist', { id: 'friend-names' }, A.friendNames().map((n) => el('option', { value: n })));
       const error = el('p', { class: 'form-error', role: 'alert' });
+      /* Avatar mengikuti nama yang diketik; lingkaran + selama masih kosong. */
+      const face = el('div', { class: 'split-edit-face' });
+      const paintFace = () => { const n = input.value.trim(); face.replaceChildren(n ? A.friendAvatar(n) : el('span', { class: 'friend-avatar add-face' }, '+')); };
+      input.addEventListener('input', paintFace);
+      paintFace();
       const done = () => {
         const next = input.value.trim();
         const taken = sp.members.some((x) => x !== m && x.name.trim().toLowerCase() === next.toLowerCase()) || next.toLowerCase() === t('shared.you').toLowerCase();
@@ -322,7 +327,7 @@
       sheet = A.ui.sheet({
         title: t(isNew ? 'split.addMember' : 'split.editMember'), className: 'sheet-choice',
         onClose: () => { if (isNew && sp.on && !sp.members.length) { sp.on = false; paintSplit(); draw(); } },
-        body: el('div', { class: 'choice-body' }, el('div', { class: 'split-edit-face' }, isNew ? el('span', { class: 'friend-avatar add-face' }, '+') : A.friendAvatar(m.name)), A.ui.field(t('split.memberName'), input), datalist, error),
+        body: el('div', { class: 'choice-body' }, face, A.ui.field(t('split.memberName'), input), datalist, error),
         footer: [
           el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: done }, t('common.save')),
           isNew ? null : el('button', { type: 'button', class: 'btn btn-block', onclick: () => {
