@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.29.0 (6 Des 2026), website saja
+- Baru: kartu kredit dan paylater punya isian "Limit tersedia saat ini". Isi salah satu saja, terpakai atau
+  tersedia; yang lain dihitung dari limit. Bisa saat menambah sumber maupun menyesuaikan.
+- Kalau angkanya berbeda dari catatan, muncul layar penyesuaian (terpakai di catatan, terpakai sebenarnya,
+  selisih) dengan pilihan simpan sebagai penyesuaian atau catat sebagai transaksi.
+- File berubah dibanding 1.28.0: halaman-dana.js, i18n.js, sw.js, util.js, panduan.js, PDF panduan. README.
+  Apps Script tetap 1.28.0.
+
 ## 1.28.0 (6 Des 2026), website dan Apps Script
 - Baru: kalau debit rekening bank dan top up dompet digital masuk berdekatan (3 menit) dan selisihnya
   Rp1.000, keduanya dicatat sebagai satu Pindah Dana dengan biaya admin Rp1.000. Contoh: myBCA terdebit

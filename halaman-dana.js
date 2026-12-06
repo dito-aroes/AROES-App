@@ -158,14 +158,31 @@
     ].filter(Boolean);
   }
 
-  /* Isian limit dan limit terpakai. Yang terpakai disimpan sebagai saldo minus. */
+  /* Aplikasi bank menampilkan limit terpakai atau limit tersedia: cukup isi salah satu.
+     Mengisi yang satu mengosongkan yang lain. */
+  function eitherOne(used, left) {
+    used.addEventListener('input', () => { if (used.value && left.value) { left.value = ''; left.dispatchEvent(new Event('input')); } });
+    left.addEventListener('input', () => { if (left.value && used.value) { used.value = ''; used.dispatchEvent(new Event('input')); } });
+  }
+  /* Saldo kartu: minus sebesar yang terpakai. Dari limit tersedia: tersedia dikurangi limit.
+     null bila keduanya kosong, NaN bila limit tersedia diisi tanpa limit. */
+  A.creditOpening = function (limit, used, left) {
+    if (left !== null) return limit > 0 ? A.cents(left - limit) : NaN;
+    if (used !== null) return used ? -used : 0;
+    return null;
+  };
+  const typed = (input) => (input && input.value ? input.amount() : null);
+
+  /* Isian limit, limit terpakai, dan limit tersedia. */
   function creditEditor(account, close) {
     const t = A.t;
     const code = account.currency;
     const limit = A.ui.moneyInput(account.limit, { class: 'credit-limit-input' });
     const used = A.ui.moneyInput(null, { class: 'credit-used-input' });
+    const left = A.ui.moneyInput(null, { class: 'credit-left-input' });
     const error = el('p', { class: 'form-error', role: 'alert' });
-    [limit, used].forEach((i) => i.addEventListener('input', () => { error.textContent = ''; }));
+    [limit, used, left].forEach((i) => i.addEventListener('input', () => { error.textContent = ''; }));
+    eitherOne(used, left);
     const fail = (key, input) => { error.textContent = t(key); A.ui.shake(input); };
     function submit() {
       const patch = { id: account.id };
@@ -173,14 +190,27 @@
         if (!(limit.amount() > 0)) return fail('credit.errLimit', limit);
         if (limit.amount() !== account.limit) patch.limit = limit.amount();
       } else if (account.limit !== null) patch.limit = null;
-      if (used.value) Object.assign(patch, { opening: used.amount() ? -used.amount() : 0, openingDate: A.today(), openingAt: new Date().toISOString() });
+      const opening = A.creditOpening(limit.value ? limit.amount() : 0, typed(used), typed(left));
+      if (Number.isNaN(opening)) return fail('credit.errAvail', limit);
+      if (opening !== null) Object.assign(patch, { opening: opening, openingDate: A.today(), openingAt: new Date().toISOString() });
       if (Object.keys(patch).length === 1) return fail('credit.errNothing', limit.value ? used : limit);
-      close();
-      save({ account: patch }, t('credit.saved', { name: account.name }));
+      const store = (note) => {
+        if (note) patch.adjustNote = note;
+        close();
+        save({ account: patch }, t('credit.saved', { name: account.name }));
+      };
+      const S = A.store;
+      const current = A.accountInfo(account.id, S.data.settings);
+      const tracked = (current.opening !== null || isUsed(account.id)) && !A.serverTooOld(S.data.version, A.SERVER_ADJUST);
+      const before = A.insights.balanceOf(S.data.transactions, current);
+      if (opening === null || !tracked || A.cents(opening - before) === 0) return store('');
+      /* Angkanya berbeda dari catatan: tampilkan sebagai penyesuaian limit terpakai. */
+      reviewAdjust(current, before, opening, store, close);
     }
     return el('div', { class: 'acc-opening acc-credit' },
       A.ui.field(t('credit.limitField', { code: code }), limit, t('credit.limitHint'), true),
       A.ui.field(t('credit.usedField', { code: code }), used, t('credit.usedHint'), true),
+      A.ui.field(t('credit.leftField', { code: code }), left, t('credit.leftHint'), true),
       error,
       el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('credit.save')));
   }
@@ -240,13 +270,17 @@
     const diff = A.cents(after - before);
     const note = el('input', { type: 'text', maxlength: '200', class: 'adjust-note', placeholder: t('adj.notePh') });
     const row = (label, value) => el('div', { class: 'insight' }, el('dt', null, label), el('dd', null, value));
+    /* Kartu kredit dan paylater dibaca sebagai limit terpakai, bukan saldo minus. */
+    const credit = A.insights.isCredit(account);
+    const shown = (v) => A.fmtMoney(credit ? A.cents(0 - v) : v, code);
+    const change = credit ? A.cents(before - after) : diff;
     const sheet = A.ui.sheet({
       title: t('adj.title'),
       className: 'sheet-form sheet-adjust',
       body: [
         el('dl', { class: 'insights flat' },
-          row(t('adj.before'), A.fmtMoney(before, code)), row(t('adj.after'), A.fmtMoney(after, code)),
-          row(t('adj.diff'), (diff > 0 ? '+' : '') + A.fmtMoney(diff, code))),
+          row(t(credit ? 'adj.usedBefore' : 'adj.before'), shown(before)), row(t(credit ? 'adj.usedAfter' : 'adj.after'), shown(after)),
+          row(t('adj.diff'), (change > 0 ? '+' : '') + A.fmtMoney(change, code))),
         A.ui.field(t('adj.note'), note, null, true),
         el('p', { class: 'field-hint' }, t('adj.hint'))
       ],
@@ -640,8 +674,12 @@
         return keep(key, input);
       };
       if (kind === 'kartu') {
+        const used = money('used', 'add-used');
+        const left = money('left', 'add-left');
+        eitherOne(used, left);
         nodes.push(A.ui.field(t('credit.limitField', { code: code }), money('limit', 'add-limit'), t('credit.limitHint'), true),
-          A.ui.field(t('credit.usedField', { code: code }), money('used', 'add-used'), t('credit.usedHint'), true));
+          A.ui.field(t('credit.usedField', { code: code }), used, t('credit.usedHint'), true),
+          A.ui.field(t('credit.leftField', { code: code }), left, t('credit.leftHint'), true));
       } else if (kind) {
         const balance = money('balance', 'add-balance');
         nodes.push(A.ui.field(t('acc.currentBalance') + ' (' + code + ')', balance, t('acc.currentHint'), true),
@@ -667,7 +705,7 @@
 
   function addForm(done) {
     const t = A.t;
-    const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', number: '' };
+    const state = { kind: '', picked: false, currency: A.mainCurrency(), balance: '', limit: '', used: '', left: '', number: '' };
     const input = el('input', { type: 'text', maxlength: '24', placeholder: t('acc.addPh'), 'aria-label': t('acc.add') });
     const fields = addFields(state);
     const choose = (kind) => { if (kind !== state.kind) { state.kind = kind; fields.draw(); } };
@@ -708,8 +746,8 @@
         if (!(parts.limit.amount() > 0)) return refuse(t('credit.errLimit'), parts.limit);
         account.limit = parts.limit.amount();
       }
-      /* Limit terpakai disimpan sebagai saldo minus. */
-      if (parts.used && parts.used.value) opening = parts.used.amount() ? -parts.used.amount() : 0;
+      if (parts.used) opening = A.creditOpening(account.limit || 0, typed(parts.used), typed(parts.left));
+      if (Number.isNaN(opening)) return refuse(t('credit.errAvail'), parts.limit);
       if (parts.balance && parts.balance.value) opening = parts.balance.amount();
       if (opening !== null) Object.assign(account, { opening: opening, openingDate: A.today(), openingAt: new Date().toISOString() });
       /* Nama bawaan (misalnya myBCA) dinyalakan, supaya notifikasinya tetap cocok. */

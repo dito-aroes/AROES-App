@@ -197,6 +197,10 @@ myBCA: "Credit Card/Paylater BCA Payment" dicatat sebagai pindah dana ke sumber 
 Debit rekening bank dan top up dompet digital yang masuk dalam 3 menit dengan selisih Rp1.000 dicatat sebagai
 satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis, digabung dan ditandai Perlu Dicek.
 
+**Kartu kredit dan paylater** (website 1.29.0): selain limit, isi salah satu dari **limit terpakai** atau
+**limit tersedia**, sesuai yang ditampilkan aplikasimu. Angka yang berbeda dari catatan disimpan sebagai
+penyesuaian atau dicatat sebagai transaksi.
+
 **Pengaturan → Log Notifikasi** (website 1.26.1): tiap notifikasi yang dibaca aplikasi bisa dikoreksi.
 Yang tercatat punya **Koreksi transaksi**; yang diabaikan punya **Tambah transaksi**, dengan form
 terisi dari teksnya untuk kamu sesuaikan. Ada juga **Tambah pengingat** (1.27.0), misalnya untuk
