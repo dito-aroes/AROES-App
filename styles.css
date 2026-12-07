@@ -2130,10 +2130,10 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .deck-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .deck-mid { padding-right: 40px; }
 .deck-nfc { position: absolute; right: 18px; top: 50%; width: 26px; height: 26px; margin-top: -13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; opacity: 0.85; pointer-events: none; }
-.deck-name { min-width: 0; font-size: 13.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deck-kind { flex: none; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.78; }
-.deck-amount { font-family: var(--font-number); font-size: 25px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.deck-amount small { margin-left: 8px; font-size: 12px; font-weight: 500; opacity: 0.8; font-family: inherit; letter-spacing: 0; }
+.deck-name { min-width: 0; font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2), 0 -1px 0 rgba(0, 0, 0, 0.3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-kind { flex: none; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.78; }
+.deck-amount { font-family: var(--font-number); font-size: 19px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-amount small { margin-left: 6px; font-size: 11px; font-weight: 500; opacity: 0.8; font-family: inherit; letter-spacing: 0; }
 .deck-bar { height: 6px; margin-top: 8px; border-radius: 4px; background: var(--inkbar, rgba(255, 255, 255, 0.24)); overflow: hidden; }
 .deck-fill { display: block; height: 100%; border-radius: 4px; background: var(--ink, #fff); }
 .deck-card.high .deck-fill { background: #ffcf5c; }
@@ -2145,6 +2145,7 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 /* Nomor seperti timbul di kartu asli: huruf mesin dengan bayangan tipis. */
 .deck-no { font-family: var(--mono); font-size: 15px; font-weight: 600; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.95; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.22), 0 -1px 0 rgba(0, 0, 0, 0.32); }
 .deck-no.long { font-size: 12.5px; letter-spacing: 0.06em; }
+.deck-card.light .deck-name { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7), 0 -1px 0 rgba(0, 0, 0, 0.16); }
 .deck-card.light .deck-no { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7), 0 -1px 0 rgba(0, 0, 0, 0.18); }
 .deck-pen, .deck-copy { position: relative; z-index: 2; display: grid; place-items: center; border-radius: 50%; background: var(--penbg, rgba(255, 255, 255, 0.2)); color: inherit; flex: none; }
 .deck-pen { width: 34px; height: 34px; margin: -2px -6px -4px 0; }
