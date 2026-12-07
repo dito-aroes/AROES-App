@@ -167,7 +167,7 @@ x-sen { font-size: max(0.72em, 10px); letter-spacing: 0; }
 .gear::after { content: ''; position: absolute; inset: -5px -3px; }
 /* iOS mengaburkan tepi atas aplikasi di layar utama: header diturunkan sedikit. */
 @supports (-webkit-touch-callout: none) {
-  @media (display-mode: standalone) and (orientation: portrait) { :root { --top-gap: 10px; } }
+  @media (display-mode: standalone) and (orientation: portrait) { :root { --top-gap: 6px; } }
 }
 .top { min-height: calc(var(--safe-top) + var(--top-gap) + 58px); }
 .top .gear .icon { width: 18px; height: 18px; }

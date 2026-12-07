@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.40.6 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
+- iPhone (aplikasi di layar utama): header dinaikkan 4 px (jarak ke bawah area status 10 px menjadi 6 px), masih di luar zona blur di tepi atas.
+- File berubah dibanding 1.40.5: website styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.40.5 (6 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Layar kartu e-money: tombol Transaksi kembali berwarna sama dengan Pindah Dana (berisi). Impor Mutasi Bank tetap bergaris.
 - File berubah dibanding 1.40.4: website halaman-dana.js, util.js, sw.js, PDF panduan.
