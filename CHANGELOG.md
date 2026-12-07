@@ -1,5 +1,13 @@
 # Changelog AROES
 
+## 1.41.1 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Dana, tampilan kartu: kartu diperbesar (rasio kartu asli, lebih lega), kartu di sisi mengintip lebih jelas, dan isinya diberi ruang.
+- Geser tanpa ujung: dari kartu terakhir terus ke kartu pertama, dan sebaliknya. Dengan dua kartu pun tetap berputar.
+- Tombol salin nomor kartu atau rekening kembali ada, di samping nomor.
+- Nomor yang hanya empat angka (empat digit terakhir kartu) tampil dengan titik di depannya, misalnya •••• 6259.
+- Huruf disesuaikan dengan kartu asli: nama dan jenis kartu huruf kapital berjarak, nomor huruf mesin berkesan timbul.
+- File berubah dibanding 1.41.0: website tumpukan.js, halaman-dana.js, styles.css, util.js, sw.js, panduan.js, PDF panduan.
+
 ## 1.41.0 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Dana: tampilan kartu. Pilihan list atau kartu (dua ikon di kanan atas daftar) untuk bagian Bank, Kartu e-money, dan Kartu Kredit & Paylater; bagian lain tetap list. Kartu bertumpuk kiri-kanan: kartu tengah di depan, kartu di sisinya mengintip di belakang, geser untuk mengganti dengan gerak pegas yang mulus.
 - Isi kartu sama dengan baris list: saldo (atau sisa limit untuk kredit), batang, keterangan Bulan ini +, −, nomor kartu atau rekening di bawah, dan jenis di kanan atas (Tabungan, NFC, Kredit). Ketuk kartu membuka detail seperti biasa; ketuk kartu di sisi memajukannya.

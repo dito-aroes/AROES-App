@@ -839,7 +839,7 @@
           if (cardView && ['bank', 'emoney', 'credit'].includes(x.key)) {
             const own = accounts.filter((a) => sectionOf(a) === x.key && infos[a.id]);
             return own.length ? A.foldSection(x.key, t(x.title), own.length, null,
-              A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]) })))) : null;
+              A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]), make: () => A.deck.card(a, infos[a.id]) })))) : null;
           }
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           if (x.key === 'emoney') return A.cards.fundSection();

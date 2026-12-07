@@ -62,12 +62,16 @@
     const hex = D.colorOf(account.id) || DEFAULT[D.typeOf(account)];
     const bright = light(hex);
     const set = (k, v) => node.style.setProperty(k, v);
+    node.classList.toggle('light', bright);
     set('--c1', hex);
     set('--c2', mix(hex, bright ? 0.16 : 0.45));
     set('--ink', bright ? '#14202f' : '#ffffff');
     set('--inkbar', bright ? 'rgba(20, 32, 47, 0.18)' : 'rgba(255, 255, 255, 0.24)');
     set('--penbg', bright ? 'rgba(20, 32, 47, 0.12)' : 'rgba(255, 255, 255, 0.2)');
   };
+
+  /* Empat angka saja berarti empat digit terakhir kartu: diberi titik di depannya. */
+  const shownNumber = (number) => (/^\d{4}$/.test(String(number || '')) ? '•••• ' + number : number || '');
 
   /* ---------- Satu kartu ---------- */
   /* info: { amount, caption, sub, fill, warn } dari halaman-dana.js. */
@@ -78,6 +82,10 @@
       type: 'button', class: 'deck-pen', 'aria-label': t('deck.color', { name: account.name }), title: t('deck.color', { name: account.name }),
       onclick: (e) => { e.stopPropagation(); D.pickColor(account.id); }
     }, A.icon('pencil'));
+    const copy = preview || !account.number ? null : el('button', {
+      type: 'button', class: 'deck-copy', 'aria-label': t('acc.copyOf', { name: account.name }), title: t('acc.copyOf', { name: account.name }),
+      onclick: (e) => { e.stopPropagation(); A.ui.copy(A.copyValue(account.number), t('acc.copied', { name: account.name })); }
+    }, A.icon('copy'));
     const fill = el('span', { class: 'deck-fill' });
     fill.style.width = info.fill + '%';
     const node = el('div', {
@@ -88,56 +96,62 @@
     el('div', { class: 'deck-mid' },
       el('div', { class: 'deck-amount' + (info.negative ? ' negative' : '') }, info.amount, info.caption ? el('small', null, info.caption) : null),
       el('div', { class: 'deck-bar', 'aria-hidden': 'true' }, fill),
-      el('div', { class: 'deck-sub' }, info.sub)),
-    el('div', { class: 'deck-bottom' }, el('span', { class: 'deck-no' }, account.number || ''), pencil));
+      el('div', { class: 'deck-sub' }, info.sub && info.sub.cloneNode ? info.sub.cloneNode(true) : info.sub)),
+    el('div', { class: 'deck-bottom' }, el('span', { class: 'deck-numbox' }, el('span', { class: 'deck-no' + (shownNumber(account.number).length > 14 ? ' long' : '') }, shownNumber(account.number)), copy), pencil));
     D.paint(node, account);
     return node;
   };
 
-  /* ---------- Tumpukan: geser kiri-kanan ---------- */
+  /* ---------- Tumpukan: geser kiri-kanan tanpa ujung ---------- */
+  /* cards: [{ node, make }]; make membuat kartu kedua bila hanya ada dua, supaya putarannya tetap utuh. */
   D.stack = function (key, cards) {
     const n = cards.length;
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nodes = cards.map((c) => c.node);
-    const dots = el('div', { class: 'deck-dots', 'aria-hidden': 'true' }, nodes.map(() => el('i')));
+    if (n === 2) cards.forEach((c) => nodes.push(c.make ? c.make() : c.node.cloneNode(true)));
+    const N = nodes.length;
+    const dots = el('div', { class: 'deck-dots', 'aria-hidden': 'true' }, cards.map(() => el('i')));
     const box = el('div', { class: 'deck', role: 'group', 'aria-roledescription': 'carousel' }, nodes);
+    const wrap = (v) => ((v % N) + N) % N;
+    /* Jarak bertanda kartu i dari posisi p, di antara -N/2 dan N/2. */
+    const gap = (i, p) => wrap(i - p + N / 2) - N / 2;
     let pos = Math.min(n - 1, Math.max(0, position[key] || 0));
     let raf = 0;
 
     function layout(p) {
       nodes.forEach((node, i) => {
-        const d = i - p;
+        const d = gap(i, p);
         const a = Math.abs(d);
-        const side = d < 0 ? -1 : 1;
-        const move = side * (Math.min(a, 1) * 17 + Math.max(0, a - 1) * 17);
-        node.style.setProperty('transform', 'translateX(' + move + '%) scale(' + Math.max(0.76, 1 - 0.12 * a) + ')');
+        node.style.setProperty('transform', 'translate3d(' + d * 13 + '%, 0, 0) scale(' + Math.max(0.78, 1 - 0.1 * a) + ')');
         node.style.setProperty('z-index', String(100 - Math.round(a * 10)));
         node.style.setProperty('--dim', String(Math.min(0.4, 0.2 * a)));
-        node.style.setProperty('opacity', String(Math.max(0, Math.min(1, (1.9 - a) / 0.5))));
-        node.style.setProperty('pointer-events', a > 1.6 ? 'none' : 'auto');
+        node.style.setProperty('opacity', String(Math.max(0, Math.min(1, (1.5 - a) / 0.5))));
+        node.style.setProperty('pointer-events', a > 1.2 ? 'none' : 'auto');
       });
-      const at = Math.round(p);
+      const at = wrap(Math.round(p)) % n;
       Array.from(dots.children).forEach((d, i) => d.classList.toggle('on', i === at));
+    }
+    function settle() {
+      pos = wrap(pos);
+      position[key] = Math.round(pos) % n;
+      layout(pos);
     }
     /* Gerak pegas: mulus dan melanjutkan kecepatan jari saat dilepas. */
     function go(target, quick, speed) {
       cancelAnimationFrame(raf);
-      target = Math.min(n - 1, Math.max(0, target));
-      position[key] = target;
-      if (quick || calm) { pos = target; return layout(pos); }
+      if (quick || calm) { pos = target; return settle(); }
       let v = speed || 0;
       let last = performance.now();
       const K = 260, C = 2 * Math.sqrt(K) * 0.92;
       const step = (now) => {
-        let dt = Math.min(0.032, (now - last) / 1000);
+        const dt = Math.min(0.032, (now - last) / 1000);
         last = now;
-        /* Langkah kecil supaya stabil walau layar sempat tersendat. */
         for (let i = 0; i < 2; i++) {
           const f = -K * (pos - target) - C * v;
           v += f * (dt / 2);
           pos += v * (dt / 2);
         }
-        if (Math.abs(pos - target) < 0.0008 && Math.abs(v) < 0.004) { pos = target; return layout(pos); }
+        if (Math.abs(pos - target) < 0.0008 && Math.abs(v) < 0.004) { pos = target; return settle(); }
         layout(pos);
         raf = requestAnimationFrame(step);
       };
@@ -147,21 +161,21 @@
     /* Geseran jari; ketukan pendek membuka kartu (atau memajukan kartu belakang). */
     let down = null;
     box.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.deck-pen')) return;
+      if (n < 2 || e.target.closest('.deck-pen, .deck-copy')) return;
       cancelAnimationFrame(raf);
-      down = { x: e.clientX, start: pos, moved: false, id: e.pointerId, t: performance.now(), last: e.clientX, lastT: performance.now(), v: 0 };
+      pos = wrap(pos);
+      down = { x: e.clientX, start: pos, moved: false, id: e.pointerId, last: e.clientX, lastT: performance.now(), v: 0, queued: false };
     });
     box.addEventListener('pointermove', (e) => {
       if (!down || e.pointerId !== down.id) return;
       const dx = e.clientX - down.x;
       if (!down.moved && Math.abs(dx) > 8) { down.moved = true; try { box.setPointerCapture(e.pointerId); } catch (x) { /* abaikan */ } }
       if (!down.moved) return;
-      const width = box.clientWidth || 320;
-      const raw = down.start - dx / (width * 0.62);
-      pos = raw < 0 ? raw * 0.35 : raw > n - 1 ? n - 1 + (raw - (n - 1)) * 0.35 : raw;
+      const unit = (box.clientWidth || 320) * 0.62;
+      pos = down.start - dx / unit;
       const now = performance.now();
       const dt = Math.max(1, now - down.lastT);
-      down.v = down.v * 0.6 + (-(e.clientX - down.last) / (width * 0.62) / dt * 1000) * 0.4;
+      down.v = down.v * 0.6 + (-(e.clientX - down.last) / unit / dt * 1000) * 0.4;
       down.last = e.clientX; down.lastT = now;
       if (!down.queued) { down.queued = true; requestAnimationFrame(() => { if (down) { down.queued = false; layout(pos); } }); }
     });
@@ -181,15 +195,18 @@
     nodes.forEach((node, i) => {
       const open = () => {
         if (box.dataset.dragged) return;
-        if (Math.abs(i - pos) > 0.5) return go(i);
+        const d = gap(i, pos);
+        if (Math.abs(d) > 0.5) return go(pos + d);
         A.openAccountSheet(node.dataset.account);
       };
       node.addEventListener('click', open);
       node.addEventListener('keydown', (e) => {
+        if (e.target !== node) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); go(Math.round(pos) + 1); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); go(Math.round(pos) - 1); }
+        else if (n > 1 && e.key === 'ArrowRight') { e.preventDefault(); go(Math.round(pos) + 1); }
+        else if (n > 1 && e.key === 'ArrowLeft') { e.preventDefault(); go(Math.round(pos) - 1); }
       });
+      if (i >= n) { node.setAttribute('aria-hidden', 'true'); node.setAttribute('tabindex', '-1'); node.querySelectorAll('button').forEach((b) => b.setAttribute('tabindex', '-1')); }
     });
     layout(pos);
     return el('div', { class: 'deck-wrap' }, box, n > 1 ? dots : null);
