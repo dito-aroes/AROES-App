@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.41.0 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Dana: tampilan kartu. Pilihan list atau kartu (dua ikon di kanan atas daftar) untuk bagian Bank, Kartu e-money, dan Kartu Kredit & Paylater; bagian lain tetap list. Kartu bertumpuk kiri-kanan: kartu tengah di depan, kartu di sisinya mengintip di belakang, geser untuk mengganti dengan gerak pegas yang mulus.
+- Isi kartu sama dengan baris list: saldo (atau sisa limit untuk kredit), batang, keterangan Bulan ini +, −, nomor kartu atau rekening di bawah, dan jenis di kanan atas (Tabungan, NFC, Kredit). Ketuk kartu membuka detail seperti biasa; ketuk kartu di sisi memajukannya.
+- Ikon pensil di kanan bawah kartu membuka pilihan warna: Auto, 8 warna siap pakai, atau warna bebas. Warna tulisan, batang, dan nomor menyesuaikan terang atau gelap kartu. Warna disimpan di tempat ikon spreadsheet (tanpa update Apps Script) dan ikut ke semua perangkat. Perlu server 1.30.0 atau lebih baru, sama seperti ikon sendiri.
+- Pilihan list atau kartu diingat di perangkat itu.
+- File berubah dibanding 1.40.6: website tumpukan.js (baru), halaman-dana.js, kategori.js, i18n.js, styles.css, index.html, util.js, sw.js, panduan.js, README, PDF panduan.
+
 ## 1.40.6 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
 - iPhone (aplikasi di layar utama): header dinaikkan 4 px (jarak ke bawah area status 10 px menjadi 6 px), masih di luar zona blur di tepi atas.
 - File berubah dibanding 1.40.5: website styles.css, util.js, sw.js, PDF panduan.

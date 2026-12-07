@@ -494,16 +494,28 @@
 
   A.mainNote = mainNote;
 
+  /* Keterangan bawah saldo: selisih bulan ini. Dipakai daftar dan tampilan kartu. */
+  function accountSub(account, flow) {
+    const t = A.t;
+    return account.opening === null
+      ? el('span', { class: 'badge' }, t('acc.noOpening'))
+      : el('span', null, flow.income + flow.transferIn + flow.expense + flow.transferOut
+        ? t('acc.rowFlow', { in: A.moneyShort(flow.income + flow.transferIn), out: A.moneyShort(flow.expense + flow.transferOut) })
+        : t('acc.quiet'));
+  }
+  function creditSub(info) {
+    const t = A.t;
+    return info.limit === null
+      ? el('span', { class: 'badge' }, t('credit.noLimitShort'))
+      : el('span', null, t('credit.rowUsed', { used: A.moneyShort(info.used), limit: A.moneyShort(info.limit) }));
+  }
+
   function accountRow(data, account, balance, share, today) {
     const t = A.t;
     const flow = A.insights.accountFlow(data.transactions, account.id, month(today));
     const fill = el('span', { class: 'fund-fill' });
     fill.style.width = share + '%';
-    const sub = account.opening === null
-      ? el('span', { class: 'tx-sub' }, el('span', { class: 'badge' }, t('acc.noOpening')))
-      : el('span', { class: 'tx-sub' }, el('span', null, flow.income + flow.transferIn + flow.expense + flow.transferOut
-        ? t('acc.rowFlow', { in: A.moneyShort(flow.income + flow.transferIn), out: A.moneyShort(flow.expense + flow.transferOut) })
-        : t('acc.quiet')));
+    const sub = el('span', { class: 'tx-sub' }, accountSub(account, flow));
     return el('li', null, el('button', { type: 'button', class: 'fund', dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id) },
       A.icons.node(A.icons.account(account.id), account.icon),
       el('span', { class: 'tx-main' }, el('span', { class: 'tx-title' }, account.name), sub, equalNote(balance, account.currency)),
@@ -517,9 +529,7 @@
     const info = A.insights.credit(data.transactions, account);
     const fill = el('span', { class: 'fund-fill' });
     fill.style.width = (info.used && info.limit !== null ? Math.max(2, info.ratio * 100) : 0) + '%';
-    const sub = info.limit === null
-      ? el('span', { class: 'tx-sub' }, el('span', { class: 'badge' }, t('credit.noLimitShort')))
-      : el('span', { class: 'tx-sub' }, el('span', null, t('credit.rowUsed', { used: A.moneyShort(info.used), limit: A.moneyShort(info.limit) })));
+    const sub = el('span', { class: 'tx-sub' }, creditSub(info));
     return el('li', null, el('button', {
       type: 'button', class: 'fund credit-row' + (info.over ? ' over' : info.ratio >= 0.8 ? ' high' : ''), dataset: { account: account.id }, onclick: () => A.openAccountSheet(account.id)
     },
@@ -745,6 +755,44 @@
     });
   }
 
+  /* Pilihan tampilan list atau kartu; hanya muncul kalau ada sumber berjenis kartu. */
+  function viewToggle(list, sort) {
+    const t = A.t;
+    const has = list.some((a) => ['bank', 'emoney', 'credit'].includes(sectionOf(a)));
+    if (!has && !sort) return null;
+    const mode = A.prefs.fundView === 'card' ? 'card' : 'list';
+    const pick = (value, icon, label) => el('button', {
+      type: 'button', role: 'radio', class: 'view-opt' + (mode === value ? ' on' : ''), 'aria-checked': mode === value ? 'true' : 'false', 'aria-label': label, title: label, dataset: { view: value },
+      onclick: () => { if (mode === value) return; A.prefs.fundView = value; A.savePrefs(); A.refresh(); }
+    }, A.icon(icon));
+    return el('div', { class: 'fund-tools' }, sort,
+      has ? el('div', { class: 'view-switch', role: 'radiogroup', 'aria-label': t('deck.viewList') + ' / ' + t('deck.viewCard') },
+        pick('list', 'viewList', t('deck.viewList')), pick('card', 'card', t('deck.viewCard'))) : null);
+  }
+
+  /* Isi kartu di tampilan kartu: angka, batang, dan keterangan sama dengan baris daftar. */
+  function deckInfos(data, today) {
+    const t = A.t;
+    const accounts = A.accountList(data.settings).filter((a) => A.isMoneyAccount(a.id) && a.active);
+    const rows = accounts.filter(A.insights.holds).map((a) => ({ account: a, balance: A.insights.balanceOf(data.transactions, a) }));
+    const widths = shares(rows);
+    const out = {};
+    rows.forEach((r, i) => {
+      const flow = A.insights.accountFlow(data.transactions, r.account.id, month(today));
+      out[r.account.id] = { amount: A.money(r.balance, r.account.currency), negative: r.balance < 0 && !A.privacy.hidden, sub: accountSub(r.account, flow), fill: widths[i] };
+    });
+    accounts.filter(A.insights.isCredit).forEach((a) => {
+      const info = A.insights.credit(data.transactions, a);
+      const value = info.limit === null ? info.used : info.remaining;
+      out[a.id] = {
+        amount: A.money(value, a.currency), caption: t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'), sub: creditSub(info),
+        fill: info.used && info.limit !== null ? Math.max(2, info.ratio * 100) : 0, warn: info.over ? 'over' : info.ratio >= 0.8 ? 'high' : ''
+      };
+    });
+    return out;
+  }
+  (A.deck = A.deck || {}).infoFor = (account) => deckInfos(A.store.data, A.today())[account.id] || null;
+
   A.pages.dana = {
     render: function (root) {
       const t = A.t;
@@ -774,6 +822,8 @@
           el('button', { type: 'button', class: 'btn btn-small btn-secondary add-source-open', onclick: A.openAddSource }, A.icon('plus'), t('acc.addShort'))),
         tabs
       ];
+      const cardView = A.prefs.fundView === 'card';
+      const infos = cardView ? deckInfos(data, today) : {};
       const waiting = Number(today.slice(8)) <= 7 ? A.syncPending().length : 0;
       const main = [
         totalCard(data, accounts, today),
@@ -783,9 +833,14 @@
         unassigned ? el('button', { type: 'button', class: 'notice warn', onclick: () => A.showHistory({ account: 'none' }) },
           el('span', null, t('acc.unassigned', { n: unassigned })), el('strong', null, t('acc.unassignedAction'))) : null,
         missing ? el('p', { class: 'notice info' }, t('acc.openingAll')) : null,
-        sortButton(rows.map((r) => r.account).concat(credits)),
+        viewToggle(rows.map((r) => r.account).concat(credits), sortButton(rows.map((r) => r.account).concat(credits))),
         rows.length || credits.length ? null : A.ui.empty('wallet', t(inactive.length ? 'acc.noneTitle' : 'acc.emptyTitle'), t(inactive.length ? 'acc.noneText' : 'acc.emptyText')),
         ...sectionOrder().map((x) => {
+          if (cardView && ['bank', 'emoney', 'credit'].includes(x.key)) {
+            const own = accounts.filter((a) => sectionOf(a) === x.key && infos[a.id]);
+            return own.length ? A.foldSection(x.key, t(x.title), own.length, null,
+              A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]) })))) : null;
+          }
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           if (x.key === 'emoney') return A.cards.fundSection();
           if (x.key === 'credit') {

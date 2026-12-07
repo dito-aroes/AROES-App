@@ -137,6 +137,7 @@ data di HP, notifikasi, dan kunci biometrik terikat pada alamat itu.
    pemilik server, lalu buat passcode 6 digit. Face ID atau sidik jari bisa diaktifkan sesudahnya.
 3. Pilih aplikasi untuk kartu e-money: **Tokopedia** atau **Shopee**. Bisa diganti di Pengaturan.
 4. Di menu **Dana**, isi saldo tiap sumber yang kamu pakai sekali saja, dan matikan yang tidak dipakai.
+   Bank, kartu e-money, dan kartu kredit bisa dilihat sebagai kartu bertumpuk (ikon kartu di kanan atas daftar); ketuk pensil di kartu untuk mengganti warnanya.
 5. Di ikon gerigi: **Aktifkan notifikasi**, **Kirim notifikasi tes**, isi **Email cadangan** dan **Jam
    bawaan pengingat**, lalu pilih notifikasi transaksi dan apakah nominalnya ditampilkan.
 
