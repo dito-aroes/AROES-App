@@ -127,7 +127,7 @@
       nodes.forEach((node, i) => {
         const d = gap(i, p);
         const a = Math.abs(d);
-        node.style.setProperty('transform', 'translate3d(' + d * 13 + '%, 0, 0) scale(' + Math.max(0.78, 1 - 0.1 * a) + ')');
+        node.style.setProperty('transform', 'translate3d(' + d * 10.5 + '%, 0, 0) scale(' + Math.max(0.78, 1 - 0.1 * a) + ')');
         node.style.setProperty('z-index', String(100 - Math.round(a * 10)));
         node.style.setProperty('--dim', String(Math.min(0.4, 0.2 * a)));
         node.style.setProperty('opacity', String(Math.max(0, Math.min(1, (1.5 - a) / 0.5))));

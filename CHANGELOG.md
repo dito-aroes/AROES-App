@@ -1,5 +1,9 @@
 # Changelog AROES
 
+## 1.41.4 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Dana, tampilan kartu: kartu diperbesar lagi (lebar 82% menjadi 88% dari bagian), kartu di sisi tetap mengintip.
+- File berubah dibanding 1.41.3: website styles.css, tumpukan.js, util.js, sw.js, PDF panduan.
+
 ## 1.41.3 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Dana, tampilan kartu: tulisan saldo dikecilkan (25 menjadi 19 px) supaya kartu tidak terlalu penuh.
 - Nama dan jenis kartu memakai huruf mesin berkesan timbul seperti nomor, mirip kartu kredit asli.
