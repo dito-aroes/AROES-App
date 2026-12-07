@@ -95,7 +95,6 @@
       class: 'deck-card type-' + D.typeOf(account) + (info.warn ? ' ' + info.warn : ''), dataset: { account: account.id },
       role: preview ? null : 'button', tabindex: preview ? null : '0', 'aria-label': preview ? null : account.name
     },
-    D.typeOf(account) === 'bank' ? el('span', { class: 'deck-contactless', 'aria-hidden': 'true' }, A.icon('contactless')) : null,
     el('div', { class: 'deck-top' }, el('span', { class: 'deck-name' }, account.name), el('span', { class: 'deck-kind' }, t('deck.' + D.typeOf(account)))),
     nfc,
     el('div', { class: 'deck-mid' },

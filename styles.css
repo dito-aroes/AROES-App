@@ -2124,9 +2124,6 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .deck-card::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.16), transparent 55%); pointer-events: none; }
 .deck-card:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
 .deck-card, .deck-card * { --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
-.deck-contactless { position: absolute; right: 18px; top: 50%; margin-top: -16px; width: 32px; height: 32px; display: grid; place-items: center; opacity: 0.85; pointer-events: none; z-index: 1; }
-.deck-contactless .icon { width: 30px; height: 30px; stroke-width: 1.8; }
-.type-bank .deck-mid { padding-right: 40px; }
 .deck-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .deck-mid { padding-right: 40px; }
 .deck-nfc { position: absolute; right: 18px; top: 50%; width: 26px; height: 26px; margin-top: -13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; opacity: 0.85; pointer-events: none; }
