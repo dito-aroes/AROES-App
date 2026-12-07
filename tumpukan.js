@@ -86,6 +86,9 @@
       type: 'button', class: 'deck-copy', 'aria-label': t('acc.copyOf', { name: account.name }), title: t('acc.copyOf', { name: account.name }),
       onclick: (e) => { e.stopPropagation(); A.ui.copy(A.copyValue(account.number), t('acc.copied', { name: account.name })); }
     }, A.icon('copy'));
+    /* Lambang contactless di tengah kanan, seperti kartu asli. */
+    const nfc = A.svg('svg', { viewBox: '0 0 24 24', class: 'deck-nfc', 'aria-hidden': 'true', focusable: 'false' },
+      ['M6 9.5a3.6 3.6 0 0 1 0 5', 'M9.6 7a7.4 7.4 0 0 1 0 10', 'M13.2 4.5a11 11 0 0 1 0 15', 'M16.8 2a14.6 14.6 0 0 1 0 20'].map((d) => A.svg('path', { d: d })));
     const fill = el('span', { class: 'deck-fill' });
     fill.style.width = info.fill + '%';
     const node = el('div', {
@@ -94,6 +97,7 @@
     },
     D.typeOf(account) === 'bank' ? el('span', { class: 'deck-contactless', 'aria-hidden': 'true' }, A.icon('contactless')) : null,
     el('div', { class: 'deck-top' }, el('span', { class: 'deck-name' }, account.name), el('span', { class: 'deck-kind' }, t('deck.' + D.typeOf(account)))),
+    nfc,
     el('div', { class: 'deck-mid' },
       el('div', { class: 'deck-amount' + (info.negative ? ' negative' : '') }, info.amount, info.caption ? el('small', null, info.caption) : null),
       el('div', { class: 'deck-bar', 'aria-hidden': 'true' }, fill),

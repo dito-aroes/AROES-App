@@ -1,6 +1,10 @@
 # Changelog AROES
 
 ## 1.41.2 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
+- Dana, tampilan kartu: lambang contactless di tengah kanan kartu bank, kartu kredit/paylater, dan e-money. Isi kartu diberi ruang di sisi kanan supaya tidak menabrak lambang.
+- File berubah dibanding 1.41.1: website tumpukan.js, styles.css, util.js, sw.js, panduan.js, PDF panduan.
+
+## 1.41.2 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Dana, tampilan kartu: kartu bank diberi logo contactless di tengah kanan. Isi kartu di sisi kirinya diberi ruang supaya tidak tertimpa.
 - File berubah dibanding 1.41.1: website tumpukan.js, kategori.js, styles.css, util.js, sw.js, PDF panduan.
 

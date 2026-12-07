@@ -2128,6 +2128,8 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .deck-contactless .icon { width: 30px; height: 30px; stroke-width: 1.8; }
 .type-bank .deck-mid { padding-right: 40px; }
 .deck-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.deck-mid { padding-right: 40px; }
+.deck-nfc { position: absolute; right: 18px; top: 50%; width: 26px; height: 26px; margin-top: -13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; opacity: 0.85; pointer-events: none; }
 .deck-name { min-width: 0; font-size: 13.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-kind { flex: none; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.78; }
 .deck-amount { font-family: var(--font-number); font-size: 25px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
