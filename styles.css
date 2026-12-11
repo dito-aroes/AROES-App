@@ -2168,3 +2168,5 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 
 .deck-actions { margin-top: 2px; }
 .deck-mask { letter-spacing: -0.08em; margin-right: 0.12em; }
+
+.deck-note { text-align: center; }

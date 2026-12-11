@@ -844,7 +844,7 @@
             const front = (i) => { if (actions) actions.replaceChildren(A.cards.actions(own[i])); };
             const stack = A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]), make: () => A.deck.card(a, infos[a.id]) })), { onFront: front });
             return A.foldSection(x.key, t(x.title), own.length, null, stack, actions,
-              x.key === 'credit' ? el('p', { class: 'field-hint' }, t('credit.excluded')) : null);
+              x.key === 'credit' ? el('p', { class: 'field-hint deck-note' }, t('credit.excluded')) : null);
           }
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           if (x.key === 'emoney') return A.cards.fundSection();

@@ -55,9 +55,16 @@
   };
 
   /* ---------- Lapisan (panel dan dialog) ---------- */
+  let holdScroll = null;
   function openLayer(node, onEscape) {
     const entry = { node: node, escape: onEscape, focus: document.activeElement };
     document.getElementById('layer').append(node);
+    if (!stack.length) {
+      /* Selama panel terbuka halaman di belakangnya tidak boleh bergeser (fokus ke isi panel sempat melemparnya ke bawah). */
+      const keep = window.scrollY;
+      holdScroll = () => { if (Math.abs(window.scrollY - keep) > 1) window.scrollTo(0, keep); };
+      window.addEventListener('scroll', holdScroll);
+    }
     stack.push(entry);
     document.documentElement.classList.add('locked');
     return function close() {
@@ -65,7 +72,7 @@
       if (i < 0) return;
       stack.splice(i, 1);
       node.remove();
-      if (!stack.length) document.documentElement.classList.remove('locked');
+      if (!stack.length) { document.documentElement.classList.remove('locked'); if (holdScroll) { holdScroll(); window.removeEventListener('scroll', holdScroll); holdScroll = null; } }
       if (entry.focus && entry.focus.isConnected && entry.focus.focus) entry.focus.focus({ preventScroll: true });
     };
   }

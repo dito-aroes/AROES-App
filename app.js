@@ -674,6 +674,8 @@
     if (!shell) return;
     S.roll();
     shell.view.classList.remove('settled');
+    /* Gambar ulang di halaman yang sama tidak boleh melempar posisi gulir (mis. sesudah menutup panel Top Up). */
+    const keepY = shell.view.dataset.route === route ? window.scrollY : 0;
     if (isLoading() && route !== 'atur') {
       shell.view.replaceChildren(el('div', { class: 'skeletons', 'aria-label': A.t('app.loading') },
         el('div', { class: 'skeleton tall' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' })));
@@ -681,6 +683,10 @@
       A.pages[route].render(shell.view);
     }
     shell.view.dataset.route = route;
+    if (keepY > 0) {
+      window.scrollTo(0, keepY);
+      requestAnimationFrame(() => { if (Math.abs(window.scrollY - keepY) > 2) window.scrollTo(0, keepY); });
+    }
     host.dataset.focus = FOCUS.includes(route) ? '1' : '';
     signature = sign();
   }
@@ -845,6 +851,15 @@
   /* Geser dari tepi layar sering dianggap "kembali" oleh peramban dan menutup aplikasi.
      Gerakan mendatar yang dimulai di tepi ditahan; geser vertikal dan ketukan tetap normal. */
   (function guardEdgeSwipe() {
+    /* Cadangan: geser "kembali" dari tepi dibatalkan dengan satu entri riwayat penyangga. */
+    let armed = false;
+    const arm = () => {
+      if (armed) return;
+      armed = true;
+      try { history.pushState({ aroes: 1 }, '', location.href); } catch (e) { /* abaikan */ }
+      window.addEventListener('popstate', () => { try { history.pushState({ aroes: 1 }, '', location.href); } catch (e) { /* abaikan */ } });
+    };
+    document.addEventListener('touchstart', arm, { passive: true, once: true });
     const EDGE = 24;
     let edge = null;
     document.addEventListener('touchstart', (e) => {

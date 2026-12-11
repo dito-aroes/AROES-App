@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.42.1 (11 Des 2026), website saja (Apps Script tetap 1.33.6)
+- Tampilan kartu: catatan "Tidak dihitung dalam total saldo." di bagian kredit/paylater kini di tengah.
+- Halaman di belakang panel tidak bergeser selama panel terbuka. Sesudah menutup Top Up (atau panel kartu lain) dari tampilan kartu, halaman tetap di bagian e-money, tidak lagi lompat ke bawah. Berlaku untuk semua gambar ulang di halaman yang sama.
+- Geser "kembali" dari tepi layar ditahan lebih kuat dengan satu entri riwayat penyangga, jadi tidak keluar dari aplikasi.
+- File berubah dibanding 1.42.0: website app.js, ui.js, halaman-dana.js, styles.css, util.js, sw.js, PDF panduan.
+
 ## 1.42.0 (11 Des 2026), website 1.42.0 dan Apps Script 1.33.6
 - Dana, tampilan kartu: warna kartu sekarang bergradasi jelas (terang di kiri atas, pekat di kanan bawah), termasuk warna pilihan sendiri.
 - Mode terang: bayangan kartu dirapikan dan pita persegi di belakang kartu hilang.
