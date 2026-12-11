@@ -34,6 +34,7 @@
       el('div', { class: 'credit-track', 'aria-hidden': 'true' }, fill),
       el('p', { class: 'credit-legend' }, pair(t('credit.used'), info.used), pair(t('credit.limit'), info.limit)),
       info.over ? el('p', { class: 'credit-warn' }, t('credit.over', { amount: A.money(info.over, code) })) : null,
+      info.temp ? el('p', { class: 'credit-note' }, t('credit.tempNote', { base: A.money(info.baseLimit || 0, code), date: A.fmtDate(info.tempTo, { day: 'numeric', month: 'short', year: 'numeric' }) })) : null,
       info.extra ? el('p', { class: 'credit-note' }, t('credit.extra', { amount: A.money(info.extra, code) })) : null);
   };
 
@@ -131,6 +132,38 @@
       A.ui.field(t('credit.leftField', { code: code }), left, t('credit.leftHint'), true),
       error,
       el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: submit }, t('credit.save')));
+  }
+
+  /* Kenaikan limit sementara: mulai, akhir, dan nominal limitnya selama itu. Sesudah tanggal akhir kembali ke limit biasa. */
+  function tempLimitBox(account) {
+    const t = A.t;
+    const code = account.currency;
+    const today = A.today();
+    const amount = A.ui.moneyInput(typeof account.tempLimit === 'number' ? account.tempLimit : null, { class: 'temp-limit-input' });
+    const from = el('input', { type: 'date', class: 'temp-from', value: account.tempFrom || today });
+    const to = el('input', { type: 'date', class: 'temp-to', value: account.tempTo || A.addDays(today, 30) });
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const set = typeof account.tempLimit === 'number';
+    const state = A.tempLimitActive(account) ? t('credit.tempOn', { date: A.fmtDate(account.tempTo, { day: 'numeric', month: 'short', year: 'numeric' }) })
+      : set && account.tempFrom > today ? t('credit.tempLater', { date: A.fmtDate(account.tempFrom, { day: 'numeric', month: 'short', year: 'numeric' }) }) : null;
+    function submit() {
+      if (!(amount.amount() > 0)) { error.textContent = t('credit.errLimit'); return A.ui.shake(amount); }
+      if (!from.value || !to.value || from.value > to.value) { error.textContent = t('credit.tempErrDates'); return A.ui.shake(to); }
+      if (to.value < today) { error.textContent = t('credit.tempErrPast'); return A.ui.shake(to); }
+      save({ account: { id: account.id, tempLimit: amount.amount(), tempFrom: from.value, tempTo: to.value } }, t('credit.tempSaved', { name: account.name }));
+    }
+    function clear() { save({ account: { id: account.id, tempLimit: null, tempFrom: null, tempTo: null } }, t('credit.tempCleared', { name: account.name })); }
+    [amount, from, to].forEach((i) => i.addEventListener('input', () => { error.textContent = ''; }));
+    return el('details', { class: 'temp-limit', open: set },
+      el('summary', null, t('credit.tempTitle')),
+      el('p', { class: 'field-hint' }, t('credit.tempHint')),
+      state ? el('p', { class: 'credit-note' }, state) : null,
+      A.ui.field(t('credit.tempAmount', { code: code }), amount),
+      el('div', { class: 'two-cols' }, A.ui.field(t('credit.tempFrom'), from), A.ui.field(t('credit.tempTo'), to)),
+      error,
+      el('div', { class: 'two-cols' },
+        set ? el('button', { type: 'button', class: 'btn btn-secondary', onclick: clear }, t('credit.tempClear')) : el('span'),
+        el('button', { type: 'button', class: 'btn btn-primary', onclick: submit }, t('credit.tempSave'))));
   }
 
   /* ---------- Panel satu sumber dana ---------- */
@@ -418,6 +451,7 @@
         currencyRow,
         kindBox,
         isCredit ? creditEditor(account, () => sheet.close()) : null,
+        isCredit && typeof account.limit === 'number' ? tempLimitBox(account) : null,
         A.cards.is(account) || isCredit ? null : el('div', { class: 'acc-opening' },
           A.ui.field(t('acc.currentBalance') + ' (' + account.currency + ')', amount, t('acc.currentHint'), true),
           amountError,

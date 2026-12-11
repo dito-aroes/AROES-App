@@ -256,8 +256,8 @@ function weekRules_(ctx) {
   const income = Math.max(received, s.income && s.income.amount && s.income.currency === ctx.main ? s.income.amount : 0);
   const spent = sumOf_(month, ctx.cost);
   if (income > 0 && spent > income) add('flow_over', 'flow', 'urgent', { amount: cents_(spent - income) });
-  const cards = s.accounts.filter(function (a) { return a.active && isCreditAccount_(a) && a.limit > 0; })
-    .map(function (a) { return { a: a, ratio: -accountBalance_(ctx.rows, a) / Number(a.limit) }; })
+  const cards = s.accounts.filter(function (a) { return a.active && isCreditAccount_(a) && effectiveLimit_(a, today_()) > 0; })
+    .map(function (a) { return { a: a, ratio: -accountBalance_(ctx.rows, a) / Number(effectiveLimit_(a, today_())) }; })
     .filter(function (c) { return c.ratio >= 0.8; }).sort(function (a, b) { return b.ratio - a.ratio; });
   if (cards.length) add('flow_card', 'flow', cards[0].ratio >= 0.95 ? 'urgent' : 'watch', { name: accountName_(cards[0].a.id, s), pct: Math.floor(cards[0].ratio * 100), id: cards[0].a.id });
   return out;

@@ -183,13 +183,25 @@
     return A.CODES.filter((c) => codes.has(c)).map((c) => ({ currency: c, balance: I.totalBalance(transactions, accounts, c) }));
   };
 
+  /* Limit sementara berlaku dari tanggal mulai sampai tanggal akhir; sesudahnya kembali ke limit biasa. */
+  A.tempLimitActive = (account, day) => {
+    const today = day || A.today();
+    return typeof account.tempLimit === 'number' && account.tempLimit > 0 && !!account.tempFrom && !!account.tempTo
+      && account.tempFrom <= today && today <= account.tempTo;
+  };
+  A.effectiveLimit = (account, day) => {
+    if (A.tempLimitActive(account, day)) return account.tempLimit;
+    return typeof account.limit === 'number' ? account.limit : null;
+  };
+
   /* Limit satu kartu: saldo minusnya adalah limit yang terpakai. */
   I.credit = function (transactions, account) {
     const balance = I.balanceOf(transactions, account);
     const used = A.cents(Math.max(0, -balance));
-    const limit = typeof account.limit === 'number' ? account.limit : null;
+    const limit = A.effectiveLimit(account);
+    const temp = A.tempLimitActive(account);
     return {
-      limit: limit, used: used, extra: A.cents(Math.max(0, balance)),
+      limit: limit, temp: temp, tempTo: temp ? account.tempTo : '', baseLimit: typeof account.limit === 'number' ? account.limit : null, used: used, extra: A.cents(Math.max(0, balance)),
       remaining: limit === null ? null : A.cents(Math.max(0, limit - used)),
       over: limit === null ? 0 : A.cents(Math.max(0, used - limit)),
       ratio: limit === null ? 0 : limit > 0 ? Math.min(1, used / limit) : used ? 1 : 0

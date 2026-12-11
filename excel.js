@@ -238,7 +238,7 @@
     const fundRows = balances.map((b) => [b.a.name, b.a.number || '', b.code, b.a.opening === null ? '' : money(b.a.opening, b.code), b.a.openingDate,
       money(b.flow.income, b.code), money(b.flow.expense, b.code), money(b.flow.transferIn, b.code), money(b.flow.transferOut, b.code),
       money(b.balance, b.code), b.a.active ? t('xl.yes') : '', b.a.kind ? t('kind.' + b.a.kind) : ''].concat(
-      I.isCredit(b.a) && typeof b.a.limit === 'number' ? [money(b.a.limit, b.code), money(I.credit(txs, b.a).remaining, b.code)] : ['', '']));
+      I.isCredit(b.a) && typeof b.a.limit === 'number' ? [money(I.credit(txs, b.a).limit, b.code), money(I.credit(txs, b.a).remaining, b.code)] : ['', '']));
     const totalRow = (label, code, value) => [label, '', code, '', '', '', '', '', '', money(value, code), '', '', '', ''];
     perCurrency.forEach((x) => fundRows.push(totalRow(t('xl.totalOf', { code: x.currency }), x.currency, x.balance)));
     I.credits(txs, counted.map((b) => b.a)).forEach((x) => fundRows.push(totalRow(t('xl.owedTotal', { code: x.currency }), x.currency, -x.used || 0)));

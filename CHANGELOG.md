@@ -1,5 +1,11 @@
 # Changelog AROES
 
+## 1.44.0 (11 Des 2026), website 1.44.0 dan Apps Script 1.35.0
+- Kartu kredit dan paylater: Naikkan Limit Sementara dengan tanggal mulai dan akhir. Selama masa itu limit sementara dipakai di sisa limit, batang, Safe to Spend, autodebit, ringkasan mingguan, dan ekspor; sesudah tanggal akhir kembali ke limit biasa sendiri.
+- Split Bill: kolom Mata Uang Tagihan (awal mata uang utama). Bila berbeda dari mata uang sumber dana, pengeluaran dicatat dalam mata uang sumber dana menurut kurs dengan nominal asing tersimpan; utang teman tetap dalam mata uang tagihan.
+- Split Bill: tombol Ekspor PDF (item dan peserta, biaya lain, total, porsi per orang), dibagikan lewat lembar Bagikan atau diunduh. PDF ditulis sendiri di aplikasi, tanpa pustaka luar.
+- File berubah dibanding 1.43.0: website pdf-tulis.js (baru), foto.js, halaman-dana.js, insights.js, form-pengingat.js, excel.js, app.js, i18n.js, panduan.js, index.html, styles.css, util.js, sw.js, PDF panduan; Apps Script Code.gs, Pengingat.gs, dan Mingguan.gs.
+
 ## 1.43.0 (11 Des 2026), website 1.43.0 dan Apps Script 1.34.0
 - Anti-duplikat autodebit: pengeluaran yang hari, sumber dana, dan nominalnya (selisih paling banyak 5%) mirip dengan autodebit, dan salah satunya bukan autodebit, ditahan di sheet tersendiri "Transaksi Ditahan". Selama ditahan tidak ikut saldo, anggaran, grafik, atau pengingat. Beranda menampilkan kotak Transaksi Ditahan dengan pilihan Bukan Duplikat, Hitung atau Duplikat, Buang.
 - Pengaturan baru Percayai Transaksi Otomatis: autodebit asing dan catatan otomatis yang lengkap tidak ditandai Perlu dicek. Penahanan duplikat tetap berlaku.

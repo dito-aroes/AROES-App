@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.34.0';
+const ARUS_VERSION = '1.35.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -1701,6 +1701,12 @@ function updateProfile_(s, patch) {
   }
 }
 
+/** Limit yang berlaku pada tanggal itu: limit sementara selama masa berlakunya, selain itu limit biasa. */
+function effectiveLimit_(a, day) {
+  if (a && Number(a.tempLimit) > 0 && a.tempFrom <= day && day <= a.tempTo) return Number(a.tempLimit);
+  return a ? a.limit : null;
+}
+
 function blankAccount_(id) {
   return { id: id, name: '', active: id !== 'talangan', opening: null, openingDate: '', openingAt: '', number: '', currency: '', kind: '', checkedAt: '', limit: null };
 }
@@ -1762,6 +1768,19 @@ function upsertAccount_(s, patch) {
   /* Limit kartu kredit atau paylater. */
   if (patch.limit !== undefined) {
     item.limit = patch.limit === null || patch.limit === '' ? null : money_(patch.limit, 0, 'invalid_limit');
+  }
+  /* Kenaikan limit sementara: berlaku dari tanggal mulai sampai tanggal akhir, sesudahnya limit kembali ke asal. */
+  if (patch.tempLimit !== undefined) {
+    if (patch.tempLimit === null || patch.tempLimit === '') {
+      delete item.tempLimit;
+      delete item.tempFrom;
+      delete item.tempTo;
+    } else {
+      if (!isDate_(patch.tempFrom) || !isDate_(patch.tempTo) || patch.tempFrom > patch.tempTo) fail_('invalid_date');
+      item.tempLimit = money_(patch.tempLimit, 0.01, 'invalid_limit');
+      item.tempFrom = patch.tempFrom;
+      item.tempTo = patch.tempTo;
+    }
   }
   if (patch.checkedAt !== undefined) {
     const at = str_(patch.checkedAt, 40);

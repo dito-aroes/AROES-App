@@ -391,8 +391,9 @@ function debitBlock_(r, settings, rows) {
   if (need === null) return { reason: 'currency', short: 0 };
   let available;
   if (isCreditAccount_(account)) {
-    if (account.limit === null || account.limit === undefined || account.limit === '') return { reason: 'nolimit', short: 0 };
-    available = Number(account.limit) + accountBalance_(rows, account);
+    const cap = effectiveLimit_(account, today_());
+    if (cap === null || cap === undefined || cap === '') return { reason: 'nolimit', short: 0 };
+    available = Number(cap) + accountBalance_(rows, account);
   } else {
     if (account.opening === null || account.opening === undefined || account.opening === '') return { reason: 'nobalance', short: 0 };
     available = accountBalance_(rows, account);

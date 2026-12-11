@@ -143,6 +143,39 @@
 
   /* Dari tagihan yang sudah diperiksa menjadi daftar perubahan. Aku yang bayar: pengeluaran penuh dan utang
      teman. Anggota lain yang bayar: utangku kepadanya dan pengingat; pengeluaran dicatat saat aku melunasi. */
+  /* Rincian Split Bill untuk dibagikan sebagai PDF: item dan siapa yang ikut, biaya lain, lalu porsi tiap orang. */
+  A.splitPdf = function (s) {
+    const t = A.t;
+    const cur = s.currency || A.BASE;
+    const fmt = (n) => A.fmtMoney(n, cur);
+    const shares = A.splitShares(s);
+    const nameOf = (id) => (id === 'me' ? t('shared.you') : (s.split.members.find((m) => m.id === id) || { name: '?' }).name);
+    const rows = [];
+    s.items.forEach((i) => {
+      if (!i.name.trim()) return;
+      if (i.sub && rows.length) { rows[rows.length - 1].subs.push(i.name.trim()); return; }
+      rows.push({ item: i, subs: [] });
+    });
+    const itemRows = rows.map((r) => {
+      const who = whoOf(s, r.item);
+      const note = (r.subs.length ? '(' + r.subs.join(', ') + ') ' : '') + (who.length ? who.map(nameOf).join(', ') : t('split.pdfMine'));
+      return { left: r.item.name.trim() + (qtyOf(r.item) > 1 ? ' x' + unitsOf(r.item) : ''), right: fmt(r.item.amount), note: note };
+    });
+    const extras = [['scan.tax', s.tax], ['scan.service', s.service], ['scan.other', s.other], ['scan.discount', s.discount ? -Math.abs(s.discount) : 0], ['split.pdfRounding', s.rounding]]
+      .filter((x) => x[1]).map((x) => ({ left: t(x[0]), right: fmt(x[1]) }));
+    const people = ['me'].concat(s.split.members.map((m) => m.id)).filter((id) => shares[id] > 0 || id === 'me');
+    const title = (s.merchant.trim() || t('scan.receipt')).slice(0, 60);
+    return {
+      title: title,
+      subtitle: [A.fmtDate(s.date, { day: 'numeric', month: 'long', year: 'numeric' }), t('split.pdfCurrency', { code: cur }), t('split.pdfPaidBy', { name: nameOf(s.split.payer) })].join('   |   '),
+      footer: t('split.pdfFooter'),
+      blocks: [
+        { head: t('split.pdfItems'), rows: itemRows.concat(extras, [{ left: t('scan.total'), right: fmt(A.receiptTotal(s)), bold: true }]) },
+        { head: t('split.perPerson'), rows: people.map((id) => ({ left: nameOf(id) + (id === s.split.payer ? '  (' + t('split.pdfPayer') + ')' : ''), right: fmt(shares[id] || 0), bold: true })) }
+      ]
+    };
+  };
+
   A.splitOps = function (s, time) {
     const shares = A.splitShares(s);
     const now = new Date().toISOString();
@@ -160,6 +193,14 @@
       const full = Object.assign({}, s, { payAll: false, items: s.items.map((i) => Object.assign({}, i, { mine: true, units: qtyOf(i), portion: 1 })) });
       const built = A.receiptOps(full, null, time);
       expense = built.expense;
+      /* Tagihan dalam mata uang lain dari sumber dananya: pengeluaranku dicatat dalam mata uang sumber dana, lengkap dengan nominal asingnya. */
+      const own = s.account ? A.accountCurrency(s.account) : '';
+      if (own && own !== currency) {
+        const converted = A.convert(expense.amount, currency, own);
+        if (converted !== null) {
+          Object.assign(expense, { fxCurrency: currency, fxAmount: expense.amount, fxAuto: true, amount: converted, currency: own });
+        }
+      }
       built.ops.forEach((op) => ops.push(op));
       s.split.members.forEach((m) => { if (shares[m.id] > 0) ops.push(debt(m.name, 'they', shares[m.id], expense.id)); });
     } else {
@@ -242,7 +283,9 @@
       account: defaultAccount(ctx.account || ctx.result.account), payAll: false, keep: !!ctx.image, duplicate: 'update',
       split: { on: false, members: [], payer: 'me', due: '', dueTouched: false, serial: 1 }
     });
-    s.currency = currencyFor(s.account);
+    /* Split Bill: mata uang tagihan boleh dipilih sendiri; awalnya mata uang utama. Selain itu ikut sumber dananya. */
+    const billCurrency = () => (s.split.on && s.split.currency ? s.split.currency : currencyFor(s.account));
+    s.currency = billCurrency();
     const fmt = (n) => A.fmtMoney(n, s.currency);
     const foot = footer(save);
     const list = el('ul', { class: 'items' });
@@ -337,8 +380,18 @@
     const dueField = A.ui.field(t('split.due'), dueInput, t('split.dueHint'));
     const splitHint = el('p', { class: 'field-hint' });
     const splitTotals = el('div', { class: 'tx-block split-totals', 'aria-live': 'polite' });
+    const currencySelect = el('select', { class: 'split-currency', 'aria-label': t('split.currency') }, A.CODES.map((c) => el('option', { value: c }, c)));
+    currencySelect.addEventListener('change', () => { sp.currency = currencySelect.value; s.currency = billCurrency(); paintSplit(); draw(); });
+    const currencyField = A.ui.field(t('split.currency'), currencySelect, t('split.currencyHint'));
+    const pdfButton = el('button', { type: 'button', class: 'btn btn-secondary btn-block split-pdf', onclick: () => exportPdf() }, A.icon('download'), t('split.pdf'));
     const splitBox = el('div', { class: 'tx-block split-box' }, el('div', { class: 'section-head' }, el('h3', null, t('split.members'))), el('p', { class: 'field-hint' }, t('split.membersHint')),
-      membersRow, payerBox, dueField, splitHint);
+      membersRow, payerBox, dueField, currencyField, splitHint);
+    async function exportPdf() {
+      if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
+      const doc = A.splitPdf(s);
+      const name = ((s.merchant.trim() || t('scan.receipt')).replace(/[^A-Za-z0-9 ._-]/g, '').trim() || 'Split Bill') + ' ' + s.date + '.pdf';
+      await A.pdf.deliver(A.pdf.make(doc), name);
+    }
     const pickTitle = el('h3', null, t('scan.itemsHead'));
     const normalOnly = [];
     const defaultDue = () => (A.isDate(s.date) ? A.addDays(s.date, 7) : '');
@@ -346,6 +399,8 @@
     function toggleSplit() {
       sp.on = !sp.on;
       if (sp.on && !sp.dueTouched) sp.due = defaultDue();
+      if (sp.on && !sp.currency) sp.currency = A.mainCurrency();
+      s.currency = billCurrency();
       dueInput.value = sp.due;
       paintSplit();
       draw();
@@ -425,7 +480,9 @@
       toggleChip.classList.toggle('on', sp.on);
       toggleChip.setAttribute('aria-pressed', sp.on ? 'true' : 'false');
       splitBox.hidden = !sp.on;
+      currencySelect.value = sp.currency || A.mainCurrency();
       splitTotals.hidden = !sp.on;
+      pdfButton.hidden = !sp.on;
       normalOnly.forEach((node) => { node.hidden = sp.on; });
       accountRow.hidden = sp.on && sp.payer !== 'me';
       dueField.hidden = !(sp.on && sp.payer !== 'me');
@@ -508,7 +565,7 @@
     if (!categories.some((c) => c.id === s.category)) s.category = 'lainnya';
     const category = el('select', { value: s.category }, categories.map((c) => el('option', { value: c.id }, c.name)));
     category.addEventListener('change', () => { s.category = category.value; });
-    const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = currencyFor(id); draw(); });
+    const accountRow = accountPicker('scan.paidFrom', s.account, (id) => { s.account = id; s.currency = billCurrency(); draw(); });
 
     /* Total sesudah diedit berbeda dari yang terbaca: tampilkan selisihnya, pilih lanjut atau cek ulang. */
     async function totalOk() {
@@ -532,6 +589,7 @@
       if (!A.isDate(s.date)) return foot.fail(t('tx.errDate'), date);
       if (other && !(A.splitShares(s).me > 0)) return foot.fail(t('split.errNoShare'), list);
       if (!other && !s.account) return foot.fail(t('acc.errFrom'), accountRow);
+      if (!other && s.account && A.accountCurrency(s.account) !== s.currency && A.convert(1, s.currency, A.accountCurrency(s.account)) === null) return foot.fail(t('split.errRate', { from: s.currency, to: A.accountCurrency(s.account) }), currencyField);
       if (other && !A.isDate(sp.due)) return foot.fail(t('tx.errDate'), dueInput);
       if (!(await totalOk())) return;
       const built = A.splitOps(s, ctx.result.time);
@@ -567,6 +625,7 @@
         A.serverTooOld(S.data.version, '1.33.0') ? null : el('div', { class: 'chip-row split-switch' }, toggleChip),
         splitBox,
         splitTotals,
+        pdfButton,
         el('div', { class: 'section-head' }, pickTitle),
         empty, list,
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),

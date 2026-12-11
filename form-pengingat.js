@@ -97,9 +97,10 @@
      null bila belum diisi. Rumusnya sama dengan di server. */
   function available(account) {
     const credit = A.insights.isCredit(account);
-    if (credit ? typeof account.limit !== 'number' : account.opening === null) return null;
+    const cap = credit ? A.effectiveLimit(account) : null;
+    if (credit ? cap === null : account.opening === null) return null;
     const balance = A.insights.balanceOf(A.store.data.transactions, account);
-    return A.cents(credit ? account.limit + balance : balance);
+    return A.cents(credit ? cap + balance : balance);
   }
   A.overdueReminders = () => R.overdue(A.store.data.reminders, A.today());
 

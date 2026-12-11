@@ -2177,3 +2177,7 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 
 .deck-equiv { margin-top: -2px; font-size: 11px; font-weight: 500; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .asset-now .main-equal { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.temp-limit { margin-top: 8px; }
+.temp-limit summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.temp-limit > * + * { margin-top: 8px; }
+.split-pdf { margin-top: 4px; }
