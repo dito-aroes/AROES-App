@@ -41,14 +41,16 @@
     const group = R.group(r, today);
     const open = R.isOpen(r);
     const info = A.categoryInfo(r.category, 'pengeluaran', A.store.data.settings);
-    const meta = [A.fmtDate(r.dueDate, { weekday: 'short', day: 'numeric', month: 'short', year: r.dueDate.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })];
-    if (window.ArusReminder.isAllDay(r)) meta.push(t('rem.end.allday').toLowerCase());
+    /* Tanggal dan jam, jadwal berulang, dan sumber dana: masing-masing satu baris. */
+    const when = A.fmtDate(r.dueDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const meta = [];
+    if (window.ArusReminder.isAllDay(r)) meta.push(when + ' - ' + t('rem.end.allday').toLowerCase());
     else if (r.notifyTime || r.duration) {
       const Rm = window.ArusReminder;
       const from = Rm.timeOf(r, Rm.hourTime(A.store.data.settings.notify.hour));
-      meta.push(A.fmtClock(from) + ' – ' + A.fmtClock(Rm.addMinutes(from, Rm.minutesOf(r))));
-    }
-    if (r.repeatEvery) meta.push(A.repeatLabel(r).toLowerCase());
+      meta.push(when + ' - ' + (r.duration ? A.fmtClock(from) + ' – ' + A.fmtClock(Rm.addMinutes(from, Rm.minutesOf(r))) : A.fmtClock(from)));
+    } else meta.push(when);
+    if (r.repeatEvery) meta.push(A.repeatLabel(r));
     if (R.isAuto(r)) meta.push(A.accountInfo(r.debitAccount, A.store.data.settings).short);
     const actions = A.reminderActions(r, true);
     const files = A.attachments.countFor(r, 'rem');
@@ -59,7 +61,7 @@
           el('span', { class: 'tx-title' }, r.title),
           el('span', { class: 'tx-sub rem-sub' }, A.statusBadge(r), A.autoBadge(r), A.scopeTag(r),
             files ? el('span', { class: 'tx-clip', role: 'img', 'aria-label': t('att.count', { n: files }) }, A.icon('clip')) : null,
-            el('span', null, meta.join(', '))),
+            el('span', { class: 'rem-lines' }, meta.map((line) => el('span', null, line)))),
           r.location && !/^https?:/i.test(r.location) ? el('span', { class: 'tx-sub' }, el('span', null, r.location)) : null),
         el('span', { class: 'tx-side' },
           open ? el('span', { class: 'due due-' + group }, R.dueText(R.daysUntil(today, r.dueDate), A.lang)) : null,

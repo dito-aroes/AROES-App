@@ -1081,6 +1081,8 @@
     'dev.clear': ['Hapus', 'Clear'],
     'dev.keepNotif': ['Catatan notifikasi tersimpan di spreadsheet dan tidak dihapus dari sini.', 'The notification log lives in your spreadsheet and is not cleared from here.'],
     'rem.fieldAttach': ['Lampiran', 'Attachments'],
+    'rem.doneProof': ['Bukti Selesai', 'Proof of Completion'],
+    'rem.doneProofHint': ['Foto atau PDF bukti sudah dikerjakan, maksimal {n} file.', 'Photo or PDF showing it is done, up to {n} files.'],
     'rem.attach': ['Tambah Foto atau PDF', 'Add a Photo or PDF'],
     'rem.attachHint': ['Maksimal {n} file, disimpan di Google Drive-mu sendiri.', 'Up to {n} files, stored in your own Google Drive.'],
     'att.count': ['{n} lampiran', '{n} attachments'],

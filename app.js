@@ -213,7 +213,8 @@
           : A.serverTooOld(S.data.version, '1.31.0') ? ['Code', 'Parser']
             : A.serverTooOld(S.data.version, '1.33.0') ? ['Code', 'Parser', 'Foto', 'Utang', 'Pengingat']
               : A.serverTooOld(S.data.version, '1.33.1') ? ['Code', 'Parser', 'Foto', 'Pengingat']
-                : A.serverTooOld(S.data.version, '1.33.2') ? ['Code', 'Foto', 'Pengingat'] : ['Code', 'Foto'];
+                : A.serverTooOld(S.data.version, '1.33.2') ? ['Code', 'Parser', 'Foto', 'Pengingat']
+                  : A.serverTooOld(S.data.version, '1.33.5') ? ['Code', 'Parser', 'Foto'] : ['Code', 'Parser'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),
@@ -841,6 +842,24 @@
     for (; node && node !== document.body; node = node.parentElement) if (node.scrollTop > 0) return true;
     return false;
   }
+  /* Geser dari tepi layar sering dianggap "kembali" oleh peramban dan menutup aplikasi.
+     Gerakan mendatar yang dimulai di tepi ditahan; geser vertikal dan ketukan tetap normal. */
+  (function guardEdgeSwipe() {
+    const EDGE = 24;
+    let edge = null;
+    document.addEventListener('touchstart', (e) => {
+      const x = e.touches[0] && e.touches[0].clientX;
+      edge = e.touches.length === 1 && (x <= EDGE || x >= window.innerWidth - EDGE) ? { x: x, y: e.touches[0].clientY } : null;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!edge || !e.cancelable) return;
+      const dx = Math.abs(e.touches[0].clientX - edge.x);
+      const dy = Math.abs(e.touches[0].clientY - edge.y);
+      if (dx > 6 && dx > dy) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', () => { edge = null; }, { passive: true });
+    document.addEventListener('touchcancel', () => { edge = null; }, { passive: true });
+  })();
   document.addEventListener('touchstart', (e) => {
     pull = null;
     if (!shell || !S.config || e.touches.length !== 1 || window.scrollY > 0) return;

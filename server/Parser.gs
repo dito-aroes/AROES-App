@@ -468,9 +468,11 @@ function parseNotification(input) {
   }
 
   const ownWords = (settings.ownKeywords || []).filter(function (k) { return k && String(k).trim().length >= 3; });
+  /* "Didebit dari rek. ****1234": itu rekening sumbernya sendiri, bukan tujuan transfer ke rekening milik sendiri. */
+  const ownText = lower.replace(/\b(?:dideb[ie]t|terdebit|dipotong|keluar)\s+dari\s+(?:rek(?:ening)?\.?)\s*[*x\u2022\d -]{2,30}/g, ' ');
   const isOwn = ownWords.some(function (k) {
     const esc = String(k).trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('(\\bke\\b|\\bdari\\b|kepada|a/n|rekening|rek\\.?)[^.\\n]{0,40}' + esc).test(lower);
+    return new RegExp('(\\bke\\b|\\bdari\\b|kepada|a/n|rekening|rek\\.?)[^.\\n]{0,40}' + esc).test(ownText);
   });
   if (isOwn && !picked.onlyFee) {
     type = 'pindah';

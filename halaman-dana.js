@@ -838,8 +838,13 @@
         ...sectionOrder().map((x) => {
           if (cardView && ['bank', 'emoney', 'credit'].includes(x.key)) {
             const own = accounts.filter((a) => sectionOf(a) === x.key && infos[a.id]);
-            return own.length ? A.foldSection(x.key, t(x.title), own.length, null,
-              A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]), make: () => A.deck.card(a, infos[a.id]) })))) : null;
+            if (!own.length) return null;
+            /* E-money: tiga tombol di bawah selalu untuk kartu yang sedang di depan. */
+            const actions = x.key === 'emoney' ? el('div', { class: 'deck-actions' }) : null;
+            const front = (i) => { if (actions) actions.replaceChildren(A.cards.actions(own[i])); };
+            const stack = A.deck.stack(x.key, own.map((a) => ({ node: A.deck.card(a, infos[a.id]), make: () => A.deck.card(a, infos[a.id]) })), { onFront: front });
+            return A.foldSection(x.key, t(x.title), own.length, null, stack, actions,
+              x.key === 'credit' ? el('p', { class: 'field-hint' }, t('credit.excluded')) : null);
           }
           /* Kartu e-money punya bagiannya sendiri, lengkap dengan tombolnya. */
           if (x.key === 'emoney') return A.cards.fundSection();

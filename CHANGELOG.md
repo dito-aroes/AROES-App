@@ -1,5 +1,17 @@
 # Changelog AROES
 
+## 1.42.0 (11 Des 2026), website 1.42.0 dan Apps Script 1.33.6
+- Dana, tampilan kartu: warna kartu sekarang bergradasi jelas (terang di kiri atas, pekat di kanan bawah), termasuk warna pilihan sendiri.
+- Mode terang: bayangan kartu dirapikan dan pita persegi di belakang kartu hilang.
+- Nomor 4 digit ditulis rapat ("••••8806" rapat), tidak lagi "•••• 8806" yang renggang.
+- Kartu kredit/paylater di tampilan kartu diberi catatan "Tidak dihitung dalam total saldo."
+- Kartu e-money di tampilan kartu punya tiga tombol (Cek Saldo, Update Saldo, Top Up) yang selalu untuk kartu yang sedang di depan.
+- Pengingat: hari/tanggal dan jam, pengulangan, dan sumber dana ditulis di baris terpisah.
+- Pengingat, Tandai Selesai: bisa melampirkan bukti penyelesaian (cara dan batas sama dengan lampiran pengingat biasa).
+- Umum: geser dari tepi layar iPhone/Android tidak lagi memicu "kembali" peramban.
+- Apps Script 1.33.6: notifikasi seperti "Dana Rp ... didebit dari rek. ****9388" tidak lagi dibaca sebagai pindah dana ke rekening sendiri; dicatat sebagai pengeluaran.
+- File berubah dibanding 1.41.5: website halaman-pengingat.js, form-pengingat.js, halaman-dana.js, tumpukan.js, app.js, i18n.js, styles.css, util.js, sw.js, PDF panduan; Apps Script Code.gs dan Parser.gs.
+
 ## 1.41.5 (7 Des 2026), website saja (Apps Script tetap 1.33.5)
 - Dana, tampilan kartu: logo contactless di kartu bank tidak lagi bertumpuk dua. Ada satu lambang yang sama di semua jenis kartu (bank, e-money, kredit/paylater); sisa lambang kedua dibuang.
 - File berubah dibanding 1.41.4: website tumpukan.js, kategori.js, styles.css, util.js, sw.js, PDF panduan.

@@ -51,6 +51,7 @@
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const toHex = (c) => '#' + c.map((v) => ('0' + Math.round(v).toString(16)).slice(-2)).join('');
   const mix = (hex, amount) => toHex(rgb(hex).map((v) => v * (1 - amount)));
+  const lift = (hex, amount) => toHex(rgb(hex).map((v) => v + (255 - v) * amount));
   const light = (hex) => {
     const [r, g, b] = rgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32;
@@ -63,15 +64,18 @@
     const bright = light(hex);
     const set = (k, v) => node.style.setProperty(k, v);
     node.classList.toggle('light', bright);
-    set('--c1', hex);
-    set('--c2', mix(hex, bright ? 0.16 : 0.45));
+    /* Gradasi jelas: sisi terang di kiri atas, sisi pekat di kanan bawah. */
+    set('--c1', lift(hex, bright ? 0.4 : 0.22));
+    set('--c2', mix(hex, bright ? 0.3 : 0.5));
     set('--ink', bright ? '#14202f' : '#ffffff');
     set('--inkbar', bright ? 'rgba(20, 32, 47, 0.18)' : 'rgba(255, 255, 255, 0.24)');
     set('--penbg', bright ? 'rgba(20, 32, 47, 0.12)' : 'rgba(255, 255, 255, 0.2)');
   };
 
   /* Empat angka saja berarti empat digit terakhir kartu: diberi titik di depannya. */
-  const shownNumber = (number) => (/^\d{4}$/.test(String(number || '')) ? '•••• ' + number : number || '');
+  const shownNumber = (number) => (/^\d{4}$/.test(String(number || '')) ? '\u2022\u2022\u2022\u2022' + number : number || '');
+
+  const numberParts = (number) => (/^\d{4}$/.test(String(number || '')) ? [el('span', { class: 'deck-mask' }, '\u2022\u2022\u2022\u2022'), String(number)] : [shownNumber(number)]);
 
   /* ---------- Satu kartu ---------- */
   /* info: { amount, caption, sub, fill, warn } dari halaman-dana.js. */
@@ -101,14 +105,14 @@
       el('div', { class: 'deck-amount' + (info.negative ? ' negative' : '') }, info.amount, info.caption ? el('small', null, info.caption) : null),
       el('div', { class: 'deck-bar', 'aria-hidden': 'true' }, fill),
       el('div', { class: 'deck-sub' }, info.sub && info.sub.cloneNode ? info.sub.cloneNode(true) : info.sub)),
-    el('div', { class: 'deck-bottom' }, el('span', { class: 'deck-numbox' }, el('span', { class: 'deck-no' + (shownNumber(account.number).length > 14 ? ' long' : '') }, shownNumber(account.number)), copy), pencil));
+    el('div', { class: 'deck-bottom' }, el('span', { class: 'deck-numbox' }, el('span', { class: 'deck-no' + (shownNumber(account.number).length > 14 ? ' long' : '') }, ...numberParts(account.number)), copy), pencil));
     D.paint(node, account);
     return node;
   };
 
   /* ---------- Tumpukan: geser kiri-kanan tanpa ujung ---------- */
   /* cards: [{ node, make }]; make membuat kartu kedua bila hanya ada dua, supaya putarannya tetap utuh. */
-  D.stack = function (key, cards) {
+  D.stack = function (key, cards, options) {
     const n = cards.length;
     const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nodes = cards.map((c) => c.node);
@@ -121,6 +125,7 @@
     const gap = (i, p) => wrap(i - p + N / 2) - N / 2;
     let pos = Math.min(n - 1, Math.max(0, position[key] || 0));
     let raf = 0;
+    let shownAt = -1;
 
     function layout(p) {
       nodes.forEach((node, i) => {
@@ -133,6 +138,7 @@
         node.style.setProperty('pointer-events', a > 1.2 ? 'none' : 'auto');
       });
       const at = wrap(Math.round(p)) % n;
+      if (at !== shownAt) { shownAt = at; if (options && options.onFront) options.onFront(at); }
       Array.from(dots.children).forEach((d, i) => d.classList.toggle('on', i === at));
     }
     function settle() {

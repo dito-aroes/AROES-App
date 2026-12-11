@@ -904,6 +904,12 @@
     }
 
     const error = el('p', { class: 'form-error', role: 'alert' });
+    /* Bukti penyelesaian: ditahan sampai Simpan, lalu dilampirkan ke jadwal yang selesai. */
+    const proofStaged = [];
+    const proof = A.attachments.control({ txId: '', kind: 'rem', staged: proofStaged, text: t('rem.attach') });
+    const proofField = el('div', { class: 'field att-field' },
+      el('span', { class: 'label' }, t('rem.doneProof'), A.ui.optTag()), proof.button, proof.list,
+      el('p', { class: 'field-hint' }, t('rem.doneProofHint', { n: A.attachments.MAX })));
     renderCopy();
     syncArchive();
     function save() {
@@ -940,6 +946,10 @@
       if (next && canArchive) op.archive = { id: 'ar-' + entry.id, copyFiles: copyFiles === true };
       A.ui.saveFeedback(S.enqueue(op),
         next ? t('rem.completedNext', { date: A.fmtDate(next) }) : t('rem.completed'));
+      /* Dengan arsip, bukti menempel di salinan Selesai; tanpa arsip, di jadwalnya sendiri. */
+      const proofTarget = op.archive ? op.archive.id : reminder.id;
+      proofStaged.forEach((file) => A.attachments.queue(proofTarget, file, 'rem'));
+      proof.dispose();
     }
 
     sheet = A.ui.sheet({
@@ -953,7 +963,8 @@
         categoryField,
         el('div', { class: 'field' }, el('span', { class: 'label' }, t('rem.next')), nextRow, picked),
         archiveNote, copyField,
-        A.ui.field(t('rem.fieldNote'), note, null, true)
+        A.ui.field(t('rem.fieldNote'), note, null, true),
+        proofField
       ],
       footer: [error, el('button', { type: 'button', class: 'btn btn-primary btn-block', onclick: save }, t('common.save'))]
     });
