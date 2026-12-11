@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.43.0 (11 Des 2026), website 1.43.0 dan Apps Script 1.34.0
+- Anti-duplikat autodebit: pengeluaran yang hari, sumber dana, dan nominalnya (selisih paling banyak 5%) mirip dengan autodebit, dan salah satunya bukan autodebit, ditahan di sheet tersendiri "Transaksi Ditahan". Selama ditahan tidak ikut saldo, anggaran, grafik, atau pengingat. Beranda menampilkan kotak Transaksi Ditahan dengan pilihan Bukan Duplikat, Hitung atau Duplikat, Buang.
+- Pengaturan baru Percayai Transaksi Otomatis: autodebit asing dan catatan otomatis yang lengkap tidak ditandai Perlu dicek. Penahanan duplikat tetap berlaku.
+- Padanan mata uang ("≈ IDR ...") ditambahkan di pengingat, kartu e-money (list dan tampilan kartu), tampilan kartu bank dan kredit, dan nilai aset di Grafik (hanya di ringkasan, bukan di garis grafik).
+- Pengaturan baru Sembunyikan Padanan Mata Uang: mematikan semua padanan di seluruh aplikasi.
+- File berubah dibanding 1.42.1: website app.js, halaman-beranda.js, halaman-pengingat.js, halaman-dana.js, halaman-grafik.js, halaman-atur.js, kartu.js, kurs.js, lokasi.js, store.js, tumpukan.js, i18n.js, panduan.js, styles.css, util.js, sw.js, PDF panduan; Apps Script Code.gs dan Pengingat.gs.
+
 ## 1.42.1 (11 Des 2026), website saja (Apps Script tetap 1.33.6)
 - Tampilan kartu: catatan "Tidak dihitung dalam total saldo." di bagian kredit/paylater kini di tengah.
 - Halaman di belakang panel tidak bergeser selama panel terbuka. Sesudah menutup Top Up (atau panel kartu lain) dari tampilan kartu, halaman tetap di bagian e-money, tidak lagi lompat ke bawah. Berlaku untuk semua gambar ulang di halaman yang sama.

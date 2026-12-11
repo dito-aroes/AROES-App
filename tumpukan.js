@@ -103,6 +103,7 @@
     nfc,
     el('div', { class: 'deck-mid' },
       el('div', { class: 'deck-amount' + (info.negative ? ' negative' : '') }, info.amount, info.caption ? el('small', null, info.caption) : null),
+      info.equiv ? el('div', { class: 'deck-equiv' }, info.equiv) : null,
       el('div', { class: 'deck-bar', 'aria-hidden': 'true' }, fill),
       el('div', { class: 'deck-sub' }, info.sub && info.sub.cloneNode ? info.sub.cloneNode(true) : info.sub)),
     el('div', { class: 'deck-bottom' }, el('span', { class: 'deck-numbox' }, el('span', { class: 'deck-no' + (shownNumber(account.number).length > 14 ? ' long' : '') }, ...numberParts(account.number)), copy), pencil));

@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.33.6';
+const ARUS_VERSION = '1.34.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -105,6 +105,12 @@ const SHEETS = {
   }
 };
 
+/* Transaksi yang ditahan karena mirip autodebit: belum dihitung di mana pun sampai kamu memutuskan. */
+SHEETS.held = {
+  name: 'Transaksi Ditahan',
+  cols: SHEETS.tx.cols.concat([['dupOf', 'ID Transaksi Mirip'], ['heldAt', 'Ditahan Pada']])
+};
+
 /* Sumber dana bawaan. Tambahan buatan sendiri memakai id berawalan "a_". */
 /* "talangan" menampung bagian teman saat kamu membayari split bill. */
 const ACCOUNT_BUILTIN = ['mybca', 'livin', 'brimo', 'jenius', 'gopay', 'ovo', 'dana', 'shopeepay', 'tunai', 'talangan'];
@@ -119,6 +125,8 @@ const DEFAULT_SETTINGS = {
   accounts: [],
   cashAsExpense: false,
   askFee: false,
+  trustAuto: false,
+  hideEquiv: false,
   ownKeywords: [],
   customCategories: [],
   /* Nama panggilan dan tanggal lahir, untuk sapaan di Beranda. */
@@ -456,6 +464,8 @@ function applyOp_(op) {
     case 'txAdd': return txAdd_(op.tx);
     case 'txUpdate': txUpdate_(op.tx, !!op.remember); break;
     case 'txDelete': txDelete_(op.id); break;
+    case 'holdKeep': holdKeep_(op.id); break;
+    case 'holdDrop': holdDrop_(op.id); break;
     case 'settings': updateSettings_(op.patch); break;
     case 'remAdd': remAdd_(op.reminder); break;
     case 'remUpdate': remUpdate_(op.reminder); break;
@@ -481,6 +491,7 @@ function snapshot_() {
     today: today_(),
     sheetUrl: getSS_().getUrl(),
     transactions: readAll_(SHEETS.tx).map(publicTx_),
+    held: readAll_(SHEETS.held).map(publicTx_),
     reminders: readAll_(SHEETS.reminders).map(publicReminder_),
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),
@@ -1044,12 +1055,66 @@ function findDouble_(tx) {
   })[0] || null;
 }
 
+/**
+ * Pengeluaran yang hari, nominal (selisih paling banyak 5%), mata uang, dan sumber dananya sama dengan
+ * autodebit. Salah satunya autodebit, satunya bukan: itu kemungkinan transaksi yang sama dicatat dua kali.
+ */
+const HOLD_TOLERANCE = 0.05;
+function findHoldTwin_(tx, rows) {
+  if (tx.type !== 'pengeluaran' || tx.source === 'mutasi' || !(tx.amount > 0)) return null;
+  const mine = tx.source === 'autodebit';
+  return (rows || readAll_(SHEETS.tx).slice(-150)).filter(function (t) {
+    if (t.id === tx.id || t.type !== 'pengeluaran' || t.date !== tx.date || t.source === 'mutasi') return false;
+    if ((t.source === 'autodebit') === mine) return false;
+    /* Yang sudah ditautkan ke pengingatnya sendiri adalah pasangan sah dari autodebit itu. */
+    if (mine && t.reminderId) return false;
+    if ((t.currency || 'IDR') !== (tx.currency || 'IDR')) return false;
+    if (t.account && tx.account && t.account !== tx.account) return false;
+    return Math.abs(t.amount - tx.amount) <= Math.max(0.01, HOLD_TOLERANCE * Math.max(t.amount, tx.amount));
+  })[0] || null;
+}
+
+/** Menahan transaksi di sheet tersendiri; tidak ikut hitungan apa pun sampai dikonfirmasi. */
+function holdTx_(tx, twin) {
+  tx.review = true;
+  tx.dupOf = twin.id;
+  tx.heldAt = nowIso_();
+  appendObj_(SHEETS.held, tx);
+  tx.held = true;
+  return tx;
+}
+
 function txAdd_(t) {
   const tx = validateTx_(t);
-  if (findRowById_(SHEETS.tx, tx.id)) return null;
+  if (findRowById_(SHEETS.tx, tx.id) || findRowById_(SHEETS.held, tx.id)) return null;
+  const twin = findHoldTwin_(tx);
+  if (twin) return holdTx_(tx, twin);
   if (findDouble_(tx)) tx.review = true;
   appendObj_(SHEETS.tx, tx);
   return tx;
+}
+
+/** Ternyata bukan duplikat: transaksi dihitung seperti biasa. */
+function holdKeep_(id) {
+  const old = findRowById_(SHEETS.held, id_(id));
+  if (!old) return;
+  const tx = stripRow_(old);
+  delete tx.dupOf;
+  delete tx.heldAt;
+  tx.review = false;
+  tx.updatedAt = nowIso_();
+  sheet_(SHEETS.held).deleteRow(old._row);
+  if (!findRowById_(SHEETS.tx, tx.id)) appendObj_(SHEETS.tx, tx);
+}
+
+/** Duplikat: dibuang (masuk sampah sheet, bukti ikut ke sampah Drive). */
+function holdDrop_(id) {
+  const old = findRowById_(SHEETS.held, id_(id));
+  if (!old) return;
+  trash_('transaksi', old);
+  sheet_(SHEETS.held).deleteRow(old._row);
+  inboxDrop_('tx', old.id);
+  attList_(old.attachments).forEach(function (a) { attTrash_(a.id); });
 }
 
 function txUpdate_(t, remember) {
@@ -1429,6 +1494,8 @@ function updateSettings_(patch) {
   }
   if (patch.cashAsExpense !== undefined) s.cashAsExpense = !!patch.cashAsExpense;
   if (patch.askFee !== undefined) s.askFee = !!patch.askFee;
+  if (patch.trustAuto !== undefined) s.trustAuto = !!patch.trustAuto;
+  if (patch.hideEquiv !== undefined) s.hideEquiv = !!patch.hideEquiv;
   if (patch.ownKeywords !== undefined) {
     s.ownKeywords = (Array.isArray(patch.ownKeywords) ? patch.ownKeywords : [])
       .map(function (k) { return str_(k, 40); })

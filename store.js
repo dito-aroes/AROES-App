@@ -19,6 +19,8 @@
     accounts: A.fullAccounts([]),
     cashAsExpense: false,
     askFee: false,
+    trustAuto: false,
+    hideEquiv: false,
     ownKeywords: [],
     customCategories: [],
     assetKinds: [],
@@ -35,7 +37,7 @@
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
   });
   const emptyData = () => ({
-    transactions: [], reminders: [], reminderLog: [], assets: [], debts: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
+    transactions: [], held: [], reminders: [], reminderLog: [], assets: [], debts: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -110,7 +112,7 @@
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'reminders', 'reminderLog', 'assets', 'debts', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'held', 'reminders', 'reminderLog', 'assets', 'debts', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
@@ -147,6 +149,15 @@
           ? A.debtWith(x, x.payments.filter((p) => p.txId !== op.id)) : x));
         d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
         break;
+      case 'holdKeep': {
+        const kept = (d.held || []).find((x) => x.id === op.id);
+        if (kept) {
+          d.held = d.held.filter((x) => x.id !== op.id);
+          if (!d.transactions.some((x) => x.id === kept.id)) d.transactions.push(Object.assign({}, kept, { review: false, dupOf: undefined, heldAt: undefined }));
+        }
+        break;
+      }
+      case 'holdDrop': d.held = (d.held || []).filter((x) => x.id !== op.id); break;
       case 'settings': previewAdjust(d, op); applySettings(d, op.patch); break;
       case 'remAdd':
       case 'remUpdate': upsert(d.reminders, op.reminder); break;

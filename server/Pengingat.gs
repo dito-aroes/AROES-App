@@ -437,7 +437,7 @@ function findPaidTx_(rows, r, today) {
  * yang baru dicatat dan periode yang baru ditahan, untuk diberitahukan.
  */
 function runAutoDebits_(now) {
-  const out = { created: [], held: [] };
+  const out = { created: [], held: [], dup: [] };
   const list = readAll_(SHEETS.reminders).filter(function (r) {
     return r.autoDebit && r.repeatEvery > 0 && remOpen_(r) && isDate_(r.dueDate);
   });
@@ -482,10 +482,11 @@ function runAutoDebits_(now) {
               id: 'ad-' + key, date: r.dueDate, time: time, type: 'pengeluaran', amount: foreign ? convert_(r.estCost, own, code, settings) : r.estCost, fee: 0,
               category: r.category, note: r.title, source: 'autodebit', createdAt: now.toISOString(),
               account: r.debitAccount, reminderId: r.id, currency: code,
-              fxCurrency: foreign ? own : '', fxAmount: foreign ? r.estCost : 0, fxAuto: foreign, review: foreign
+              fxCurrency: foreign ? own : '', fxAmount: foreign ? r.estCost : 0, fxAuto: foreign, review: foreign && !settings.trustAuto
             });
-            rows.push(tx);
-            out.created.push(tx);
+            if (!tx) tx = findRowById_(SHEETS.held, 'ad-' + key);
+            else if (tx.held) out.dup.push(tx);
+            else { rows.push(tx); out.created.push(tx); }
           }
         }
         const entry = {

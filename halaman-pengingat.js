@@ -65,7 +65,8 @@
           r.location && !/^https?:/i.test(r.location) ? el('span', { class: 'tx-sub' }, el('span', null, r.location)) : null),
         el('span', { class: 'tx-side' },
           open ? el('span', { class: 'due due-' + group }, R.dueText(R.daysUntil(today, r.dueDate), A.lang)) : null,
-          r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null)),
+          r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null,
+          r.estCost && A.mainNote ? A.mainNote(r.estCost, A.currencyOf(r)) : null)),
       !open ? null : R.holdOf(r) || (group === 'overdue' && !R.waiting(r))
         ? el('div', { class: 'rem-foot rem-foot-late' }, A.holdNote(r), actions, A.decideButtons(r))
         : group === 'overdue' ? el('div', { class: 'rem-foot' }, el('p', { class: 'ad-note quiet' }, t('ad.waiting')), actions)
@@ -188,7 +189,8 @@
         el('span', { class: 'tx-main' },
           el('span', { class: 'tx-title' }, item.r.title),
           el('span', { class: 'tx-sub' }, el('span', null, item.log ? t(item.state === 'cancel' ? 'cal.cancelledOn' : 'cal.doneOn', { date: A.fmtDate(item.log.doneDate, { day: 'numeric', month: 'short' }) }) : t('cal.projected')))),
-        el('span', { class: 'tx-side' }, item.r.estCost && !item.log ? el('span', { class: 'tx-fee' }, A.money(item.r.estCost, A.currencyOf(item.r))) : null)));
+        el('span', { class: 'tx-side' }, item.r.estCost && !item.log ? el('span', { class: 'tx-fee' }, A.money(item.r.estCost, A.currencyOf(item.r))) : null,
+          item.r.estCost && !item.log && A.mainNote ? A.mainNote(item.r.estCost, A.currencyOf(item.r)) : null)));
   }
 
   function calendarParts(data, today) {

@@ -718,6 +718,8 @@
         ['catat', 'navList', () => [
           group(t('set.recording'),
             A.ui.toggle(t('set.askFee'), t('set.askFeeHint'), settings.askFee, (v) => save({ askFee: v })),
+            A.ui.toggle(t('set.hideEquiv'), t('set.hideEquivHint'), settings.hideEquiv, (v) => save({ hideEquiv: v })),
+            A.ui.toggle(t('set.trustAuto'), t('set.trustAutoHint'), settings.trustAuto, (v) => save({ trustAuto: v })),
             A.ui.toggle(t('set.cash'), t('set.cashHint'), settings.cashAsExpense, (v) => save({ cashAsExpense: v })),
             block(null, t('set.feeExtraHint'), feeExtraField())),
           group(t('card.storeGroup'), block(null, t('card.storeHint'),

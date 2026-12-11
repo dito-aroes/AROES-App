@@ -54,7 +54,7 @@
   /* "setara dengan JPY 12.345" untuk satu nominal; null bila tidak perlu. */
   G.equivalent = function (amount, currency) {
     const local = G.local();
-    if (!local || local === currency || !amount) return null;
+    if (A.equivHidden() || !local || local === currency || !amount) return null;
     const value = A.convert(amount, currency, local);
     return value === null ? null : A.t('geo.equal', { amount: A.money(value, local) });
   };
@@ -67,7 +67,7 @@
      langsung dari nominal aslinya. list = [{ currency, amount }] */
   G.combinedLine = function (list) {
     const local = G.local();
-    if (!local) return null;
+    if (A.equivHidden() || !local) return null;
     const result = A.estimate(list, local);
     if (result.missing.length || !result.value) return null;
     return el('p', { class: 'estimate-line geo-equal geo-combined' }, A.t('geo.equal', { amount: A.money(result.value, local) }));

@@ -417,7 +417,8 @@
     const title = kind ? t('graph.kindValue', { kind: A.assetKindName(kind) }) : t('graph.value');
     const head = [
       el('div', { class: 'asset-top' }, el('span', { class: 'muted' }, asOf === today ? title : title + ', ' + day(asOf)), A.eyeButton()),
-      el('p', { class: 'asset-value' }, A.money(now.value, code))
+      el('p', { class: 'asset-value' }, A.money(now.value, code)),
+      A.mainNote ? A.mainNote(now.value, code) : null
     ];
     const stats = el('dl', { class: 'asset-stats' },
       el('div', null, el('dt', null, t('graph.paid')), el('dd', null, now.gain === null ? '–' : A.money(now.cost, code))),

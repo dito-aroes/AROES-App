@@ -2170,3 +2170,10 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .deck-mask { letter-spacing: -0.08em; margin-right: 0.12em; }
 
 .deck-note { text-align: center; }
+.held-list { display: grid; gap: 12px; }
+.held-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2, transparent); }
+.held-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+.held-line .muted { grid-column: 1 / -1; font-size: 13px; }
+
+.deck-equiv { margin-top: -2px; font-size: 11px; font-weight: 500; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-now .main-equal { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }

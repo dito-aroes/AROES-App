@@ -263,14 +263,51 @@
     const t = A.t;
     const waiting = A.overdueReminders();
     const reviewCount = A.store.data.transactions.filter((x) => x.review).length;
+    const heldCount = (A.store.data.held || []).length;
     const row = (cls, text, action, onClick) => el('button', { type: 'button', class: 'attn-row ' + cls, onclick: onClick }, el('span', null, text), el('strong', null, action));
     const rows = [
       waiting.length ? row('overdue-notice', t(waiting.some(R.holdOf) ? 'ad.notice' : 'rem.overdueNotice', { n: waiting.length }), t('rem.overdueAct'), A.openActionSheet) : null,
+      heldCount ? row('review-notice held-notice', t('held.notice', { n: heldCount }), t('held.action'), A.openHeld) : null,
       reviewCount ? row('review-notice', t('home.review', { n: reviewCount }), t('home.reviewAction'), () => A.showHistory({ type: 'review' })) : null,
       A.budgetNotice()
     ].filter(Boolean);
     return rows.length ? el('section', { class: 'attention', 'aria-label': t('home.attention') }, el('h2', null, t('home.attention')), rows) : null;
   }
+
+  /* Transaksi yang ditahan karena mirip autodebit: dihitung hanya bila kamu bilang bukan duplikat. */
+  A.openHeld = function () {
+    const t = A.t;
+    const S = A.store;
+    let sheet = null;
+    const list = el('div', { class: 'held-list' });
+    const line = (tx, label) => {
+      const acc = tx.account ? A.accountInfo(tx.account, S.data.settings).name : t('held.noAccount');
+      return el('div', { class: 'held-line' }, el('strong', null, label), el('span', null, A.money(tx.amount, A.currencyOf(tx))),
+        el('span', { class: 'muted' }, [tx.note || tx.merchant || A.categoryInfo(tx.category, tx.type, S.data.settings).name, acc, A.fmtDate(tx.date, { day: 'numeric', month: 'short', year: 'numeric' }) + (tx.time ? ' ' + tx.time : '')].filter(Boolean).join(' · ')));
+    };
+    const decide = (type, tx) => () => {
+      A.ui.saveFeedback(S.enqueue({ type: type, id: tx.id }), t(type === 'holdKeep' ? 'held.kept' : 'held.dropped'));
+      draw();
+    };
+    function draw() {
+      const held = S.data.held || [];
+      if (!held.length) { if (sheet) sheet.close(); A.refresh(); return; }
+      list.replaceChildren(...held.map((tx) => {
+        const twin = S.data.transactions.find((x) => x.id === tx.dupOf);
+        const auto = tx.source === 'autodebit';
+        return el('div', { class: 'held-card', dataset: { held: tx.id } },
+          el('p', { class: 'field-hint' }, t(auto ? 'held.leadAuto' : 'held.lead')),
+          line(tx, t('held.this')),
+          twin ? line(twin, t('held.twin')) : null,
+          el('div', { class: 'two-cols' },
+            el('button', { type: 'button', class: 'btn btn-secondary', dataset: { act: 'drop' }, onclick: decide('holdDrop', tx) }, t('held.drop')),
+            el('button', { type: 'button', class: 'btn btn-primary', dataset: { act: 'keep' }, onclick: decide('holdKeep', tx) }, t('held.keep'))));
+      }));
+    }
+    draw();
+    if (!(S.data.held || []).length) return;
+    sheet = A.ui.sheet({ title: t('held.title'), className: 'sheet-form sheet-held', body: [el('p', { class: 'field-hint' }, t('held.intro')), list], onClose: () => A.refresh() });
+  };
 
   const HOME_REMINDERS = 3;
   function reminderSection() {

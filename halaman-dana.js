@@ -486,10 +486,8 @@
 
   /* Mata uang selain yang utama: tulisan kecil padanannya dalam mata uang utama. */
   const mainNote = (amount, code) => {
-    const main = A.mainCurrency();
-    if (!code || code === main) return null;
-    const value = A.convert(amount, code, main);
-    return value === null ? null : el('small', { class: 'main-equal' }, '≈ ' + A.money(value, main));
+    const text = A.mainEquivText(amount, code);
+    return text ? el('small', { class: 'main-equal' }, text) : null;
   };
 
   A.mainNote = mainNote;
@@ -779,13 +777,13 @@
     const out = {};
     rows.forEach((r, i) => {
       const flow = A.insights.accountFlow(data.transactions, r.account.id, month(today));
-      out[r.account.id] = { amount: A.money(r.balance, r.account.currency), negative: r.balance < 0 && !A.privacy.hidden, sub: accountSub(r.account, flow), fill: widths[i] };
+      out[r.account.id] = { amount: A.money(r.balance, r.account.currency), equiv: A.mainEquivText(r.balance, r.account.currency), negative: r.balance < 0 && !A.privacy.hidden, sub: accountSub(r.account, flow), fill: widths[i] };
     });
     accounts.filter(A.insights.isCredit).forEach((a) => {
       const info = A.insights.credit(data.transactions, a);
       const value = info.limit === null ? info.used : info.remaining;
       out[a.id] = {
-        amount: A.money(value, a.currency), caption: t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'), sub: creditSub(info),
+        amount: A.money(value, a.currency), equiv: A.mainEquivText(value, a.currency), caption: t(info.limit === null ? 'credit.captionBill' : 'credit.captionLeft'), sub: creditSub(info),
         fill: info.used && info.limit !== null ? Math.max(2, info.ratio * 100) : 0, warn: info.over ? 'over' : info.ratio >= 0.8 ? 'high' : ''
       };
     });

@@ -35,6 +35,15 @@
     return [main].concat(A.CODES.filter((c) => used.has(c) && c !== main));
   };
   A.isMultiCurrency = () => A.usedCurrencies().length > 1;
+  /* Setelan Sembunyikan Padanan: tidak ada angka "≈" atau "setara dengan" di mana pun. */
+  A.equivHidden = () => !!(A.store.data.settings && A.store.data.settings.hideEquiv);
+  /* "≈ IDR 1.500.000" untuk nominal berbeda mata uang dari yang utama; '' bila tidak perlu. */
+  A.mainEquivText = function (amount, code) {
+    const main = A.mainCurrency();
+    if (A.equivHidden() || !code || code === main || !amount) return '';
+    const value = A.convert(amount, code, main);
+    return value === null ? '' : '≈ ' + A.money(value, main);
+  };
 
   /* ---------- Kurs ----------
      Disimpan sebagai "1 unit = sekian IDR". Isian sendiri menang atas kurs
