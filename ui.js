@@ -54,6 +54,29 @@
     return result;
   };
 
+  /* Keyboard layar: panel dinaikkan setinggi keyboard supaya isinya tetap bisa digulir
+     dan kolom yang sedang diisi tidak tertutup (iPhone tidak mengecilkan jendela). */
+  (function trackKeyboard() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    let last = -1;
+    const update = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const value = kb > 80 ? kb : 0;
+      if (value === last) return;
+      last = value;
+      root.style.setProperty('--kb', value + 'px');
+      if (value) {
+        const focused = document.activeElement;
+        if (focused && focused.closest && focused.closest('.sheet') && /^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName)) setTimeout(() => focused.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+      }
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    document.addEventListener('focusin', () => setTimeout(update, 250));
+  })();
+
   /* ---------- Lapisan (panel dan dialog) ---------- */
   let holdScroll = null;
   function openLayer(node, onEscape) {

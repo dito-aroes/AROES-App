@@ -180,7 +180,7 @@
     const shares = A.splitShares(s);
     const now = new Date().toISOString();
     const currency = s.currency || A.BASE;
-    const billId = A.uid();
+    const billId = s.split.billId || A.uid();
     const title = (s.merchant.trim() || A.t('scan.receipt')).slice(0, 60);
     const me = s.split.payer === 'me';
     const ops = [];
@@ -383,7 +383,30 @@
     const currencySelect = el('select', { class: 'split-currency', 'aria-label': t('split.currency') }, A.CODES.map((c) => el('option', { value: c }, c)));
     currencySelect.addEventListener('change', () => { sp.currency = currencySelect.value; s.currency = billCurrency(); paintSplit(); draw(); });
     const currencyField = A.ui.field(t('split.currency'), currencySelect, t('split.currencyHint'));
-    const pdfButton = el('button', { type: 'button', class: 'btn btn-secondary btn-block split-pdf', onclick: () => exportPdf() }, A.icon('download'), t('split.pdf'));
+    const splitActions = el('div', { class: 'two-cols split-actions' });
+    const pdfButton = el('button', { type: 'button', class: 'btn btn-secondary split-pdf', onclick: () => exportPdf() }, A.icon('download'), t('split.pdf'));
+    const linkButton = el('button', { type: 'button', class: 'btn btn-secondary split-link', onclick: () => shareLink() }, A.icon('users'), t('split.link'));
+    async function shareLink() {
+      if (!sp.members.length) return foot.fail(t('split.errMembers'), membersRow);
+      if (s.items.some((i) => i.amount > 0 && !whoOf(s, i).length)) return foot.fail(t('split.errUnassigned'), list);
+      const link = await A.bagikan.link(s);
+      const field = el('textarea', { class: 'share-link-text', readOnly: true, rows: '4', 'aria-label': t('split.link') }, link);
+      let linkSheet = null;
+      linkSheet = A.ui.sheet({
+        title: t('split.linkTitle'), className: 'sheet-form',
+        body: [
+          el('p', { class: 'field-hint' }, t(sp.payer === 'me' ? 'split.linkHint' : 'split.linkHintOther')),
+          el('p', { class: 'notice info' }, t('split.linkPrivacy')),
+          field
+        ],
+        footer: [el('div', { class: 'two-cols' },
+          el('button', { type: 'button', class: 'btn btn-secondary', onclick: async () => { try { await navigator.clipboard.writeText(link); A.ui.toast(t('split.linkCopied'), 'info'); } catch (e) { field.focus(); field.select(); } } }, t('split.linkCopy')),
+          el('button', { type: 'button', class: 'btn btn-primary', onclick: async () => {
+            try { await navigator.share({ title: (s.merchant.trim() || t('scan.receipt')), url: link }); linkSheet.close(); } catch (e) { if (!e || e.name !== 'AbortError') { try { await navigator.clipboard.writeText(link); A.ui.toast(t('split.linkCopied'), 'info'); } catch (err) { field.focus(); field.select(); } } }
+          } }, t('split.linkSend')))]
+      });
+    }
+    splitActions.append(pdfButton, linkButton);
     const splitBox = el('div', { class: 'tx-block split-box' }, el('div', { class: 'section-head' }, el('h3', null, t('split.members'))), el('p', { class: 'field-hint' }, t('split.membersHint')),
       membersRow, payerBox, dueField, currencyField, splitHint);
     async function exportPdf() {
@@ -482,7 +505,7 @@
       splitBox.hidden = !sp.on;
       currencySelect.value = sp.currency || A.mainCurrency();
       splitTotals.hidden = !sp.on;
-      pdfButton.hidden = !sp.on;
+      splitActions.hidden = !sp.on;
       normalOnly.forEach((node) => { node.hidden = sp.on; });
       accountRow.hidden = sp.on && sp.payer !== 'me';
       dueField.hidden = !(sp.on && sp.payer !== 'me');
@@ -625,7 +648,6 @@
         A.serverTooOld(S.data.version, '1.33.0') ? null : el('div', { class: 'chip-row split-switch' }, toggleChip),
         splitBox,
         splitTotals,
-        pdfButton,
         el('div', { class: 'section-head' }, pickTitle),
         empty, list,
         el('button', { type: 'button', class: 'text-btn', onclick: () => { s.items.push({ name: '', qty: 1, amount: 0, mine: true, units: 1, portion: 1 }); draw(); } }, t('scan.addItem')),
@@ -639,7 +661,7 @@
         accountRow, A.ui.field(t('tx.category'), category), dupBox,
         ctx.image ? A.ui.toggle(t('scan.keep'), t('scan.keepHint'), s.keep, (v) => { s.keep = v; }) : null
       ],
-      footer: foot.nodes
+      footer: [splitActions].concat(foot.nodes)
     };
   }
 

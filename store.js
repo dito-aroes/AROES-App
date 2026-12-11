@@ -37,7 +37,7 @@
     notify: { hour: 8, emailOn: true, email: '', defaultOffsets: [7, 3, 1], txPush: 'all', txAmount: true, monthly: true, budget: true, weekly: true }
   });
   const emptyData = () => ({
-    transactions: [], held: [], reminders: [], reminderLog: [], assets: [], debts: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
+    transactions: [], held: [], shares: [], reminders: [], reminderLog: [], assets: [], debts: [], inbox: [], adjustments: [], weekly: [], calendar: {}, icons: {}, settings: defaultSettings(),
     rates: { idr: {}, updatedAt: '', error: '' }, resetAt: '',
     push: { publicKey: '', devices: 0, lastError: '' }, sheetUrl: ''
   });
@@ -112,7 +112,7 @@
   function normalize(data) {
     const d = Object.assign(emptyData(), data || {});
     d.settings = mergeSettings(defaultSettings(), d.settings);
-    for (const key of ['transactions', 'held', 'reminders', 'reminderLog', 'assets', 'debts', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
+    for (const key of ['transactions', 'held', 'shares', 'reminders', 'reminderLog', 'assets', 'debts', 'inbox', 'adjustments', 'weekly']) if (!Array.isArray(d[key])) d[key] = [];
     return d;
   }
 
@@ -149,6 +149,18 @@
           ? A.debtWith(x, x.payments.filter((p) => p.txId !== op.id)) : x));
         d.inbox = d.inbox.filter((n) => !(n.kind === 'tx' && n.ref === op.id));
         break;
+      case 'splitShare': {
+        d.shares = d.shares || [];
+        const old = d.shares.find((x) => x.id === op.billId);
+        const row = { id: op.billId, token: old ? old.token : op.token, title: op.title, currency: op.currency, members: op.members, claims: old ? old.claims : {}, createdAt: old ? old.createdAt : new Date().toISOString() };
+        if (old) Object.assign(old, row); else d.shares.push(row);
+        break;
+      }
+      case 'splitClaimClear': {
+        const share = (d.shares || []).find((x) => x.id === op.billId);
+        if (share && share.claims) { share.claims = Object.assign({}, share.claims); delete share.claims[op.member]; }
+        break;
+      }
       case 'holdKeep': {
         const kept = (d.held || []).find((x) => x.id === op.id);
         if (kept) {

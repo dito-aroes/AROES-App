@@ -66,7 +66,7 @@
         el('span', { class: 'tx-side' },
           open ? el('span', { class: 'due due-' + group }, R.dueText(R.daysUntil(today, r.dueDate), A.lang)) : null,
           r.estCost ? el('span', { class: 'tx-fee' }, A.money(r.estCost, A.currencyOf(r))) : null,
-          r.estCost && A.mainNote ? A.mainNote(r.estCost, A.currencyOf(r)) : null)),
+          ...(r.estCost ? equivNotes(r.estCost, A.currencyOf(r)) : []))),
       !open ? null : R.holdOf(r) || (group === 'overdue' && !R.waiting(r))
         ? el('div', { class: 'rem-foot rem-foot-late' }, A.holdNote(r), actions, A.decideButtons(r))
         : group === 'overdue' ? el('div', { class: 'rem-foot' }, el('p', { class: 'ad-note quiet' }, t('ad.waiting')), actions)
@@ -102,11 +102,19 @@
             el('span', null, t(cancelled ? 'cal.cancelledOn' : 'cal.doneOn', { date: A.fmtDate(x.doneDate, { day: 'numeric', month: 'short' }) })))),
         el('span', { class: 'tx-side' },
           cancelled || !A.logPaid(x) ? null : el('span', { class: 'tx-fee' }, A.money(A.logPaid(x), code)),
+          ...(cancelled || !A.logPaid(x) ? [] : equivNotes(A.logPaid(x), code)),
           cancelled ? null : A.diffNote(x.cost || 0, x.estCost, code))));
   }
   const entryCard = (item) => (item.log ? logCard(item) : card(item.r));
 
   /* ---------- Daftar ---------- */
+  /* Padanan dalam mata uang utama, dan mata uang setempat bila sedang di luar negeri. */
+  function equivNotes(amount, code) {
+    const main = A.mainNote ? A.mainNote(amount, code) : null;
+    const local = A.geo && A.geo.equivalent ? A.geo.equivalent(amount, code) : null;
+    return [main, local ? el('small', { class: 'main-equal geo-equal' }, local) : null];
+  }
+
   function listView(data, today) {
     const t = A.t;
     const parts = [];
@@ -119,9 +127,11 @@
       type: 'button', class: 'chip' + (filter === value ? ' on' : ''), 'aria-pressed': filter === value ? 'true' : 'false', dataset: { status: value },
       onclick: () => { filter = value; A.refresh(); }
     }, label + ' (' + count + ')');
-    parts.push(el('div', { class: 'chip-scroll status-filter', role: 'group', 'aria-label': t('rem.filter') },
-      chip('', t('rem.all'), data.reminders.length + past.length),
-      R.STATUSES.map((status) => chip(status, A.statusName(status), withStatus(status).length))));
+    parts.push(el('div', { class: 'rem-filter-row' },
+      el('div', { class: 'chip-scroll status-filter', role: 'group', 'aria-label': t('rem.filter') },
+        chip('', t('rem.all'), data.reminders.length + past.length),
+        R.STATUSES.map((status) => chip(status, A.statusName(status), withStatus(status).length))),
+      A.eyeButton()));
     if (filter) {
       const items = withStatus(filter);
       parts.push(items.length
@@ -190,7 +200,7 @@
           el('span', { class: 'tx-title' }, item.r.title),
           el('span', { class: 'tx-sub' }, el('span', null, item.log ? t(item.state === 'cancel' ? 'cal.cancelledOn' : 'cal.doneOn', { date: A.fmtDate(item.log.doneDate, { day: 'numeric', month: 'short' }) }) : t('cal.projected')))),
         el('span', { class: 'tx-side' }, item.r.estCost && !item.log ? el('span', { class: 'tx-fee' }, A.money(item.r.estCost, A.currencyOf(item.r))) : null,
-          item.r.estCost && !item.log && A.mainNote ? A.mainNote(item.r.estCost, A.currencyOf(item.r)) : null)));
+          ...(item.r.estCost && !item.log ? equivNotes(item.r.estCost, A.currencyOf(item.r)) : []))));
   }
 
   function calendarParts(data, today) {

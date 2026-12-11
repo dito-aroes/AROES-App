@@ -206,6 +206,10 @@ satu Pindah Dana berbiaya Rp1.000 (server 1.28.0). Kalau nominalnya sama persis,
 **Bantuan dan FAQ** (website 1.35.0): Pengaturan, Bantuan dan FAQ berisi pertanyaan umum, daftar nama sumber untuk pencatatan otomatis, dan cara menangani error. Tambah Sumber Dana bisa memilih ikon, dan kartu e-money punya Cek Saldo sebelum ditambah.
 **Split Bill dan Utangmu** (website 1.38.0, Apps Script 1.33.1): di Catat dari Foto atau PDF, aktifkan Split Bill untuk membagi struk per item dengan avatar anggota. Yang membayar Saya atau Anggota Lain; bila anggota lain, porsimu menjadi utang di kartu Utangmu di Beranda, lengkap dengan pengingat otomatis (7 hari setelah tagihan, bisa diubah). Bayar lewat Catat Pembayaran Baru atau Dari Transaksi. Pembaca struk ikut diperbaiki untuk pajak, service, biaya lain, dan pembulatan.
 
+**Bagikan tagihan lewat tautan** (website 1.45.0, Apps Script 1.36.0): Split Bill punya tombol Bagikan Tautan. Teman membuka halaman publik split.html tanpa aplikasi; isi tagihan ada di bagian # tautan sehingga tidak dikirim ke GitHub. Tombol Saya sudah bayar mengirim klaim terbatas ke Apps Script milikmu (kode acak per tagihan, satu klaim per teman, batas per jam), kamu mendapat notifikasi, dan status utang baru berubah setelah kamu memutuskan. Tautan memuat alamat Apps Script milikmu, jadi bagikan hanya kepada yang ikut. Kartu Pengingat juga menampilkan padanan mata uang, dan tab Daftar punya tombol mata.
+
+**Versi 1.42 sampai 1.44**: tampilan kartu bank dan e-money, penahanan transaksi yang mirip autodebit, pengaturan Percayai Transaksi Otomatis, padanan mata uang, limit kredit sementara, serta mata uang dan PDF di Split Bill. Rinciannya ada di CHANGELOG.md.
+
 **Tagihan bersama dan Teman yang Berutang** (website 1.37.0, server 1.33.0): saat mencatat pengeluaran, tombol Bagi membuka halaman pembagian per teman. Porsi teman yang belum membayar masuk kartu Teman yang Berutang di Beranda, dan bisa ditandai lunas dari transaksi masuk, input manual, atau dari Riwayat. File server baru: `Utang.gs` (tempel, lalu Deploy, New version).
 
 **Tambah Transaksi** (website 1.36.2): garis tepi panel diganti bayangan lembut, tetap muat satu layar.

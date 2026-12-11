@@ -92,3 +92,123 @@ function debtsAfterTxDelete_(txId) {
     }
   }
 }
+
+
+/* ---------------------------------------------------------------
+ * Split Bill yang dibagikan lewat tautan
+ *
+ * Halaman publik hanya boleh dua hal: melihat siapa yang sudah menandai bayar
+ * (splitView) dan menandai bayar (splitPay). Keduanya butuh id tagihan dan
+ * kode acak tagihan itu. Menandai bayar tidak mengubah utang apa pun: pemilik
+ * yang memutuskan lewat Utang Teman.
+ * --------------------------------------------------------------- */
+
+const SHARE_MAX = 200;
+const SHARE_MEMBERS_MAX = 20;
+const SHARE_HOURLY_LIMIT = 60;
+
+function jsonOf_(value, fallback) {
+  if (value && typeof value === 'object') return value;
+  try { return JSON.parse(String(value || '')) || fallback; } catch (err) { return fallback; }
+}
+
+function publicShare_(row) {
+  return {
+    id: row.id, token: row.token, title: row.title, currency: row.currency,
+    members: jsonOf_(row.members, []), claims: jsonOf_(row.claims, {}), createdAt: row.createdAt
+  };
+}
+
+/** Dari aplikasi (sudah masuk): mendaftarkan atau memperbarui tagihan yang dibagikan. */
+function splitShare_(op) {
+  const id = id_(op.billId);
+  const token = String(op.token || '');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) fail_('invalid_share');
+  const members = (Array.isArray(op.members) ? op.members : []).slice(0, SHARE_MEMBERS_MAX).map(function (m) {
+    return { id: str_(m && m.id, 12), name: str_(m && m.name, 40) };
+  }).filter(function (m) { return m.id && m.name; });
+  if (!members.length) fail_('invalid_share');
+  const old = findRowById_(SHEETS.shares, id);
+  const row = {
+    id: id, token: old ? old.token : token, title: str_(op.title, 60), currency: str_(op.currency, 5) || 'IDR',
+    members: JSON.stringify(members), claims: old ? old.claims : '{}', createdAt: old ? old.createdAt : nowIso_()
+  };
+  if (old) writeRow_(SHEETS.shares, old._row, row);
+  else {
+    if (readAll_(SHEETS.shares).length >= SHARE_MAX) fail_('too_many_shares');
+    appendObj_(SHEETS.shares, row);
+  }
+}
+
+function splitClaimClear_(op) {
+  const old = findRowById_(SHEETS.shares, id_(op.billId));
+  if (!old) return;
+  const claims = jsonOf_(old.claims, {});
+  delete claims[str_(op.member, 12)];
+  old.claims = JSON.stringify(claims);
+  writeRow_(SHEETS.shares, old._row, old);
+}
+
+/** Batas permintaan per jam untuk dua aksi publik, supaya tautan yang bocor tidak bisa dipakai membanjiri. */
+function shareRateOk_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'split_rate_' + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  const n = Number(cache.get(key) || 0);
+  if (n >= SHARE_HOURLY_LIMIT) return false;
+  cache.put(key, String(n + 1), 3700);
+  return true;
+}
+
+/** Mengembalikan baris tagihan hanya bila id dan kodenya cocok; selain itu null, tanpa membedakan sebabnya. */
+function shareFor_(body) {
+  const id = String(body.bill || '');
+  const token = String(body.code || '');
+  if (!/^[A-Za-z0-9_-]{4,80}$/.test(id) || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  const row = findRowById_(SHEETS.shares, id);
+  if (!row || String(row.token) !== token) return null;
+  return row;
+}
+
+function splitView_(body) {
+  if (!shareRateOk_()) return { ok: false, error: 'busy' };
+  const row = shareFor_(body);
+  if (!row) return { ok: false, error: 'not_found' };
+  return { ok: true, paid: Object.keys(jsonOf_(row.claims, {})) };
+}
+
+function splitPay_(body) {
+  if (!shareRateOk_()) return { ok: false, error: 'busy' };
+  return withLock_(function () {
+    const row = shareFor_(body);
+    if (!row) return { ok: false, error: 'not_found' };
+    const member = String(body.member || '');
+    const people = jsonOf_(row.members, []);
+    const who = people.filter(function (m) { return m.id === member; })[0];
+    if (!who) return { ok: false, error: 'not_found' };
+    const claims = jsonOf_(row.claims, {});
+    if (claims[member]) return { ok: true, already: true };
+    claims[member] = nowIso_();
+    row.claims = JSON.stringify(claims);
+    writeRow_(SHEETS.shares, row._row, row);
+    inboxAppend_({ id: ('n_split_' + row.id + '_' + member).slice(0, 80), at: nowIso_(), kind: 'split', ref: row.id, detail: member, due: '', read: false });
+    inboxTrim_();
+    notifyShareClaim_(who.name, row.title);
+    return { ok: true };
+  });
+}
+
+/* Tanpa nominal: aman di layar kunci. Nama dan judul berasal dari catatanmu sendiri, bukan dari kiriman halaman. */
+function notifyShareClaim_(name, title) {
+  try {
+    if (!getSubscriptions_().length) return;
+    const en = getSettings_().lang === 'en';
+    sendMessages_([{
+      t: 'tx', title: en ? 'Split Bill' : 'Split Bill',
+      body: en ? name + ' marked ' + title + ' as paid. Tap to confirm.' : name + ' menandai ' + title + ' sudah dibayar. Ketuk untuk konfirmasi.',
+      tag: 'arus-split-' + title, url: './#notif'
+    }]);
+  } catch (err) {
+    console.error(err);
+    devNote_('push', err.message || err);
+  }
+}

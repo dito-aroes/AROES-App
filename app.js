@@ -194,7 +194,7 @@
      rilis yang mengubah .gs dengan fitur baru menambah satu baris di sini. Rilis
      yang hanya perbaikan tidak perlu: teks bawaan yang tampil. */
   const WHATS_NEW = [
-    ['1.35.0', 'new.tempLimit'], ['1.34.0', 'new.held'], ['1.33.2', 'new.remAll'], ['1.33.0', 'new.debts'], ['1.32.0', 'new.catIcons'], ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
+    ['1.36.0', 'new.share'], ['1.35.0', 'new.tempLimit'], ['1.34.0', 'new.held'], ['1.33.2', 'new.remAll'], ['1.33.0', 'new.debts'], ['1.32.0', 'new.catIcons'], ['1.31.0', 'new.walletTx'], ['1.30.0', 'new.icons'], ['1.28.0', 'new.topupFee'], ['1.25.0', 'new.double'], ['1.25.0', 'new.bcaCard'],
     ['1.24.0', 'new.spaylater'], ['1.23.0', 'new.cardBill'], ['1.21.0', 'new.order'], ['1.20.0', 'new.weekly']
   ];
   const WHATS_NEW_SHOWN = 4;
@@ -216,7 +216,8 @@
                 : A.serverTooOld(S.data.version, '1.33.2') ? ['Code', 'Parser', 'Foto', 'Pengingat']
                   : A.serverTooOld(S.data.version, '1.33.5') ? ['Code', 'Parser', 'Foto', 'Pengingat']
                     : A.serverTooOld(S.data.version, '1.33.6') ? ['Code', 'Parser', 'Pengingat', 'Mingguan']
-                      : ['Code', 'Pengingat', 'Mingguan'];
+                      : A.serverTooOld(S.data.version, '1.35.0') ? ['Code', 'Pengingat', 'Mingguan']
+                        : ['Code', 'Utang'];
     let sheet = null;
     sheet = A.ui.sheet({
       title: t('srv.title'),
@@ -255,7 +256,7 @@
      yang hanya perbaikan tidak perlu baris di sini; teks bawaan yang tampil. */
   const WEB_NEW = [
     ['1.33.0', 'add', 'web.look'], ['1.33.0', 'funds', 'web.fundsFold'], ['1.33.0', 'assets', 'web.assetsFold'], ['1.33.0', 'charts', 'web.chartsOrder'], ['1.33.0', 'add', 'web.fee'], ['1.33.1', 'history', 'web.amounts'], ['1.34.0', 'add', 'web.keypad'], ['1.34.0', 'add', 'web.catIcons']
-    , ['1.35.0', 'funds', 'web.sourceIcon'], ['1.35.0', 'funds', 'web.cardCheck'], ['1.35.0', 'funds', 'web.mainEqual'], ['1.35.0', 'settings', 'web.faq'], ['1.38.0', 'add', 'web.split'], ['1.38.0', 'home', 'web.iowe'], ['1.38.2', 'add', 'web.rowTidy'], ['1.39.0', 'funds', 'web.oneOwed'], ['1.39.0', 'charts', 'web.chartsRow']
+    , ['1.35.0', 'funds', 'web.sourceIcon'], ['1.35.0', 'funds', 'web.cardCheck'], ['1.35.0', 'funds', 'web.mainEqual'], ['1.35.0', 'settings', 'web.faq'], ['1.38.0', 'add', 'web.split'], ['1.38.0', 'home', 'web.iowe'], ['1.38.2', 'add', 'web.rowTidy'], ['1.39.0', 'funds', 'web.oneOwed'], ['1.39.0', 'charts', 'web.chartsRow'], ['1.45.0', 'add', 'web.shareLink'], ['1.45.0', 'reminders', 'web.remEquiv']
   ];
   function promptWeb() {
     if (!shell || connecting || pending || S.status !== 'ok' || !S.lastSync || A.ui.hasLayer() || A.lock.sealed()) return;

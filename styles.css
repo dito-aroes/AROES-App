@@ -919,12 +919,12 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .about .tagline { font-size: 14px; }
 
 /* ---------- Panel bawah dan dialog ---------- */
-.backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: var(--backdrop); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade 0.18s ease-out; }
+.backdrop { position: fixed; inset: 0 0 var(--kb, 0px) 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: var(--backdrop); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fade 0.18s ease-out; }
 .backdrop.center { align-items: center; padding: 24px; }
 .sheet {
   display: flex; flex-direction: column; width: 100%; max-width: 560px;
-  max-height: calc(100vh - var(--safe-top) - 10px);
-  max-height: calc(100dvh - var(--safe-top) - 10px);
+  max-height: calc(100vh - var(--safe-top) - 10px - var(--kb, 0px));
+  max-height: calc(100dvh - var(--safe-top) - 10px - var(--kb, 0px));
   background: var(--sheet);
   -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   border: 1px solid var(--glass-line); border-bottom: 0;
@@ -957,7 +957,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 
 /* ---------- Formulir transaksi ---------- */
 /* Semuanya harus muat satu layar iPhone tanpa digulir. */
-.sheet-tx { height: calc(100vh - var(--safe-top) - 10px); height: calc(100dvh - var(--safe-top) - 10px); max-height: 860px; }
+.sheet-tx { height: calc(100vh - var(--safe-top) - 10px - var(--kb, 0px)); height: calc(100dvh - var(--safe-top) - 10px - var(--kb, 0px)); max-height: 860px; }
 .sheet-tx .sheet-head { gap: 6px; padding: 10px 8px 4px 16px; }
 .sheet-tx .sheet-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tx-head { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; align-items: stretch; }
@@ -1071,7 +1071,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .tx-clip .icon { width: 14px; height: 14px; }
 
 /* ---------- Catat dari foto ---------- */
-.sheet-scan { height: calc(100vh - var(--safe-top) - 10px); height: calc(100dvh - var(--safe-top) - 10px); max-height: 860px; }
+.sheet-scan { height: calc(100vh - var(--safe-top) - 10px - var(--kb, 0px)); height: calc(100dvh - var(--safe-top) - 10px - var(--kb, 0px)); max-height: 860px; }
 .scan-foot { display: flex; flex-direction: column; gap: 8px; }
 .scan-lead { font-size: 15.5px; }
 .paste-box { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
@@ -1128,7 +1128,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 .money-input { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .money-input .cur-btn, .add-row .cur-btn { min-height: 50px; }
 .cur-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sheet-cur { height: calc(100vh - var(--safe-top) - 10px); height: calc(100dvh - var(--safe-top) - 10px); max-height: 760px; }
+.sheet-cur { height: calc(100vh - var(--safe-top) - 10px - var(--kb, 0px)); height: calc(100dvh - var(--safe-top) - 10px - var(--kb, 0px)); max-height: 760px; }
 .cur-list { display: flex; flex-direction: column; gap: 8px; }
 .cur-list h3 { margin-top: 6px; font-size: 13px; font-weight: 550; color: var(--muted); }
 .cur-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 22px; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 9px 14px; text-align: left; }
@@ -1247,7 +1247,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 }
 @media (min-width: 600px) {
   .sheet { border-bottom: 1px solid var(--glass-line); border-radius: 26px; margin-bottom: 16px; }
-  .sheet-tx { height: calc(100dvh - 32px); }
+  .sheet-tx { height: calc(100dvh - 32px - var(--kb, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
@@ -1410,7 +1410,7 @@ html.sealed #app, html.sealed #layer, html.sealed #toasts { visibility: hidden; 
 
   .backdrop { align-items: center; }
   .sheet { margin-bottom: 0; max-height: calc(100dvh - 40px); }
-  .sheet-tx { max-width: 640px; height: calc(100dvh - 32px); max-height: min(860px, calc(100dvh - 32px)); }
+  .sheet-tx { max-width: 640px; height: calc(100dvh - 32px - var(--kb, 0px)); max-height: min(860px, calc(100dvh - 32px - var(--kb, 0px))); }
 }
 /* Laptop dengan tetikus: nominal diketik lewat keyboard, jadi tombol angka di
    layar tidak diperlukan. Perangkat sentuh tetap mendapat tombol angka. */
@@ -2180,4 +2180,10 @@ input:focus, select:focus, textarea:focus { box-shadow: var(--field-shadow), 0 0
 .temp-limit { margin-top: 8px; }
 .temp-limit summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .temp-limit > * + * { margin-top: 8px; }
+.temp-limit > .two-cols:last-child { margin-top: 14px; }
+.split-actions { gap: 8px; }
+.split-actions .btn { padding-left: 8px; padding-right: 8px; }
 .split-pdf { margin-top: 4px; }
+
+.rem-filter-row { display: flex; align-items: center; gap: 8px; }
+.rem-filter-row .chip-scroll { flex: 1 1 auto; min-width: 0; }

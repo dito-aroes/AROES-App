@@ -11,7 +11,7 @@
  * disimpan di Script Properties, bukan di spreadsheet.
  * ===================================================================== */
 
-const ARUS_VERSION = '1.35.0';
+const ARUS_VERSION = '1.36.0';
 const TZ = 'Asia/Jakarta';
 const HANDLER_PENGINGAT = 'jalankanPengingat';
 const TX_TYPES = ['pengeluaran', 'pemasukan', 'pindah'];
@@ -106,6 +106,12 @@ const SHEETS = {
 };
 
 /* Transaksi yang ditahan karena mirip autodebit: belum dihitung di mana pun sampai kamu memutuskan. */
+/* Tagihan Split Bill yang dibagikan lewat tautan: kode acak per tagihan dan siapa yang menandai sudah bayar. */
+SHEETS.shares = {
+  name: 'Split Dibagikan',
+  cols: [['id', 'ID Tagihan'], ['token', 'Kode'], ['title', 'Judul'], ['currency', 'Mata Uang'], ['members', 'Anggota'], ['claims', 'Menandai Bayar'], ['createdAt', 'Dibuat']]
+};
+
 SHEETS.held = {
   name: 'Transaksi Ditahan',
   cols: SHEETS.tx.cols.concat([['dupOf', 'ID Transaksi Mirip'], ['heldAt', 'Ditahan Pada']])
@@ -235,6 +241,9 @@ function doPost(e) {
     if (body.action === 'pair') return json_(tukarSambungan_(body));
     if (body.action === 'loginStart') return json_(mulaiMasuk_(body));
     if (body.action === 'loginConfirm') return json_(selesaikanMasuk_(body));
+    /* Dua aksi publik untuk halaman Split Bill yang dibagikan: hanya dengan kode acak tagihan, tanpa akses ke data lain. */
+    if (body.action === 'splitPay') return json_(splitPay_(body));
+    if (body.action === 'splitView') return json_(splitView_(body));
 
     const rahasia = isTokenValid_(body.token);
     if (!rahasia && !kunciPerangkatSah_(body.token)) return json_({ ok: false, error: kunciDicabut_(body.token) ? 'device_removed' : kunciUlang_(body.token) ? 'verify_device' : 'unauthorized' });
@@ -464,6 +473,8 @@ function applyOp_(op) {
     case 'txAdd': return txAdd_(op.tx);
     case 'txUpdate': txUpdate_(op.tx, !!op.remember); break;
     case 'txDelete': txDelete_(op.id); break;
+    case 'splitShare': splitShare_(op); break;
+    case 'splitClaimClear': splitClaimClear_(op); break;
     case 'holdKeep': holdKeep_(op.id); break;
     case 'holdDrop': holdDrop_(op.id); break;
     case 'settings': updateSettings_(op.patch); break;
@@ -492,6 +503,7 @@ function snapshot_() {
     sheetUrl: getSS_().getUrl(),
     transactions: readAll_(SHEETS.tx).map(publicTx_),
     held: readAll_(SHEETS.held).map(publicTx_),
+    shares: readAll_(SHEETS.shares).map(publicShare_),
     reminders: readAll_(SHEETS.reminders).map(publicReminder_),
     reminderLog: readAll_(SHEETS.reminderLog).map(stripRow_),
     assets: readAll_(SHEETS.assets).map(publicAsset_),

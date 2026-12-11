@@ -1,5 +1,12 @@
 # Changelog AROES
 
+## 1.45.0 (11 Des 2026), website 1.45.0 dan Apps Script 1.36.0
+- Split Bill: tombol Bagikan Tautan membuat halaman publik (split.html di GitHub Pages) untuk teman. Isi tagihan ada di bagian # tautan dan hanya dibaca di browser teman. Teman menekan Saya sudah bayar (dua ketuk); kamu mendapat notifikasi (inbox dan push, tanpa nominal) dan tanda Menandai sudah bayar di Utang Teman. Status utang tidak berubah sebelum kamu memutuskan (Sudah Dibayar atau Belum terima).
+- Apps Script: sheet baru "Split Dibagikan", aksi publik splitPay dan splitView yang hanya membaca dengan kode acak per tagihan, satu klaim per teman, batas per jam; tidak bisa mengubah transaksi atau utang.
+- Pengingat: padanan mata uang utama (dan mata uang setempat di luar negeri) di semua kartu; tab Daftar punya tombol mata.
+- Perbaikan: jarak tombol Hapus dan Simpan Limit Sementara; panel (Tambah Transaksi, Catat dari Foto) naik setinggi keyboard di iPhone sehingga isinya tetap bisa digulir; Ekspor PDF yang gagal kini membuka panel PDF Siap (Bagikan/Buka); tombol Ekspor PDF dan Bagikan Tautan ada di bagian bawah panel Split Bill.
+- File berubah dibanding 1.44.0: website split.html, split.js, split.css, bagikan.js (baru), foto.js, store.js, utang.js, halaman-notif.js, halaman-pengingat.js, app.js, i18n.js, panduan.js, index.html, styles.css, util.js, sw.js, PDF panduan; Apps Script Code.gs dan Utang.gs.
+
 ## 1.44.0 (11 Des 2026), website 1.44.0 dan Apps Script 1.35.0
 - Kartu kredit dan paylater: Naikkan Limit Sementara dengan tanggal mulai dan akhir. Selama masa itu limit sementara dipakai di sisa limit, batang, Safe to Spend, autodebit, ringkasan mingguan, dan ekspor; sesudah tanggal akhir kembali ke limit biasa sendiri.
 - Split Bill: kolom Mata Uang Tagihan (awal mata uang utama). Bila berbeda dari mata uang sumber dana, pengeluaran dicatat dalam mata uang sumber dana menurut kurs dengan nominal asing tersimpan; utang teman tetap dalam mata uang tagihan.

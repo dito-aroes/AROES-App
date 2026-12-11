@@ -247,12 +247,21 @@
         el('div', { class: 'friends-bill-head' }, el('strong', null, b.title), el('span', { class: 'field-hint' }, A.fmtDate(b.date, { day: 'numeric', month: 'short' }))),
         ...b.list.map((d) => debtRow(d)))));
     };
+    /* Teman menandai sudah bayar lewat tautan Split Bill: tampil sebagai tanda; pelunasannya tetap kamu yang memutuskan. */
+    const claimOf = (d) => {
+      const share = (A.store.data.shares || []).find((x) => x.id === d.billId);
+      const member = share && (share.members || []).find((m) => String(m.name).trim() === String(d.friend).trim());
+      return member && share.claims && share.claims[member.id] ? { billId: share.id, member: member.id } : null;
+    };
     const debtRow = (d) => {
       const partial = d.paid > 0;
-      return el('div', { class: 'friend-row' },
+      const claim = claimOf(d);
+      return el('div', { class: 'friend-row' + (claim ? ' claimed' : '') },
         A.friendAvatar(d.friend),
         el('div', { class: 'friend-info' }, el('span', null, d.friend), el('span', { class: 'field-hint' }, partial ? t('friends.partial', { paid: A.fmtMoney(d.paid, d.currency) }) : t('friends.notPaid'))),
         el('strong', { class: 'friend-left' }, A.fmtMoney(A.debtLeft(d), d.currency)),
+        claim ? el('span', { class: 'badge warn friend-claim' }, t('friends.claimed')) : null,
+        claim ? el('button', { type: 'button', class: 'chip', dataset: { act: 'unclaim' }, onclick: () => A.ui.saveFeedback(A.store.enqueue({ type: 'splitClaimClear', billId: claim.billId, member: claim.member }), t('friends.claimCleared')) }, t('friends.notYet')) : null,
         el('button', { type: 'button', class: 'chip', onclick: () => markPaid(d) }, t('friends.markPaid')));
     };
     const markPaid = async (d) => {
